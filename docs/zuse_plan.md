@@ -607,10 +607,10 @@ unimoc_jacobi (`AGENTS.md` there, adapted), own footprints in
 in Jacobi. The firmware (board definitions, devicetrees) stays in this
 repository; a pin change is made in both.
 
-Status 2026-11-28: both repositories are prepared (README with board,
-connectors and pins; `AGENTS.md`; folders; one commit each) but not on
-GitHub yet: they have to be created there (empty, owner Tecnologic), then
-the prepared commit is pushed. The KiCad projects follow.
+Status 2026-11-28: [Tecnologic/unimoc_zuse](https://github.com/Tecnologic/unimoc_zuse)
+and [Tecnologic/unimoc_drais](https://github.com/Tecnologic/unimoc_drais)
+are on GitHub (Apache 2.0) with the README (board, connectors, pins),
+`AGENTS.md` and the folders. The KiCad 10 projects follow.
 
 ## 8. Applications and boards
 
@@ -633,6 +633,6 @@ The applications keep their names; the board code names
    sequence (section 4.4).
 4. The update of the pedal unit: RAM staging (proposal) or a single-slot
    bootloader (section 6.2).
-5. The information of section 7.1; the hardware repositories on GitHub
-   (section 7.2).
+5. The information of section 7.1; the KiCad projects in the hardware
+   repositories (section 7.2).
 6. Later: a Jacobi power board variant for 48 V (80 to 100 V FETs).
