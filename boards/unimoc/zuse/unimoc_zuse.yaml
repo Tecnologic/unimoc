@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+identifier: unimoc_zuse
+name: UNIMOC Zuse (vehicle dynamics controller)
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+  - gnuarmemb
+ram: 512
+flash: 2048
+supported:
+  - gpio
+  - can
+  - spi
+  - i2c
+  - adc
+  - pwm
+  - uart

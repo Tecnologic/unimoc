@@ -89,6 +89,10 @@ a `README.md` with its boards. The port decisions are in
   `unimoc_jacobi`, STM32H743VIT6, the H7 redesign of the hardware_4850 logic
   board, `docs/drive4850_h7_plan.md`). `unimoc_jacobi.dts` (node `foc0`)
   holds the pinout, timers, ADC trigger, dead time, and sample times.
+  `boards/unimoc/zuse/` (`unimoc_zuse`, the VDC board, STM32H743VIT6) and
+  `boards/unimoc/drais/` (`unimoc_drais`, the pedal unit, STM32G473CBT6) hold
+  the pin assignment of boards not drawn yet (`docs/zuse_plan.md`); their
+  schematics live in `unimoc_zuse` and `unimoc_drais` and follow them.
 - `hardware/zephyr_stm32h7/` is the STM32H7 platform (node `foc0`, compatible
   `unimoc,foc-stm32h7`) of Jacobi, brought up first on a NUCLEO-H743ZI
   (`apps/drive/boards/nucleo_h743zi.overlay`). Its hot path runs from ITCM:

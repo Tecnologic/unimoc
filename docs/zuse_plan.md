@@ -1,6 +1,6 @@
 # Zuse: VDC Board and the Cart Periphery
 
-> **Status (2026-11-26, updated 2026-11-27):** draft. Nothing is drawn or built. Zuse is the
+> **Status (2026-11-26, updated 2026-11-28):** draft. Nothing is drawn or built. Zuse is the
 > vehicle dynamics controller (VDC) board of the cart (`docs/system_plan.md`,
 > sections 3, 5.0 and 5.3). Its firmware is `apps/vdc/`, today on the
 > NUCLEO-H743ZI and `native_sim`. This file also collects what was decided
@@ -26,12 +26,17 @@
 | Boards (2026-11-27) | Zuse is a **stack of two boards**: the logic board and a light board with the high-side switches. Made at **JLCPCB**, components on **one side, 0603** and larger; the boards are sized for that. | 2, 2.2 |
 | Mounting (2026-11-27) | **Zuse at the bottom, in the middle of the cart**; **Drais at the front between the pedals**. Both run from the **12 V aux net**. | 2.5, 6 |
 | CAN connector (2026-11-27) | **The same connector and pinout on every node** (that of Jacobi), so one harness fits all. | 2 |
-| GNSS (2026-11-27) | A **u-blox M10 drone module**, mounted on top of the cart with a cable to Zuse. | 2.6 |
+| GNSS (2026-11-28) | **None for now**: the speed comes from the wheel speeds and the IMU. Zuse gets a **universal port** (UART, I2C, PPS, 5 V) for a GNSS module or anything else later. | 2.6 |
 | microSD (2026-11-27) | **Yes**, for logging. | 2 |
 | Lamps (2026-11-27) | 12 V LED garden lamps as headlights; indicators and tail lights to buy (12 V LED); **no horn**; the indicators **blink in software**. | 2.2 |
 | E-stop loop supply (2026-11-27) | **The DC link through a small fuse**, so the loop works without the VDC and the 12 V net (limp-home). | 2.1 |
 | Logic board (2026-11-27) | **An own board**; no flight controller (none with CAN FD at a reasonable price). | 2.8 |
 | Controls (2026-11-27) | Light, indicators, gear (forward, neutral, reverse) and mode **on Zuse**, and **optionally from the display**. | 2.7 |
+| 12 V converter (2026-11-28) | A **potted 24 V to 12 V / 10 A converter**. With a 48 V pack later it is replaced by one with a 48 V input. | 3 |
+| Board sizes (2026-11-28) | **Drais 70 × 50 mm**: the pedal connectors on the short sides (left and right), CAN in, CAN out and the supply on the inner long side. **Zuse 80 × 80 mm** per board of the stack. | 2.9, 6.4 |
+| Status LEDs (2026-11-28) | On both boards, **visible from outside** through transparent PETG in the printed enclosure. | 2.5 |
+| KiCad (2026-11-28) | **KiCad 10** and the rules and libraries of unimoc_jacobi; repositories `unimoc_zuse` and `unimoc_drais`. | 7.2 |
+| Devicetrees (2026-11-28) | `boards/unimoc/zuse/` and `boards/unimoc/drais/` hold the pin assignment before the schematic; twister builds Zuse with the VDC application. | 2.9, 6.4 |
 
 Checked on 2026-11-26 (builds, nothing run on hardware): the pedal
 application fits a G4 with 128 KB, not one with 64 KB (section 6.3), and Zephyr 4.5 has every driver the
@@ -43,7 +48,7 @@ SC01 Plus needs (section 4.4). No blocker, if the pedal G4 has 128 KB.
 - Driver inputs on Zuse: key switch, engage, gear, mode, light, indicators,
   the switch of the mechanical brake (section 2.7). The pedals come over the bus
   (`unimoc.cart.PedalState` from Drais).
-- Vehicle state: IMU on the board, GNSS module, steering angle, wheel speeds
+- Vehicle state: IMU on the board, steering angle, wheel speeds
   from the drive status.
 - Torque distribution, later torque vectoring and drift assist
   (`lib/vehicle/`).
@@ -59,8 +64,8 @@ SC01 Plus needs (section 4.4). No blocker, if the pedal G4 has 128 KB.
 | CAN FD ×2 (same bus, daisy chain) | CANH, CANL, GND | Transceiver with standby pin, switchable split termination 2 × 60 Ω, ESD | FDCAN1 |
 | CAN 2 (optional) | CANH, CANL, GND | Footprint only | FDCAN2 |
 | E-stop sense | Loop in, loop return | Optocoupler circuit of Jacobi (section 2.1) | GPIO (EXTI) |
-| Display (SC01 Plus) | RS-485 A, B, GND, +5 V | Half-duplex transceiver, switchable 120 Ω, ESD; +5 V switched and current limited (≥ 0.5 A) | USART1 with hardware DE, GPIO for the 5 V switch |
-| GNSS (M10 drone module) | TX, RX, +5 V, GND; PPS if the module has it; I2C for its compass (optional) | Series resistors, ESD; switched supply | USART2, TIM input capture (PPS) |
+| Display (SC01 Plus) | RS-485 A, B, GND, +5 V | Half-duplex transceiver, switchable 120 Ω, ESD; +5 V switched and current limited (≥ 0.5 A) | USART2 with hardware DE, GPIO for the 5 V switch |
+| Universal port (GNSS or other) | +5 V, GND, UART TX and RX, I2C SCL and SDA, PPS | Series resistors, ESD; switched supply | USART3, I2C1, TIM3 input capture (PPS) |
 | Steering angle sensor | +5 V, GND, PWM (baseline); SPI lines reserved | Shielded cable, RC filter, ESD; switched supply | TIM input capture; SPI2 option |
 | Driver inputs | Key switch (wake), engage, gear (forward / reverse; neither: neutral), mode, light, indicator left, indicator right, mechanical brake switch, 2 spare: 11 (section 2.7) | 12 to 60 V tolerant, switched to GND | GPIO |
 | Stack connector to the light board | 12 V and GND for the lamps, the enable of each output, the current sense lines | Board-to-board header | GPIO, ADC (sense) |
@@ -69,12 +74,8 @@ SC01 Plus needs (section 4.4). No blocker, if the pedal G4 has 128 KB.
 | USB-C | USB FS | DFU recovery | OTG_FS |
 | Status LEDs | RUN, ERROR, CAN, MODE | | GPIO |
 
-The pin assignment follows in CubeMX once this list is agreed. The budget
-fits the LQFP100 with room to spare: one FDCAN (two with the option), two
-SPI (IMU, steering option), three U(S)ARTs (display, GNSS, spare), SDMMC1,
-USB, about 10 ADC channels, two input captures and about 25 GPIOs. Check
-that SDMMC1 (PC8 to PC12, PD2) does not collide with the FDCAN and USART
-pins.
+The pin assignment is in section 2.9 (devicetree
+`boards/unimoc/zuse/unimoc_zuse.dts`).
 
 ### 2.1 E-stop loop
 
@@ -100,9 +101,12 @@ Consequences for every optocoupler input on the loop (the drives and Zuse):
 
 - The loop voltage spans about 10 V (the generator boots the logic) to the
   full pack plus the regenerative rise: about 30 V on the 24 V pack, up to
-  60 V with 48 V. Jacobi's `PWM_EN` input is to check over that range: a
-  plain series resistor sized for 12 V burns and overdrives the LED at
-  60 V. Proposal for Zuse (and a later Jacobi revision): a current-limited
+  60 V with 48 V. Jacobi's `PWM_EN` input (J501 pins 3/4, TLP291 with a
+  10k / 0.25 W input resistor R1115) is rated **12 to 40 V** (unimoc_jacobi
+  README): enough for the 24 V pack while it stays below 40 V. The
+  overvoltage derating of Jacobi starts at 45 V (trip 48 V), so a braking
+  that lifts the DC link above 40 V overloads R1115 for that time (0.36 W
+  at 60 V), and a 48 V pack needs a new input. Proposal for Zuse (and a later Jacobi revision): a current-limited
   input (a two-transistor or JFET current source, or a current-limiting
   diode, about 2 to 5 mA) in front of the LED, with a Zener or TVS against
   the transients of the DC link.
@@ -159,8 +163,8 @@ Low gyro noise, an anti-alias filter in the part, SPI up to 24 MHz, known
 from flight controllers; Zephyr driver `invensense,icm42688` (check against
 the Zephyr version in `west.yml`). The MPU-9250 breakout at hand serves the
 first bench steps (Zephyr driver `invensense,mpu9250`); it is discontinued
-and not for the board. No magnetometer: the heading comes from GNSS and the
-gyro.
+and not for the board. No magnetometer: the heading comes from the gyro (no
+GNSS for now, section 2.6).
 
 Placement: in the middle of the board, away from mounting holes and
 connectors, axes on the silkscreen, the interrupt on an EXTI or timer pin.
@@ -205,13 +209,17 @@ outside). In a closed box under the cart that raises the inside by about
 10 to 20 K; ABS and ASA soften only near 100 °C. Keep the 12 V converter in
 its own (potted) housing outside the box.
 
-### 2.6 GNSS: u-blox M10 drone module
+### 2.6 Universal port instead of GNSS
 
-A drone module (u-blox M10, often with a compass on I2C): 5 V, UART at 3.3 V
-(38400 or 115200 baud, UBX protocol), PPS only on some modules. Under the
-cart it would see little sky, so the module sits on top of the cart (the
-body or the seat back), with a cable to Zuse (JST PH, 4 to 6 wires). The
-compass of such modules is not used (motors and steel nearby).
+No GNSS for now (2026-11-28): the speed of the cart comes from the wheel
+speeds of the drives and the IMU, which is what the vehicle dynamics need.
+A GNSS adds the absolute position and a speed over ground that does not
+slip; useful for logging laps, not needed to drive.
+
+Zuse gets a universal port instead (JST PH 7-pin: +5 V switched, GND, UART
+TX and RX, I2C SCL and SDA, PPS on a timer capture). A drone GNSS module
+(u-blox M10: 5 V, UART at 3.3 V, PPS on some modules) fits it later, on top
+of the cart where it sees the sky; so does any other UART or I2C sensor.
 
 ### 2.7 Driver controls
 
@@ -230,33 +238,78 @@ considered as the logic board; none with a CAN FD transceiver at a
 reasonable price was found, and they lack RS-485, the E-stop input and
 protected 12 V inputs anyway. Zuse is an own board.
 
+### 2.9 Pins and size of the logic board
+
+The devicetree `boards/unimoc/zuse/unimoc_zuse.dts` holds the pin
+assignment (2026-11-28, before the schematic). Twister builds it with the
+VDC application (`apps/vdc/testcase.yaml`), and a build of every driver
+(CAN FD, SPI with the ICM-42688-P, ADC, PWM, PWM capture, UARTs with DE,
+I2C, SDMMC) passed; no pin is used twice.
+
+| Pin | Function |
+|---|---|
+| PD0, PD1 | FDCAN1 RX, TX (as Jacobi) |
+| PE4 | CAN transceiver standby |
+| PA2, PA3, PA1 | USART2 TX, RX, DE: RS-485 to the display |
+| PB4 | Display 5 V enable |
+| PA5, PA6, PD7, PA4 | SPI1 SCK, MISO, MOSI, CS: ICM-42688-P |
+| PA8 | IMU INT1 |
+| PA15 | TIM2 CH1: steering angle PWM (capture) |
+| PB13, PB14, PB15, PC7 | SPI2 and CS: steering angle over SPI (option) |
+| PB10, PB11 | USART3 TX, RX: universal port |
+| PB6, PB7 | I2C1 SCL, SDA: universal port |
+| PC6 | TIM3 CH1: universal port PPS (capture) |
+| PB5 | Sensor 5 V enable (steering angle, universal port) |
+| PB12 | E-stop loop sense |
+| PD3, PD4, PD5, PD6, PD8, PD9, PD10, PD11, PD12, PD13, PD14 | Driver inputs: key, engage, gear forward, gear reverse, mode, light, indicator left, indicator right, brake switch, spare 1, spare 2 |
+| PE9, PE11, PE13, PE14 | TIM1 CH1..CH4: headlight, tail, brake, indicator left (to the light board) |
+| PE5, PE6 | TIM15 CH1, CH2: indicator right, spare (to the light board) |
+| PE8 | DEN of the BTS switches (current sense on) |
+| PA0, PB0, PB1, PC4, PC5, PA7 | ADC1: current sense of the six light outputs |
+| PC0, PC1 | ADC1: VIN, 5 V |
+| PC8..PC12, PD2 | SDMMC1 D0..D3, CK, CMD: microSD |
+| PC13 | microSD card detect |
+| PA11, PA12 | USB DM, DP (DFU recovery) |
+| PA13, PA14, PB3 | SWDIO, SWCLK, SWO |
+| PE0, PE1, PE2, PE3 | LED RUN, ERROR, CAN, MODE |
+| PH0 | 20 MHz oscillator (bypass) |
+| free | PA9, PA10 (USART1, a debug UART), PB2, PB8, PB9, PC2_C, PC3_C, PC14, PC15, PD15, PE7, PE10, PE12, PE15 |
+
+**80 × 80 mm fits.** The logic board carries the LQFP100 (16 × 16 mm with
+the leads), the IMU in the middle, two transceivers (CAN, RS-485), the
+5 V buck and the 3.3 V regulator, the input protection of eleven inputs
+and the optocoupler, the microSD socket, USB-C and the Tag-Connect, all
+0603 on the top side: about 150 parts, comfortable on four layers. The
+connectors need about 130 mm of the 320 mm edge (CAN 2 × 10, display 10,
+steering 8, universal port 16, inputs 2 × 16, E-stop 6, supply 10, USB-C 9,
+microSD 15 mm). The light board carries six BTS switches, the lamp
+connectors and the stack header. Both boards have the four M3 holes in the
+corners at the same positions.
+
 ## 3. Power
 
 - **12 V aux net** for Zuse, Drais, the display, the sensors and the
   lights. Budget (estimate, 2026-11-27, LED lamps, no horn): Zuse 2 to 3 W,
-  Drais 0.5 W, display 1 W, GNSS 0.5 W, lights 10 to 20 W (headlights, tail
-  and brake lights, indicators); about 15 to 25 W, so 12 V / 2 A, with
-  margin 3 A. To check with the real lamps.
-- **A bought XL7015 buck module, separate, not on Volta; no MCU, no bus
-  node.** Zuse and the display hang on this net; a converter regulated by
+  Drais 0.5 W, display 1 W, lights 10 to 20 W (headlights, tail and brake
+  lights, indicators); about 15 to 25 W, so 12 V / 2 A.
+- **Converter (decided 2026-11-28): a potted 24 V to 12 V / 10 A module**,
+  separate, outside the Zuse enclosure; plenty of margin and its own water
+  protection. It takes the 24 V pack only: with a 48 V pack later it is
+  replaced by a converter with a 48 V input (and the diode OR below takes
+  the higher voltage too). The XL7015 at hand is no longer needed.
+- **No MCU, no bus node.** Zuse and the display hang on this net; a converter regulated by
   firmware would take them down on every crash, update or reset of its MCU.
   Zuse measures the 12 V itself (VIN sense) and knows the load of every
   light output.
-- **XL7015 and the budget:** the XL7015 takes up to 80 V, which covers a
-  48 V pack, but it is rated about 0.8 A output (XLSEMI datasheet; check the
-  module's own rating): about 10 W at 12 V. That carries the electronics
-  (Zuse, Drais, display, GNSS: about 5 W) but not the lights on top.
-  Proposal: replace it by one potted vehicle DC/DC (24 / 48 V to 12 V,
-  3 to 5 A, waterproof housing), which also solves its own cooling and
-  water protection.
 - Its input is a diode OR of the pack (after the key switch, fused) and the
   DC link, so it runs before the contactor closes and without a battery
   when the pedal generator holds the link (`docs/system_plan.md`, section
   7.2.3). Input range 16 to 60 V (a 100 V controller for the regenerative
-  rise). It sits alone, not on the BMS board (Volta).
+  rise; with the 24 V converter: its rating). It sits alone, not on the BMS
+  board (Volta).
 - **Zuse takes 9 to 60 V**, so it runs from the 12 V net or straight from
   the pack on the bench. On board: a wide-input buck to 5 V (display,
-  steering sensor, GNSS), then 3.3 V.
+  steering sensor, universal port), then 3.3 V.
 - **Jacobi keeps its own supply from the DC link** (LM5008 / LMR12010 of
   the 4850 logic, +12P gate supply). It is not redundant with the 12 V net:
   - the pedal generator boots the drives from the DC link alone at about
@@ -479,6 +532,36 @@ What this means for the part:
 
 Decided 2026-11-27: the STM32G473CBT6 (128 KB flash, 128 KB SRAM).
 
+### 6.4 Board and pins
+
+70 × 50 mm, two layers, all parts on the top side (0603 and larger),
+between the pedals. The drive pedal connector on the left short side, the
+brake pedal on the right (JST PH 3-pin each); CAN in, CAN out (JST PH 4-pin,
+the pinout of Jacobi) and the 12 V supply (Micro-Fit 2-pin) on the inner
+long side; USB-C on the outer long side; the LEDs RUN, ERROR and CAN behind
+a window of transparent PETG.
+
+The devicetree `boards/unimoc/drais/unimoc_drais.dts` holds the pins
+(2026-11-28). It builds (Zephyr `hello_world` with CAN FD, ADC and ZMS);
+no application uses it yet, so twister does not build it.
+
+| Pin | Function |
+|---|---|
+| PA0, PA1 | ADC1: drive pedal, brake pedal (10k / 20k divider, pull-down) |
+| PA2, PA3 | ADC1: 5 V of the drive pedal, of the brake pedal |
+| PB1 | ADC1: 12 V supply in |
+| PB4, PB5 | 5 V enable of the drive pedal, of the brake pedal |
+| PB12, PB13 | FDCAN2 RX, TX (FDCAN1 would take the USB pins or BOOT0) |
+| PB14 | CAN transceiver standby |
+| PB10, PB11, PB15 | LED RUN, ERROR, CAN |
+| PA11, PA12 | USB DM, DP (ROM DFU) |
+| PA13, PA14, PB3 | SWDIO, SWCLK, SWO |
+| PB8 | BOOT0 button |
+| PF0, PF1 | 24 MHz crystal |
+
+Flash: 120 KB for the application (and its update staged in RAM), the
+last 8 KB (four pages) for the settings.
+
 ## 7. Order of work
 
 Code and schematic run side by side; the layout waits for the bench.
@@ -488,7 +571,7 @@ Code and schematic run side by side; the layout waits for the bench.
    section 4.3), the pedal logic (range check, pedal map) in a library with
    ztests, the RAM-staged update (section 6.2) on `native_sim`.
 2. **Bench on the NUCLEO-H743ZI with breakouts:** IMU (MPU-9250 first,
-   ICM-42688-P later), AS5048A (PWM on a timer capture), GNSS, RS-485 to the
+   ICM-42688-P later), AS5048A (PWM on a timer capture), RS-485 to the
    SC01 Plus, CAN FD transceiver (`apps/vdc/boards/nucleo_h743zi.overlay`).
    This proves the Zephyr drivers and the pin functions before they are
    frozen in copper.
@@ -503,28 +586,31 @@ Code and schematic run side by side; the layout waits for the bench.
 
 ## 7.1 Information still needed
 
-Answered on 2026-11-27: JLCPCB, one side 0603, 12 V for both boards, the
-same CAN connector, the mounting places, microSD, GNSS, lamps, controls
-(section 0). Still open:
+Answered on 2026-11-27 and 2026-11-28: JLCPCB, one side 0603, 12 V for
+both boards, the same CAN connector, the mounting places, microSD, no GNSS
+(universal port), lamps, controls, KiCad 10, the board sizes (section 0).
+Still open:
 
-- The enclosure designs and from them the board outlines (Zuse at the
-  bottom in the middle, Drais between the pedals).
-- Jacobi's `PWM_EN` input over the loop voltage range of 10 to 60 V
-  (section 2.1).
+- The enclosure designs (Zuse at the bottom in the middle, Drais between
+  the pedals), from them the exact connector positions.
 - The current of the real lamps (garden LEDs, the indicators and tail
-  lights to buy), for the BTS parts and the 12 V converter.
-- The exact M10 module (with or without PPS).
-- KiCad version and the symbol and footprint library (the one of Jacobi,
-  proposal); layer count (proposal: 2 layers for Drais and the light
-  board, 4 for the Zuse logic board).
+  lights to buy), for the BTS parts.
+- Jacobi's `PWM_EN` input above 40 V (section 2.1): only with braking near
+  the overvoltage derating on the 24 V pack, and for 48 V.
 
 ## 7.2 Hardware repositories
 
-Proposal: one repository per board, like Tecnologic/unimoc_jacobi:
-`unimoc_zuse` and `unimoc_drais`, each with the KiCad project, the BOM and
-the production files; the symbols and footprints shared with Jacobi
-(moved into a library repository used as a git submodule, or copied once).
-The firmware (board definitions, devicetrees) stays in this repository.
+One repository per board, like Tecnologic/unimoc_jacobi: `unimoc_zuse`
+and `unimoc_drais`. KiCad 10, the schematic and layout rules of
+unimoc_jacobi (`AGENTS.md` there, adapted), own footprints in
+`footprints/<board>.pretty`, the rest from the KiCad standard libraries as
+in Jacobi. The firmware (board definitions, devicetrees) stays in this
+repository; a pin change is made in both.
+
+Status 2026-11-28: both repositories are prepared (README with board,
+connectors and pins; `AGENTS.md`; folders; one commit each) but not on
+GitHub yet: they have to be created there (empty, owner Tecnologic), then
+the prepared commit is pushed. The KiCad projects follow.
 
 ## 8. Applications and boards
 
@@ -541,13 +627,12 @@ The applications keep their names; the board code names
 
 ## 9. Open Points
 
-1. The 12 V converter: a potted vehicle DC/DC of 3 to 5 A in place of the
-   XL7015 (section 3).
+1. The 12 V converter for a 48 V pack later (section 3).
 2. The BTS part for the lights, after the lamp currents (section 2.2).
 3. The SC01 Plus on the bench: the 8080 driver and the panel init
    sequence (section 4.4).
 4. The update of the pedal unit: RAM staging (proposal) or a single-slot
    bootloader (section 6.2).
-5. The information of section 7.1 and the hardware repositories
+5. The information of section 7.1; the hardware repositories on GitHub
    (section 7.2).
 6. Later: a Jacobi power board variant for 48 V (80 to 100 V FETs).

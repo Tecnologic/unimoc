@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+board:
+  name: unimoc_drais
+  full_name: UNIMOC Drais (pedal unit)
+  vendor: unimoc
+  socs:
+    - name: stm32g473xx

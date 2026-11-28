@@ -69,7 +69,7 @@ record.
 ## 3. System Architecture
 
 ```text
-   IMU (on board)  GNSS (UART)  Steering angle (PWM)  Display (RS-485, Cyphal/serial)
+   IMU (on board)  Aux port (UART)  Steering angle (PWM)  Display (RS-485, Cyphal/serial)
         \              |                |                 /
          +-------------+----------------+----------------+
          |   Vehicle dynamics controller (VDC): Zuse      |   STM32H7, Zephyr
@@ -99,7 +99,7 @@ record.
 | Pedal unit | Drais: small STM32G473CBT6 board (`docs/zuse_plan.md`, section 6) | Publishes drive and brake pedal positions (one three-wire Hall sensor per pedal, range-checked); sends no commands |
 | BMS controller | STM32H7 board in the battery (section 5.5) | Cell monitoring, contactor and precharge, state of charge, charge and discharge current limits, brake chopper on the DC link |
 | Steering angle sensor | AS5048A on a small passive board at the steering column, PWM cable to the VDC | Steering angle for the vehicle dynamics; no bus node |
-| IMU, GNSS | ICM-42688-P on the VDC board, a GNSS module on a VDC connector | No bus node |
+| IMU, GNSS | ICM-42688-P on the VDC board; no GNSS for now (2026-11-28), a universal port on the VDC takes one later | No bus node |
 | Display | Gutenberg: WT32-SC01 Plus (ESP32-S3), Zephyr | Cyphal node on RS-485 to the VDC (Cyphal/serial), not on the CAN bus |
 | 12 V supply | A bought DC/DC module, separate (XL7015 at hand; a potted 3 to 5 A vehicle converter proposed for the lights) | Supply of the VDC, the pedal unit, display, sensors and lights; no MCU, no bus node |
 | Steering assist | Later: UNIMOC | Out of scope until a steering concept exists |
