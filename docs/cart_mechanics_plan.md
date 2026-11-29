@@ -128,7 +128,10 @@ electronics.
   `unimoc.cart.BatteryStatus` (discharge and charge limits, contactor state),
   so the drives limit the regenerative current to what the pack takes. The
   BMS controller with brake chopper of the system plan (section 5.5) follows
-  later.
+  later; its plan is in
+  [Tecnologic/unimoc_volta](https://github.com/Tecnologic/unimoc_volta)
+  (`docs/design.md`: swappable packs, the LiFePO4 block or a 6S LiPo as a
+  buffer for the pedal generator, both in the 24 V class).
 - **Thresholds of the drives** (settings registers, factory values are for
   the 36 V cart):
 
