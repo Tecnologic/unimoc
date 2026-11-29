@@ -1,13 +1,13 @@
 # Zuse: VDC Board and the Cart Periphery
 
-> **Status (2026-11-26, updated 2026-11-28):** draft. Nothing is drawn or built. Zuse is the
+> **Status:** draft. Nothing is drawn or built. Zuse is the
 > vehicle dynamics controller (VDC) board of the cart (`docs/system_plan.md`,
 > sections 3, 5.0 and 5.3). Its firmware is `apps/vdc/`, today on the
 > NUCLEO-H743ZI and `native_sim`. This file also collects what was decided
 > on the same day for the nodes around it: the display (Gutenberg), the
 > pedal unit (Drais) and the 12 V supply.
 
-## 0. Decisions of 2026-11-26
+## 0. Decisions
 
 | Topic | Decision | Section |
 |---|---|---|
@@ -23,22 +23,22 @@
 | Enclosure | 3D printed in **ABS / ASA**. | 2.5 |
 | Names | The applications keep their names (`apps/drive/`, `apps/vdc/`); the board code names are in the documentation (`apps/*/README.md`). | 8 |
 | MCU | Zuse gets the **STM32H743VIT6** of Jacobi (one part, one platform). | 2 |
-| Boards (2026-11-27) | Zuse is a **stack of two boards**: the logic board and a light board with the high-side switches. Made at **JLCPCB**, components on **one side, 0603** and larger; the boards are sized for that. | 2, 2.2 |
-| Mounting (2026-11-27) | **Zuse at the bottom, in the middle of the cart**; **Drais at the front between the pedals**. Both run from the **12 V aux net**. | 2.5, 6 |
-| CAN connector (2026-11-27) | **The same connector and pinout on every node** (that of Jacobi), so one harness fits all. | 2 |
-| GNSS (2026-11-28) | **None for now**: the speed comes from the wheel speeds and the IMU. Zuse gets a **universal port** (UART, I2C, PPS, 5 V) for a GNSS module or anything else later. | 2.6 |
-| microSD (2026-11-27) | **Yes**, for logging. | 2 |
-| Lamps (2026-11-27) | 12 V LED garden lamps as headlights; indicators and tail lights to buy (12 V LED); **no horn**; the indicators **blink in software**. | 2.2 |
-| E-stop loop supply (2026-11-27) | **The DC link through a small fuse**, so the loop works without the VDC and the 12 V net (limp-home). | 2.1 |
-| Logic board (2026-11-27) | **An own board**; no flight controller (none with CAN FD at a reasonable price). | 2.8 |
-| Controls (2026-11-27) | Light, indicators, gear (forward, neutral, reverse) and mode **on Zuse**, and **optionally from the display**. | 2.7 |
-| 12 V converter (2026-11-28) | A **potted 24 V to 12 V / 10 A converter**. With a 48 V pack later it is replaced by one with a 48 V input. | 3 |
-| Board sizes (2026-11-28) | **Drais 70 × 50 mm**: the pedal connectors on the short sides (left and right), CAN in, CAN out and the supply on the inner long side. **Zuse 80 × 80 mm** per board of the stack. | 2.9, 6.4 |
-| Status LEDs (2026-11-28) | On both boards, **visible from outside** through transparent PETG in the printed enclosure. | 2.5 |
-| KiCad (2026-11-28) | **KiCad 10** and the rules and libraries of unimoc_jacobi; repositories `unimoc_zuse` and `unimoc_drais`. | 7.2 |
-| Devicetrees (2026-11-28) | `boards/unimoc/zuse/` and `boards/unimoc/drais/` hold the pin assignment before the schematic; twister builds Zuse with the VDC application. | 2.9, 6.4 |
+| Boards | Zuse is a **stack of two boards**: the logic board and a light board with the high-side switches. Made at **JLCPCB**, components on **one side, 0603** and larger; the boards are sized for that. | 2, 2.2 |
+| Mounting | **Zuse at the bottom, in the middle of the cart**; **Drais at the front between the pedals**. Both run from the **12 V aux net**. | 2.5, 6 |
+| CAN connector | **The same connector and pinout on every node** (that of Jacobi), so one harness fits all. | 2 |
+| GNSS | **None for now**: the speed comes from the wheel speeds and the IMU. Zuse gets a **universal port** (UART, I2C, PPS, 5 V) for a GNSS module or anything else later. | 2.6 |
+| microSD | **Yes**, for logging. | 2 |
+| Lamps | 12 V LED garden lamps as headlights; indicators and tail lights to buy (12 V LED); **no horn**; the indicators **blink in software**. | 2.2 |
+| E-stop loop supply | **The DC link through a small fuse**, so the loop works without the VDC and the 12 V net (limp-home). | 2.1 |
+| Logic board | **An own board**; no flight controller (none with CAN FD at a reasonable price). | 2.8 |
+| Controls | Light, indicators, gear (forward, neutral, reverse) and mode **on Zuse**, and **optionally from the display**. | 2.7 |
+| 12 V converter | A **potted 24 V to 12 V / 10 A converter**. With a 48 V pack later it is replaced by one with a 48 V input. | 3 |
+| Board sizes | **Drais 70 × 50 mm**: the pedal connectors on the short sides (left and right), CAN in, CAN out and the supply on the inner long side. **Zuse 80 × 80 mm** per board of the stack. | 2.9, 6.4 |
+| Status LEDs | On both boards, **visible from outside** through transparent PETG in the printed enclosure. | 2.5 |
+| KiCad | **KiCad 10** and the rules and libraries of unimoc_jacobi; repositories `unimoc_zuse` and `unimoc_drais`. | 7.2 |
+| Devicetrees | `boards/unimoc/zuse/` and `boards/unimoc/drais/` hold the pin assignment before the schematic; twister builds Zuse with the VDC application. | 2.9, 6.4 |
 
-Checked on 2026-11-26 (builds, nothing run on hardware): the pedal
+Checked by builds (nothing run on hardware): the pedal
 application fits a G4 with 128 KB, not one with 64 KB (section 6.3), and Zephyr 4.5 has every driver the
 SC01 Plus needs (section 4.4). No blocker, if the pedal G4 has 128 KB.
 
@@ -91,7 +91,7 @@ the loop, so it sees "loop open" no matter which button opened it, shows it
 on the display and logs it. The sense input loads the loop like one more
 drive.
 
-**Supply of the loop (decided 2026-11-27): the DC link**, through a small
+**Supply of the loop: the DC link**, through a small
 fuse, not the 12 V aux net. The loop then works whenever the drives have
 power, also without the VDC, the 12 V converter or a battery (the pedal
 generator), so limp-home keeps its enable (`docs/system_plan.md`, section
@@ -211,7 +211,7 @@ its own (potted) housing outside the box.
 
 ### 2.6 Universal port instead of GNSS
 
-No GNSS for now (2026-11-28): the speed of the cart comes from the wheel
+No GNSS for now: the speed of the cart comes from the wheel
 speeds of the drives and the IMU, which is what the vehicle dynamics need.
 A GNSS adds the absolute position and a speed over ground that does not
 slip; useful for logging laps, not needed to drive.
@@ -231,7 +231,7 @@ so the switches can be fewer later. The display is a request, not a
 command: Zuse takes a gear change only at standstill with the brake
 pressed, as from the switch, and the switches win over the display.
 
-### 2.8 No flight controller (decided 2026-11-27)
+### 2.8 No flight controller
 
 A flight controller with an STM32H743 (ICM-42688-P, microSD) was
 considered as the logic board; none with a CAN FD transceiver at a
@@ -241,7 +241,7 @@ protected 12 V inputs anyway. Zuse is an own board.
 ### 2.9 Pins and size of the logic board
 
 The devicetree `boards/unimoc/zuse/unimoc_zuse.dts` holds the pin
-assignment (2026-11-28, before the schematic). Twister builds it with the
+assignment (before the schematic). Twister builds it with the
 VDC application (`apps/vdc/testcase.yaml`), and a build of every driver
 (CAN FD, SPI with the ICM-42688-P, ADC, PWM, PWM capture, UARTs with DE,
 I2C, SDMMC) passed; no pin is used twice.
@@ -289,10 +289,10 @@ corners at the same positions.
 ## 3. Power
 
 - **12 V aux net** for Zuse, Drais, the display, the sensors and the
-  lights. Budget (estimate, 2026-11-27, LED lamps, no horn): Zuse 2 to 3 W,
+  lights. Budget (estimate, LED lamps, no horn): Zuse 2 to 3 W,
   Drais 0.5 W, display 1 W, lights 10 to 20 W (headlights, tail and brake
   lights, indicators); about 15 to 25 W, so 12 V / 2 A.
-- **Converter (decided 2026-11-28): a potted 24 V to 12 V / 10 A module**,
+- **Converter: a potted 24 V to 12 V / 10 A module**,
   separate, outside the Zuse enclosure; plenty of margin and its own water
   protection. It takes the 24 V pack only: with a 48 V pack later it is
   replaced by a converter with a 48 V input (and the diode OR below takes
@@ -392,7 +392,7 @@ version with the other applications. To do:
   faults of the drives, the BMS and the E-stop loop), and the settings of
   the cart behind a menu.
 
-### 4.4 Zephyr check (2026-11-26)
+### 4.4 Zephyr check
 
 Zephyr 4.5 (the revision of `west.yml`) with `hal_espressif` and `lvgl`:
 the LVGL sample built for `esp32s3_devkitc/esp32s3/procpu` with a
@@ -439,7 +439,7 @@ magnet on the column. No MCU, not a bus node.
 
 Two bought pedals (drive and brake), each a three-wire Hall sensor: +5 V,
 GND and the signal, about 1 V released to 4.6 V fully pressed (user's
-measurement, 2026-11-26). One channel per pedal, so the plausibility check
+measurement). One channel per pedal, so the plausibility check
 of two channels per pedal is not possible with them. Instead:
 
 - **Range check:** with a pull-down at the input an open wire reads 0 V and
@@ -470,10 +470,10 @@ path**: no hot-path platform (the removed `hardware/zephyr_bcc` was one),
 only a board definition, Zephyr's own drivers (FDCAN, ADC) and a
 `cyphal_platform.cpp`.
 
-**The part: STM32G473CBT6** (2026-11-27): 128 KB flash, 128 KB SRAM,
+**The part: STM32G473CBT6**: 128 KB flash, 128 KB SRAM,
 LQFP48, FDCAN, USB. (A 64 KB G4 would not hold the node, section 6.3.)
 
-**Firmware update over Cyphal (proposal 2026-11-27).** Two MCUboot slots
+**Firmware update over Cyphal (proposal).** Two MCUboot slots
 do not fit into 128 KB, but the update does not need them:
 
 - **Proposal: stage the image in RAM.** The download client of
@@ -500,7 +500,7 @@ do not fit into 128 KB, but the update does not need them:
 ExecuteCommand that jumps to it) is the first flash and the recovery in
 both cases; SWD on the bench.
 
-### 6.3 Size check (2026-11-26)
+### 6.3 Size check
 
 The VDC application stands in for the pedal application: both are a Cyphal
 node without a hot path (heartbeat, registers, subjects, the log on the
@@ -530,7 +530,7 @@ What this means for the part:
 - **32 KB SRAM (G431):** the RAM above (38 KB even trimmed) does not fit
   without shrinking the Cyphal node further.
 
-Decided 2026-11-27: the STM32G473CBT6 (128 KB flash, 128 KB SRAM).
+The part: the STM32G473CBT6 (128 KB flash, 128 KB SRAM).
 
 ### 6.4 Board and pins
 
@@ -541,8 +541,8 @@ the pinout of Jacobi) and the 12 V supply (Micro-Fit 2-pin) on the inner
 long side; USB-C on the outer long side; the LEDs RUN, ERROR and CAN behind
 a window of transparent PETG.
 
-The devicetree `boards/unimoc/drais/unimoc_drais.dts` holds the pins
-(2026-11-28). It builds (Zephyr `hello_world` with CAN FD, ADC and ZMS);
+The devicetree `boards/unimoc/drais/unimoc_drais.dts` holds the pins. It
+builds (Zephyr `hello_world` with CAN FD, ADC and ZMS);
 no application uses it yet, so twister does not build it.
 
 | Pin | Function |
@@ -586,7 +586,7 @@ Code and schematic run side by side; the layout waits for the bench.
 
 ## 7.1 Information still needed
 
-Answered on 2026-11-27 and 2026-11-28: JLCPCB, one side 0603, 12 V for
+Answered: JLCPCB, one side 0603, 12 V for
 both boards, the same CAN connector, the mounting places, microSD, no GNSS
 (universal port), lamps, controls, KiCad 10, the board sizes (section 0).
 Still open:
@@ -607,9 +607,9 @@ unimoc_jacobi (`AGENTS.md` there, adapted), own footprints in
 in Jacobi. The firmware (board definitions, devicetrees) stays in this
 repository; a pin change is made in both.
 
-Status 2026-11-28: [Tecnologic/unimoc_zuse](https://github.com/Tecnologic/unimoc_zuse)
+[Tecnologic/unimoc_zuse](https://github.com/Tecnologic/unimoc_zuse)
 and [Tecnologic/unimoc_drais](https://github.com/Tecnologic/unimoc_drais)
-are on GitHub (Apache 2.0) with the README (board, connectors, pins),
+are on GitHub (CERN-OHL-P-2.0) with the README (board, connectors, pins),
 `AGENTS.md` and the folders. The KiCad 10 projects follow.
 
 ## 8. Applications and boards

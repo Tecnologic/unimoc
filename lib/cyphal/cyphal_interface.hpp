@@ -811,7 +811,7 @@ inline constexpr const char* kEbikeDisplayTimeout = "unimoc.ebike.display_timeou
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kEbikeTorqueOffset = "unimoc.ebike.torque_offset";
 
-// ---- Accelerator and brake lever (docs/drive4850_h7_plan.md, section 4.3) ----
+// ---- Accelerator and brake lever (docs/drive4850_h7_plan.md, section 3) ----
 
 /// 0 off, 1 accelerator, 2 accelerator and brake lever: the local torque setpoint of a drive without the
 /// e-bike. Type: natural8[1] (read/write, persistent)

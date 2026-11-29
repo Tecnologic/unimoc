@@ -5,19 +5,18 @@ wheel drives, collects their status and sends the wheel command at 250 Hz.
 It has no hot path; the Cyphal node runs in a Zephyr thread
 (`hardware/zephyr_common/vdc_runtime.cpp`, `src/vdc/`, `lib/vehicle/`).
 
-Today it is a skeleton: the torque request comes from a register, the
-registers live in RAM (`README.md` of the repository, "Vehicle dynamics
-controller").
+The torque request comes from the pedal state and the gear; the registers
+live in RAM. What it does on the bus: [`docs/vdc_reference.md`](../../docs/vdc_reference.md).
 
 ## Boards
 
 | Board | Build target | Status |
 |---|---|---|
-| **Zuse**: the VDC board, STM32H743VIT6 (`docs/zuse_plan.md`) | `unimoc_zuse` | Pin assignment as a devicetree (built by twister); schematic not drawn |
+| **Zuse**: the VDC board, STM32H743VIT6 ([`docs/zuse_plan.md`](../../docs/zuse_plan.md)) | `unimoc_zuse` | Pin assignment as a devicetree (built by twister); schematic not drawn |
 | NUCLEO-H743ZI (`boards/nucleo_h743zi.*`) | `nucleo_h743zi` | Builds; only FDCAN1 is used |
 | Simulation (`boards/native_sim_native_64.*`) | `native_sim/native/64` | ztests and the pycyphal integration test |
 
-Around Zuse (`docs/zuse_plan.md`): the display Gutenberg (WT32-SC01 Plus
+Around Zuse: the display Gutenberg (WT32-SC01 Plus
 on RS-485, Cyphal/serial), the pedal unit Drais (its own node on the bus),
 the steering angle sensor (AS5048A, PWM), the IMU ICM-42688-P, a universal port (UART, I2C), the
 lights and the E-stop loop sense.
@@ -36,5 +35,6 @@ The twister scenarios are in `testcase.yaml` (`unimoc.app.vdc.*`).
 
 ## More
 
-- The cart, the messages and the fault reactions: `docs/system_plan.md`.
-- The board and its periphery: `docs/zuse_plan.md`.
+- The VDC on the bus, its registers: [`docs/vdc_reference.md`](../../docs/vdc_reference.md).
+- The cart, the messages and the fault reactions: [`docs/system_plan.md`](../../docs/system_plan.md).
+- The board and its periphery: [`docs/zuse_plan.md`](../../docs/zuse_plan.md).

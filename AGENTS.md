@@ -7,12 +7,11 @@ typically controls one motor; multiple drives can be networked through Cyphal
 after pioneers of electric drives; the first is Jacobi, a 36 V / 45 A drive
 (100 A peak phase current) on the STM32H743 (`docs/system_plan.md`, hardware names).
 
-Read `README.md` for the supported motor types and public features, and
+Read `README.md` for the overview and the documentation index, and
 `CONTEXT.md` for the project's domain vocabulary. The cart and its nodes are
 in `docs/system_plan.md`; the VDC board Zuse, the display, the pedal unit
 and the 12 V supply in `docs/zuse_plan.md`. Each application in `apps/` has
-a `README.md` with its boards. The port decisions are in
-`docs/zephyr_port_plan.md`, the build and interrupt layout in
+a `README.md` with its boards. The Zephyr decisions, the build and the interrupt layout are in
 `docs/zephyr_workflow.md`, and the hot-path design in `docs/hotpath_plan.md`.
 
 ## Runtime Scope
@@ -162,7 +161,7 @@ Run from the west workspace root, which contains `unimoc/` and `zephyr/`
 
 ```sh
 unimoc/scripts/check_format.sh     # clang-format check (--fix to apply) and the unit-escape ratchet
-unimoc/scripts/twister_sca.sh      # all scenarios, native_sim + unimoc_jacobi + nucleo_h743zi, with clang-tidy
+unimoc/scripts/twister_sca.sh      # all scenarios, native_sim + unimoc_jacobi + unimoc_zuse + nucleo_h743zi, with clang-tidy
 ```
 
 These two are the standard validation and exactly what CI
@@ -229,7 +228,7 @@ Earlier sessions lost time on these points; do them from the start:
 - Use Google C++ identifier naming in code: `PascalCase` for types and
 	functions, `snake_case` for variables and data members, and `kPascalCase`
 	for constants and enumerators.
-- Use C++20 as the project baseline (`docs/zephyr_port_plan.md`). The root
+- Use C++20 as the project baseline (`docs/zephyr_workflow.md`). The root
 	`CMakeLists.txt` is set to C++20, so do not rely on
 	C++23-only features.
 - Keep algorithms deterministic, portable, and free of HAL and Zephyr dependencies.
@@ -267,6 +266,26 @@ link time per platform, no function pointers); the thread context uses the
 `HardwareInterface` callbacks. The Zephyr build compiles with
 `-fno-math-errno` (`cmake/UnimocZephyr.cmake`).
 
+## Documentation
+
+- **`README.md` stays short:** what UNIMOC is, the features in a table, the
+  boards, getting started, the documentation index, contributing and the
+  license. Registers, ports, commands, procedures, design decisions,
+  measurements and history do not belong there; they go into `docs/` and
+  the README links to them. The app READMEs (`apps/*/README.md`) only list
+  their boards, the build commands and links.
+- **Where things go:** the drive's functions in `docs/drive_reference.md`,
+  the bus interface and registers in `docs/cyphal_interface.md`, the VDC in
+  `docs/vdc_reference.md`, commissioning in `docs/bring_up_guide.md`, design
+  and decisions in the `docs/*_plan.md` of the topic, the vocabulary in
+  `CONTEXT.md`, open work in `TODO.md`. A new document gets a line in the
+  index of `README.md`.
+- **Current state only:** describe how it is, not how it came to be. No
+  "changed on", "was", "dropped", "superseded" or done-lists; remove a plan
+  or a section once it is implemented or dropped, and keep only the
+  decision and its reason. The history is in git and `CHANGELOG.md`.
+  `TODO.md` lists open work only.
+
 ## Git Safety
 
 - Commit and push each finished working step on the agent's own working
@@ -286,7 +305,7 @@ link time per platform, no function pointers); the thread context uses the
 Before finishing a change:
 
 1. Run `unimoc/scripts/check_format.sh` and `unimoc/scripts/twister_sca.sh`
-	 from the west workspace root (twister on `native_sim`, `unimoc_jacobi` and `nucleo_h743zi`, clang-tidy
+	 from the west workspace root (twister on `native_sim`, `unimoc_jacobi`, `unimoc_zuse` and `nucleo_h743zi`, clang-tidy
 	 as Zephyr SCA). Use a focused `west twister -T ...` run while iterating.
 	 If a step cannot run, report the blocker and the checks that did run.
 2. Fix clang-tidy findings in the change, or add a `NOLINT` with the check
@@ -294,7 +313,8 @@ Before finishing a change:
 3. Check the diff for accidental changes to generated files, build output, or
 	 submodules. The west workspace (`zephyr/`, `modules/`) is not part of this
 	 repository; `build/`, `apps/*/build/` and `twister-out/` are git-ignored.
-4. Update `README.md`, `CONTEXT.md`, and the affected `docs/` plan when
+4. Update the affected `docs/` file, `CONTEXT.md` and, for a new document,
+   the index in `README.md` when
 	 user-visible behavior, configuration, build steps, hardware bring-up
 	 behavior, or a planned decision changes.
 

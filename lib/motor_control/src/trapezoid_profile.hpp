@@ -26,7 +26,7 @@ namespace unimoc::control {
  * @brief Online trapezoidal speed profile toward a target position.
  *
  * The drive plans its own trajectory when a position setpoint arrives without
- * one (README.md, section Positioning): the reference accelerates with
+ * one (docs/drive_reference.md, Positioning): the reference accelerates with
  * `accel_limit` up to `speed_limit`, cruises, and decelerates with
  * `accel_limit` so that it stops at the target. A short move stays a
  * triangle. The profile is planned anew every step from its own state

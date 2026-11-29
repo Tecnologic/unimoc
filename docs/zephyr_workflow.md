@@ -1,4 +1,4 @@
-# Zephyr workflow (skeleton)
+# Zephyr Workflow
 
 Scope: Zephyr is the primary OS. Logging, Cyphal, settings and startup run
 in Zephyr threads. Only the FOC hot path (the sample ISR and the
@@ -13,6 +13,17 @@ Platform selection is done by the build (board -> Kconfig `UNIMOC_PLATFORM_*` ->
 `apps/drive/CMakeLists.txt`), never by `#ifdef`. Pinout and mapping live in
 `boards/unimoc/jacobi/unimoc_jacobi.dts` (node `foc0`, binding
 `unimoc,foc-stm32h7`) and, for the NUCLEO-H743ZI, `apps/drive/boards/nucleo_h743zi.overlay`.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Zephyr | 4.5.0, pinned in `west.yml` with an allowlist of the modules UNIMOC needs. |
+| Language | C++20 (`CONFIG_STD_CPP20`) for all project code. |
+| Runtime | Zephyr is the primary OS. Only the FOC hot path runs at zero latency; the observer in a software-pended normal-priority interrupt; logging, Cyphal, settings, startup and the control thread in Zephyr threads. |
+| Operating interface | Cyphal/CAN FD only: registers, commands, telemetry and the log on the bus, the bench log on RTT. No shell and no USB console; USB returns for the DFU recovery. |
+| Tests | ztest suites under twister on `native_sim`, pytest with pycyphal for the running simulation; no hosted build. |
+| Host | Linux; Windows through WSL2. The simulation reaches tools over SocketCAN `vcan` or slcan pseudo terminals (no kernel module needed). |
 
 ## Setup (Linux, on Windows inside WSL)
 
@@ -36,15 +47,14 @@ CMake >= 3.28 (Zephyr's minimum since 4.5) and Ninja are required. The CI job
 
 ## Build
 
-    west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/sim   # host simulation (Cyphal: README.md)
+    west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/sim   # host simulation (Cyphal: docs/cyphal_interface.md)
     west build --sysbuild -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/build/jacobi  # Jacobi drive (STM32H743VI) with MCUboot
     west build --sysbuild -b nucleo_h743zi unimoc/apps/drive -d unimoc/apps/drive/build/h743    # STM32H7 platform on a NUCLEO-H743ZI with MCUboot
     west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim       # VDC simulation (node-ID 1)
     west build -b nucleo_h743zi unimoc/apps/vdc -d unimoc/apps/vdc/build/h743             # VDC on a NUCLEO-H743ZI
 
 `apps/drive/` is the motor drive, `apps/vdc/` the vehicle dynamics controller
-of the cart (`docs/system_plan.md`, section 5.3; README, "Vehicle dynamics
-controller"). Both share `lib/`, `hardware/zephyr_common` and the platforms;
+of the cart (`docs/system_plan.md`, section 5.3; `docs/vdc_reference.md`). Both share `lib/`, `hardware/zephyr_common` and the platforms;
 twister builds both with `-T unimoc` (scenarios `unimoc.app.drive.*` and
 `unimoc.app.vdc.*`). The VDC on the Nucleo is flashed like the drive, with
 the OpenOCD configuration of `apps/drive/boards/`.
@@ -143,7 +153,7 @@ A merged `develop` to `main` pull request attaches them to a GitHub release (see
 
 ## Tests and static analysis
 
-    unimoc/scripts/twister_sca.sh       # all scenarios, native_sim + unimoc_jacobi + nucleo_h743zi, clang-tidy as SCA (CI)
+    unimoc/scripts/twister_sca.sh       # all scenarios, native_sim + unimoc_jacobi + unimoc_zuse + nucleo_h743zi, clang-tidy as SCA (CI)
     unimoc/scripts/check_format.sh      # clang-format check (CI)
     west twister -T unimoc -p native_sim/native/64 -p unimoc_jacobi   # without static analysis
 
@@ -158,6 +168,12 @@ compile databases of the twister builds merged by `scripts/sca_compile_db.py`
 Kconfig variants select with `IS_ENABLED()`, which compiles both branches, so
 one analysis per platform covers them. A twister failure or a finding in
 UNIMOC code fails the run; the report is in `twister-out/sca/codechecker/`.
+
+## API documentation
+
+Doxygen and Graphviz (`dot`): `mkdir -p build && doxygen docs/Doxyfile`
+writes the HTML of the UNIMOC C++ code to `build/doxygen/html/`; releases
+attach it.
 
 ## Interrupt architecture
 
@@ -269,8 +285,7 @@ offers `sim::SetExternalEnable()`.
 **Dead time.** `dead-time-ns` in the foc0 node (1 us on Jacobi, as in the
 legacy firmware of the 4850 power board: LM5109B gate drivers; to be tuned
 with the scope). Both power stages are designed for 200 ns: the Jacobi power
-stage, and the legacy 4850 power board is capable of it as well
-(2026-11-08). The devicetree keeps 1 us until 200 ns is confirmed on the
+stage, and the legacy 4850 power board is capable of it as well. The devicetree keeps 1 us until 200 ns is confirmed on the
 scope (shoot-through margin, switching edges at the full phase current).
 The factory `unimoc.control.dtc.dead_time` of the STM32H7 profile is
 `dead-time-ns`; identification M1 measures the effective value. The layer rounds it up to a DTG step
@@ -415,7 +430,7 @@ injected conversion), `unimoc.h7.external_enable` and `unimoc.h7.hall_code`
   (`apps/drive/boards/native_sim_native_64.*`); the 32-bit `native_sim` build does
   not pick them up.
 - The Jacobi pins follow the drawn schematic (Tecnologic/unimoc_jacobi,
-  `docs/h743_logic_board.md`, 2026-11-08); the NUCLEO-H743ZI pins follow the
+  `docs/h743_logic_board.md`); the NUCLEO-H743ZI pins follow the
   Nucleo adapter (branch `nucleo-adapter`). `PWM_EN` is the break input PE15
   on both. Jacobi is not run on hardware yet.
 - Limits per board (foc0): `max-phase-current-amps` is the hard trip limit
@@ -432,13 +447,13 @@ injected conversion), `unimoc.h7.external_enable` and `unimoc.h7.hall_code`
   comparators on the current channels; the analog watchdog is not configured.
 - Settings persist through the Zephyr settings subsystem on ZMS
   (`hardware/zephyr_common/zephyr_settings_storage.cpp`): flash simulator on
-  native_sim, the 256 KB `storage_partition` in flash bank 2 on the STM32H7. The
-  ZMS behavior on the H7 flash (128 KB sectors, erase time, garbage collection,
-  power loss) is not verified on the board.
-- The sim plant (`lib/sim`) has no dead time, no ADC noise and no switching
-  ripple; the sim checks logic and timing contract, not the time budget.
+  native_sim, the 256 KB `storage_partition` in flash bank 2 on the STM32H7.
+  Save, reload and factory reset run on the NUCLEO-H743ZI; the erase time, the
+  garbage collection and a power loss during a write are not checked.
+- The sim plant (`lib/sim`) has no ADC noise and no switching ripple; the sim
+  checks logic and timing contract, not the time budget.
 - The control step runs on the Nucleo at 64 kHz without a late duty write
-  (2026-11-03, outputs off); the PWM edges, the peak/valley detection and the
+  (outputs off); the PWM edges, the peak/valley detection and the
   ADC alignment are not checked on the scope yet.
 - The cymon traces sample at the end of the control cycle (`cymon::Device::Tick()`,
   zero latency, inside the last step of the cycle); its cost is part of the

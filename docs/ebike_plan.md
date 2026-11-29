@@ -1,15 +1,13 @@
 # Plan: Pedal Assist
 
-> **2026-11-03:** no board carries the e-bike inputs. The e-bike control runs
-> in the simulation only; `CONFIG_UNIMOC_EBIKE` depends on `native_sim`. A
-> drive with a crank sensor and a display port adds an `ebike_io.cpp` to its
-> STM32H7 platform. The first driver (cadence capture, display line, UART) of
-> the removed G4 board is in the git history before 2026-11-03.
-
-Status: 2026-10-23. Steps 1 to 5 are implemented, tested under twister on `native_sim`
-(`lib/ebike/`, `src/ebike/`, `tests/lib/ebike/`, `tests/ebike/`, the e-bike tests of
-`tests/sim/cyphal_drive`; the pytest scenario `unimoc.app.drive.cyphal_integration.ebike` with the simulated rider
-on the bus, 2026-11-08). Nothing is verified on hardware or on a real KT-LCD8.
+> **Status:** implemented and tested under twister on `native_sim`
+> (`lib/ebike/`, `src/ebike/`, `tests/lib/ebike/`, `tests/ebike/`, the e-bike
+> tests of `tests/sim/cyphal_drive`, the pytest scenario
+> `unimoc.app.drive.cyphal_integration.ebike` with the simulated rider). No
+> board carries the e-bike inputs yet: `CONFIG_UNIMOC_EBIKE` depends on
+> `native_sim`, and a drive with a crank sensor and a display port adds an
+> `ebike_io.cpp` to its platform. Nothing is verified on hardware or on a
+> real KT-LCD8.
 
 ## 1. Goal
 
@@ -69,8 +67,8 @@ observer.
 - **Offset:** follows the reading while the crank stands still, only within
   3 Nm of the current offset (a foot on a pedal is not a zero), time constant
   30 s after 1 s of standstill. The setting `unimoc.ebike.torque_offset` is
-  the initial offset; the drive stores the learned one (2026-11-08,
-  `EbikeControl::OffsetToStore()`): at standstill, while the drive is not
+  the initial offset; the drive stores the learned one
+  (`EbikeControl::OffsetToStore()`): at standstill, while the drive is not
   requested and the power stage is off, once it moved 0.1 N m from the stored
   value and at most once a minute (flash wear). It saves to flash only when no
   other register change is unsaved; otherwise the offset waits in RAM for the
@@ -95,7 +93,7 @@ With the pedal torque after a deadband, the cadence and the pedal power
 
 The defaults are a starting point (level gains 0, 0.3, 0.6, 1.0, 1.5, 2.0;
 `P_scale` 300 W; maximum ratio 4; torque ratio 0.5; deadband 2 Nm), none is
-tuned. They are the `unimoc.ebike.*` registers (README, "E-bike"). The speed
+tuned. They are the `unimoc.ebike.*` registers ([`drive_reference.md`](drive_reference.md), "E-bike"). The speed
 limit of the display (km/h) becomes a motor shaft speed with the wheel
 circumference and the gear ratio. The display's current limit code is not used
 yet: the torque limit is the drive's own window (motor and battery limits).
@@ -141,19 +139,12 @@ engages the power stage by itself. The simulation app keeps it off, so that the 
 still engage the drive over the bus; the e-bike tests of `sim_cyphal_drive` attach the control themselves, and
 the pytest scenario `unimoc.app.drive.cyphal_integration.ebike` builds the simulation with it: the simulated rider and
 display are the volatile registers `unimoc.sim.pedal_cadence`, `pedal_torque`, `display_on`, `display_level`,
-`display_max_speed`, `display_light` and `display_frames` (README, "E-bike"), for pytest and yakut
+`display_max_speed`, `display_light` and `display_frames` ([`drive_reference.md`](drive_reference.md), "E-bike"), for pytest and yakut
 (`tests/integration/cyphal_sim/test_ebike_sim.py`, marker `ebike`).
 
-## 8. Steps
+## 8. Open points
 
-1. Torque scaling and zero offset. **Done** (scaling and the input divider fixed, offset trim in the observer).
-2. `PedalObserver` with tests. **Done.**
-3. Assist law with tests. **Done.**
-4. Kunteng frame codec with tests. **Done.**
-5. Drivers (removed with the G4 board), the drive hook, the registers and the native_sim rider. **Done**, except
-   the open points below.
-
-Open: tuning on the bench and on the road; the display on a real KT-LCD8; a board with the e-bike inputs and its
-`ebike_io.cpp`; the logic levels; brake, light and throttle inputs; the display's current limit code. Done
-2026-11-08: the `unimoc.sim.pedal_*` and `unimoc.sim.display_*` registers with the pytest of the simulated rider,
-the learned torque offset stored in `unimoc.ebike.torque_offset`.
+Tuning on the bench and on the road; the display on a real KT-LCD8; a board
+with the e-bike inputs and its `ebike_io.cpp` (cadence capture, display
+line, UART); the logic levels; brake, light and throttle inputs; the
+display's current limit code.
