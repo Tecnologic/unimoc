@@ -320,7 +320,7 @@ corners at the same positions.
   A 12 V aux input on a later Jacobi revision (diode OR into the logic
   supply, for configuration and updates without the DC link) is an option.
 - **24 V now, 48 V later:** Jacobi has 60 V FETs (NCEP6080AG) and is rated
-  36 V. A 24 V pack (7S, 29.4 V full) is within the rating. A 13S pack
+  36 V. A 24 V pack (LiFePO4 8S, 29.2 V full, `docs/cart_mechanics_plan.md`) is within the rating. A 13S pack
   reaches 54.6 V when full, plus the rise during regenerative braking, so
   48 V needs a Jacobi power board variant with 80 to 100 V FETs and
   capacitors (`docs/system_plan.md`, open question 11). The voltage

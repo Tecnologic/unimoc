@@ -272,8 +272,8 @@ validation decides, also on limits between registers or of the hardware
 | `uavcan.sub.current_setpoint.id` | 107 | `unimoc.drive.CurrentSetpoint.0.1` | d/q current setpoint [A] |
 | `uavcan.sub.torque_setpoint.id` | 100 | `uavcan.si.unit.torque.Scalar.1.0` | Torque [N m], converted to i_q with 3/2 p ψ_PM |
 | `uavcan.sub.speed_setpoint.id` | 101 | `uavcan.si.unit.angular_velocity.Scalar.1.0` | Mechanical speed [rad/s], speed loop of the control thread, limited to the motor speed range |
-| `uavcan.sub.position_setpoint.id` | 102 | `uavcan.si.unit.angle.Scalar.1.0` | Mechanical position [rad] from home (the estimate at start, or the stop of the last homing run) |
-| `uavcan.sub.servo_setpoint.id` | 108 | `reg.udral.physics.dynamics.rotation.Planar.0.1` | UDRAL servo: the commanded (non-NaN) field selects position, speed or torque |
+| `uavcan.sub.position_setpoint.id` | 102 | `uavcan.si.unit.angle.Scalar.1.0` | Mechanical position [rad] from home (the estimate at start, or the stop of the last homing run); the drive plans the move ([Positioning](#positioning)) |
+| `uavcan.sub.servo_setpoint.id` | 108 | `reg.udral.physics.dynamics.rotation.Planar.0.1` | UDRAL servo: the commanded (non-NaN) field selects position, speed or torque; position with velocity (and torque) is an external trajectory ([Positioning](#positioning)) |
 | `uavcan.pub.telemetry.id` | 212 | `unimoc.drive.Telemetry.0.1` | Current controller trace at `unimoc.telemetry.rate` (20 Hz) |
 | `uavcan.sub.wheel_command.id` | 110 | `unimoc.cart.WheelCommand.0.1` | Cart: torque per wheel from the VDC; the drive takes `unimoc.cart.wheel` |
 | `uavcan.sub.pedal_state.id` | 111 | `unimoc.cart.PedalState.0.1` | Cart: pedals for limp-home mode |
@@ -388,6 +388,38 @@ steering angle sensor, 12 V supply) are planned in `docs/zuse_plan.md`. It has n
   wheels of an axle the same torque within the smaller torque window of the
   two, so a lost drive takes its axle out and the other axle takes the
   request (no yaw moment). Zero for every wheel while not engaged.
+- **Pedal control.** With `unimoc.vdc.pedal_control` 1 the request comes
+  from the `unimoc.cart.PedalState` of the pedal unit (subject 111) and the
+  gear instead of `unimoc.vdc.torque_request`
+  (`lib/vehicle/src/pedal_map.hpp`):
+  - brake first: the brake pedal brakes against the motion with up to
+    `unimoc.vdc.brake_torque` (30 N m), fading out below 0.15 m/s, so it
+    never drives the other way;
+  - gears: `unimoc.vdc.gear` (-1 reverse, 0 neutral, 1 to 3; neutral after
+    every start), `unimoc.vdc.active_gear` shows the one in effect. A
+    change of direction waits in neutral until the cart stands. Forward
+    gears above the first need the release `unimoc.vdc.gear_release`
+    (1 to 3, volatile: 1 after every start, set from the display or a
+    phone); a gear above it is refused, and lowering it lowers the gear at
+    once;
+  - the drive pedal asks for up to `unimoc.vdc.drive_torque` (30 N m) in
+    every gear, so the cart climbs a slope in the first gear too. The gears
+    differ in `.speed_limit` [m/s] and the speed ramp `.acceleration`
+    [m/s^2, 0: none] under `unimoc.vdc.reverse.*` and
+    `unimoc.vdc.gear1.*` to `gear3.*` (factory 4 km/h 0.5 m/s^2, 6 km/h
+    0.5 m/s^2, 12 km/h 1 m/s^2, 20 km/h without a ramp). With a ramp the
+    limit starts at the speed of the cart when the pedal is pressed and
+    rises at most 0.3 m/s ahead of it: gentle on the flat, the full torque
+    uphill where the cart lags;
+  - speed limit: the drive torque fades out over the top 10 % below the
+    limit and turns into regenerative braking above it; rolling against the
+    gear or in neutral is held to the limit of that direction by braking;
+  - without a pedal state for `unimoc.vdc.pedal_timeout` (0.1 s) the VDC
+    brakes gently (0.2 of the brake torque) and reports ADVISORY.
+
+  The speed of the cart `unimoc.vdc.cart_speed` [m/s] is the mean wheel
+  speed of the fresh drives (cart frame) times the rolling radius
+  `unimoc.vdc.rolling_radius` [m/rad, 0.165 for the 4.00-6 tyre].
 - **State.** `unimoc.vdc.drive_available`, `.wheel_speed`,
   `.estimated_torque` and `.wheel_torque` (per wheel, read-only); the
   heartbeat health is ADVISORY while a configured drive is not available.
@@ -395,7 +427,7 @@ steering angle sensor, 12 V supply) are planned in `docs/zuse_plan.md`. It has n
 The registers live in RAM: every start begins with the defaults; the
 node-ID is `CONFIG_UNIMOC_VDC_NODE_ID` (1; `--node-id=<n>` in the
 simulation). The port-IDs are the ones of the drives (wheel command 110,
-drive status 214) and read-only.
+drive status 214, pedal state 111) and read-only.
 
 ### Board inputs and the accelerator
 
@@ -502,6 +534,34 @@ Codes below `0x8000` are UNIMOC's own: `0x0200`..`0x02FF` commissioning,
 register write; enabling stays on the readiness subject, which the drive
 needs refreshed (a lost master disengages it), and stopping is
 EMERGENCY_STOP or readiness SLEEP.
+
+### Positioning
+
+A position setpoint runs in one of two ways, chosen by each setpoint:
+
+- **External trajectory.** A UDRAL servo setpoint with a finite
+  `angular_position` and `angular_velocity` (and optionally `torque`) is the
+  reference of a master that plans the motion itself.  The drive follows it:
+  speed demand = velocity + `unimoc.control.pos.kp` · (position − measured),
+  and the torque is added to the speed controller's output as feedforward
+  (a NaN torque counts as 0).  The drive plans nothing; only the motor speed
+  range and the motor and battery torque limits apply.
+- **Planned move.** A position alone (`uavcan.sub.position_setpoint`, or a
+  servo setpoint with only `angular_position`) makes the drive plan a
+  trapezoidal speed profile to the target: it accelerates and decelerates
+  with `unimoc.control.pos.accel_limit` and cruises at
+  `unimoc.control.pos.speed_limit` (a short move stays a triangle).  The
+  torque of the move is bounded by `unimoc.control.pos.torque_limit` (0: only
+  the motor and battery limits), and so is the acceleration: at most that
+  torque over `unimoc.motor.mechanics.J`.  The profile's acceleration torque J · a is fed
+  forward; the speed demand stays within the speed limit.  The profile is
+  planned anew from its own state every step, so a new target during a move,
+  a reversal or a start from a turning shaft continue without a jump in speed.
+
+Switching from a trajectory to a planned move continues from the last
+trajectory reference.  `in_position` compares the shaft with the final
+target (`unimoc.control.pos.position_tolerance` and `.speed_tolerance`).  All
+positioning limits are live-tunable.
 
 ### Homing
 
