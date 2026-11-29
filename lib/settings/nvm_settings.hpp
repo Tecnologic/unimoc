@@ -8,9 +8,9 @@
  *    @file nvm_settings.hpp
  *    @brief Typed persistent settings for UNIMOC.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -539,7 +539,7 @@ struct NvmSettings {
 
   /// Torque bound of a move the drive plans itself (a position setpoint
   /// without a trajectory) [N m]; its acceleration is at most this torque over
-  /// `motor_j`. 0: only the motor and battery limits (README.md, Positioning).
+  /// `motor_j`. 0: only the motor and battery limits (docs/drive_reference.md, Positioning).
   /// Register: `unimoc.control.pos.torque_limit`
   unit::Torque pos_torque_limit;
 
@@ -841,7 +841,7 @@ struct NvmSettings {
   /// Register: `unimoc.ebike.torque_offset`
   unit::Torque ebike_torque_offset;
 
-  // Accelerator and brake lever of the board (docs/drive4850_h7_plan.md, section 4.3): a local torque
+  // Accelerator and brake lever of the board (docs/drive4850_h7_plan.md, section 3): a local torque
   // setpoint for drives without the e-bike.
 
   /// 0 off, 1 accelerator (throttle), 2 accelerator and brake lever. Ignored in the e-bike build and on a

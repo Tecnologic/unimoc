@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # The vehicle dynamics controller (VDC) of the cart (docs/system_plan.md,
 # section 5.3): a Cyphal node in a Zephyr thread, no hot path. The skeleton
@@ -36,6 +36,7 @@ target_link_libraries(unimoc_vdc_core PRIVATE
 target_sources(app PRIVATE
   ${UNIMOC_ROOT}/src/vdc/main.cpp
   ${UNIMOC_ROOT}/hardware/zephyr_common/vdc_runtime.cpp
+  ${UNIMOC_ROOT}/hardware/zephyr_common/vdc_gear_io.cpp
   ${UNIMOC_ROOT}/hardware/zephyr_common/zephyr_can_media.cpp
   ${UNIMOC_PLATFORM_DIR}/vdc_platform.cpp)
 if(CONFIG_UNIMOC_CYPHAL_LOG_BACKEND)

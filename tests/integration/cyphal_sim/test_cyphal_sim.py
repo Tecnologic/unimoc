@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # The native_sim drive as a Cyphal node, tested from pycyphal over the slcan
 # pseudo terminal: node services, registers, arming, setpoints, telemetry,

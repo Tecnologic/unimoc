@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Runs all UNIMOC twister scenarios, then clang-tidy (through CodeChecker,
 # the analyzer of Zephyr's SCA) on the repository sources of these builds.
@@ -8,7 +8,7 @@
 # twister, for example
 #   scripts/twister_sca.sh -p native_sim/native/64
 # Defaults: all scenarios of the repository, platforms native_sim/native/64,
-# unimoc_jacobi and nucleo_h743zi; a -T or -p argument replaces the respective default.
+# unimoc_jacobi, unimoc_zuse and nucleo_h743zi; a -T or -p argument replaces the respective default.
 #
 # clang-tidy does not run inside each build (ZEPHYR_SCA_VARIANT) any more:
 # the shared sources are compiled by up to 37 builds, and analysing each
@@ -24,7 +24,7 @@ for tool in clang-tidy CodeChecker; do
 done
 topdir="$(cd "$repo" && west topdir)"
 
-platforms=(-p native_sim/native/64 -p unimoc_jacobi -p nucleo_h743zi)
+platforms=(-p native_sim/native/64 -p unimoc_jacobi -p unimoc_zuse -p nucleo_h743zi)
 roots=(-T "$repo")
 for arg in "$@"; do
   [[ "$arg" == "-p" || "$arg" == --platform* ]] && platforms=()

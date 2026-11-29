@@ -1,10 +1,8 @@
 # Settings Persistence: Per-Register Keys on Zephyr Settings
 
-> The firmware targets the STM32H7 only (`hardware/zephyr_stm32h7`: Jacobi
-> and the NUCLEO-H743ZI) and `native_sim`.
-
-> **Status (2026-10-20):** implemented on `native_sim` and built for the STM32H7. Not
-> run on the board: see "Not verified on hardware".
+> **Status:** implemented; runs on `native_sim` and on the NUCLEO-H743ZI
+> (save, reload and factory reset over Cyphal). Open on the board: see
+> "Not verified on hardware".
 
 ## Goal
 
@@ -92,29 +90,30 @@ Cyphal register service / shell / startup FSM                 (threads)
 
 | Scenario | Covers |
 |----------|--------|
-| `unimoc.lib.settings` (`settings_registers_test`, `settings_store_test`) | register table (77 unique names, round trip of every register, encoding, sizes), live update without flash access, write only changed registers, erase at factory value, gate (held once per save, not released when refused), lock around every operation, partial and failed saves, undecodable and out-of-range entries, unknown keys, empty node name |
-| `unimoc.sim.settings_persistence` (native_sim) | the real settings subsystem and ZMS on the flash simulator: save and reload through a second store, the gate with the real power stage (enabled and fault block, `Enable()` held off during a save), erase at factory value, empty node name, undecodable entry healed by a save, all 77 registers rewritten 40 times (garbage collection and capacity of the partition) |
+| `unimoc.lib.settings` (`settings_registers_test`, `settings_store_test`) | register table (unique names, round trip of every register, encoding, sizes), live update without flash access, write only changed registers, erase at factory value, gate (held once per save, not released when refused), lock around every operation, partial and failed saves, undecodable and out-of-range entries, unknown keys, empty node name |
+| `unimoc.sim.settings_persistence` (native_sim) | the real settings subsystem and ZMS on the flash simulator: save and reload through a second store, the gate with the real power stage (enabled and fault block, `Enable()` held off during a save), erase at factory value, empty node name, undecodable entry healed by a save, all registers rewritten 40 times (garbage collection and capacity of the partition) |
 
 ## Not verified on hardware
 
-- ZMS on the STM32H743 flash: 128 KB sectors and 32 byte write blocks, erase
-  time, garbage collection and recovery after a power loss during a write. The
-  settings partition takes two sectors in bank 2, the image runs from bank 1
-  (`docs/drive4850_h7_plan.md`, section 6); check on the NUCLEO-H743ZI.
+- ZMS on the STM32H743 flash (128 KB sectors, 32 byte write blocks): save,
+  reload and factory reset run on the NUCLEO-H743ZI; the erase time, the
+  garbage collection and the recovery after a power loss during a write are
+  not checked. The settings partition takes two sectors in bank 2, the image
+  runs from bank 1 (`dts/unimoc/stm32h743_flash_layout.dtsi`).
 - **Flash writes and instruction fetch:** with the settings in bank 2 a save
   should not stall the control running from bank 1 and ITCM; to be measured.
   The gate holds the stage disabled for the whole save all the same
-  (`Enable()` fails meanwhile, see "Concurrency"). The DFU slot shares bank 2.
+  (`Enable()` fails meanwhile, see "Concurrency"). The update slot shares bank 2.
 
 ## Cyphal register service
 
-Implemented (2026-10-21): `src/drive/settings_register_provider.cpp` exposes
+`src/drive/settings_register_provider.cpp` exposes
 every register of `ForEachRegister()` over `uavcan.register.List/Access`.
 Reads take the live settings, writes go through `Update()` and its
 validation; a rejected write answers with the unchanged value.
 `ExecuteCommand` 65530 (STORE_PERSISTENT_STATES) runs `SaveToFlash()`
 (`BAD_STATE` when the gate refuses), 65532 (FACTORY_RESET) resets and saves.
-The shell command planned here was dropped with the shell. The Cyphal ports
+The Cyphal ports
 (`uavcan.sub.*.id`, `uavcan.pub.telemetry.id`), the telemetry rate and the
 command timeout are persistent registers too. `Validate()` rejects two
 enabled ports on one subject-ID or two services on one service-ID
@@ -125,7 +124,7 @@ software versions from the firmware (`hardware_interface_config.hpp`,
 
 ## Register description file
 
-Implemented (2026-10-24, F2 of `docs/gui_plan.md`). Each line of
+Used by the tools ([`gui_plan.md`](gui_plan.md), section 4). Each line of
 `ForEachRegister()` is a `RegisterEntry`: the name and a
 `cyphal::RegisterDescription` (unit, minimum, maximum, effect, help), made
 with `Setting()` (applied while disengaged), `Tunable()` (live tuning while
@@ -172,15 +171,11 @@ Schema version 1:
   register scan otherwise. A change of the layout raises the version
   (`kSchemaVersion` in `hardware/zephyr_sim/register_file.cpp`).
 
-## Open items
+## Live tuning
 
-1. Register writes that change the controller are applied by restarting the
-   runtime while the drive is disengaged. Done 2026-10-22: live tuning while
-   engaged for the gains (`DriveNode::TuneLive()`: current PI gains through
-   `CurrentControlIsr::SetCurrentGains()`, speed and position gains through
-   `OuterLoop::SetGains()`, telemetry rate, command timeout); every other
-   register still waits for the disengage, reported by a diagnostic record
-   and `unimoc.settings.pending`.
-
-Done: holding off `PowerStage::Enable()` during a save and serializing the
-store (see "Concurrency").
+Register writes that change the controller are applied by restarting the
+runtime while the drive is disengaged. While engaged, the gains (current PI
+through `CurrentControlIsr::SetCurrentGains()`, speed and position through
+`OuterLoop::SetGains()`), the telemetry rate and the command timeout take
+effect at once (`DriveNode::TuneLive()`); every other register waits for the
+disengage, reported by a diagnostic record and `unimoc.settings.pending`.

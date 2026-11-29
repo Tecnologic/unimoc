@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Closed loop on native_sim: the control core (control cycle and observer)
 # drives the motor plant of lib/sim through the simulated hardware layer.

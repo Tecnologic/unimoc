@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # A real drive board (NUCLEO-H743ZI with the drive application, later Jacobi)
 # as a Cyphal node on a CAN FD bus, tested from pycyphal: plug-and-play,

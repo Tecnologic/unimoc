@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Checks the cycle contract of the native_sim hardware layer: one sample
 # handler call per half period, the observer after the step that ends a

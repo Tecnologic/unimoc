@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
-# Ratchet on the escapes from the unit types (docs: TODO.md, "Unit types").
+# Ratchet on the escapes from the unit types (docs: CONTEXT.md, "Unit Boundaries").
 #
 # Counts per C++ file the calls of `.Value()` and the constructions of a unit
 # type from a raw number (`Current{x}`, `unit::Voltage(x)`; the zero `Current{}`

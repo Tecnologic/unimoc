@@ -8,9 +8,9 @@
  *    @file stator_resistance_estimator.hpp
  *    @brief Online estimate of the stator resistance at low speed, for the winding temperature.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once

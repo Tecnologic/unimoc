@@ -1,27 +1,23 @@
 # Motor Identification Plan
 
-> The firmware targets the STM32H7 only (`hardware/zephyr_stm32h7`: Jacobi
-> and the NUCLEO-H743ZI) and `native_sim`.
-
-Status: plan (2026-10-29), nothing implemented. Decisions 1 to 5 of
-section 9 were taken on 2026-10-29; decision 6 (the startup aid on the same
-bus contract) is open.
+> **Status:** C0 and I0 to I3 are in the firmware, tested on `native_sim`
+> (`tests/sim/identification`, pycyphal); not run on the board. I4 to I7
+> are open (section 8). How to run it:
+> [`bring_up_guide.md`](bring_up_guide.md), "Motor Identification".
 
 UNIMOC needs the electrical and mechanical parameters of the connected
 motor: the current loop, the observers, the field weakening and the speed
-loop are computed from them. Today they are entered by hand (registers
-`unimoc.motor.*`, defaults of a hoverboard motor). The old firmware
+loop are computed from them (registers `unimoc.motor.*`, defaults of a
+hoverboard motor). The old firmware
 ([unimoc_old_software](https://github.com/Tecnologic/unimoc_old_software),
 `src/measurement.cpp`, `docs/*.m`) measured R, L and psi; this plan carries
 those algorithms over, fills the gaps and runs them as an assisted flow like
-the hardware startup aid (README "Hardware Bring-Up Guide"), driven from
+the hardware startup aid ([`bring_up_guide.md`](bring_up_guide.md)), driven from
 cypilot.
 
 ## 1. Scope
 
-- PMSM first (the motor type the runtime runs today). ASM and EESM follow
-  with their runtime paths (TODO.md, "Motor types"); section 4.9 names what
-  they add.
+- PMSM first. ASM and EESM follow; section 4.9 names what they add.
 - Commissioning, not online adaptation: the drive measures once, the
   operator reviews the results and applies and stores them.
 - The flow starts after the startup aid has run (calibrated current and
@@ -141,7 +137,7 @@ forced angle (decision 4). M3 measures the back-EMF itself instead:
 - Check: no current flows while coasting (the body diodes conduct only above
   the DC link: the spin-up speed keeps the back-EMF at 25 % of it).
 
-**As built (I3, 2026-11-08).** `MotorIdentification` step 6 (after DONE and
+**As built (I3).** `MotorIdentification` step 6 (after DONE and
 FAULT, which stay 4 and 5 on the bus), only when "M3" is requested (an empty
 START_IDENTIFICATION parameter stays M1,M2):
 
@@ -294,7 +290,7 @@ the FSM's amplitude, axis and frequency to the voltage of every step
 (`OnSample()`), from a table of `RotorAngle` (no libm), and stays within the
 zero-latency rules. With new duties every half period a sine of up to
 f_pwm / 2 is possible; 500 Hz leaves 32 cycles per period for Goertzel.
-(HFI, which used the same path, was removed on 2026-11-03.)
+
 
 ### 5.3 The identification FSM
 
@@ -303,7 +299,8 @@ steps, results, one sample per FSM run in the Cyphal thread, the outputs
 released by the FSM and never while engaged, the overcurrent limit of the run,
 abort on the abort command, on the E-stop and on a trip. The estimators
 (regression, Goertzel, zero crossings, the least squares of M6) are portable
-code in `lib/motor_control/src/identification/` with ztests.
+code in `lib/motor_control/src/` (`resistance_regression.hpp`,
+`impedance_estimator.hpp`, `coast_down_meter.hpp`) with ztests.
 
 ### 5.4 Bus interface: commands, a status message and registers
 
@@ -326,7 +323,7 @@ FAILURE (the power stage was not released).
 
 | Code | Command | Parameter |
 |---|---|---|
-| 0x0200 | START_STARTUP_AID | - (decision 6, done in C0) |
+| 0x0200 | START_STARTUP_AID | - (decision 5) |
 | 0x0201 | START_IDENTIFICATION | the measurements, e.g. `M1,M2,M3,M4,M5,M6`; `p=15` for M4 "entered" |
 | 0x0202 | CONTINUE | the confirmation the step waits for: `motor-connected`, `shaft-free`, `one-turn`, `not-one-turn` |
 | 0x0203 | SET_READING | `vdc=48.1`, `current=0.85` (the meter readings of the startup aid) |
@@ -421,21 +418,18 @@ status|apply]` is the same at the terminal.
 
 | | Content | Needs |
 |---|---|---|
-| C0 | The bus contract of section 5.4: the command codes, `unimoc.drive.CommissioningStatus.0.1` and its publisher; the startup aid on it (decision 6); cypilot event-driven on the status message | decision 6 |
+| C0 | The bus contract of section 5.4: the command codes, `unimoc.drive.CommissioningStatus.0.1` and its publisher; the startup aid on it (decision 5); cypilot event-driven on the status message | — |
 | I0 | Forced angle in `SlowUpdate`, the online accumulation, the identification FSM skeleton on C0, the result registers, the cypilot card and `cypilot-ctl identify` | C0 |
 | I1 | M1 R_s and dead-time voltage; dead time in the sim inverter | I0 |
 | I2 | M2 L_d, L_q | I0 |
-| I3 | Phase voltages in the sample (`CurrentSample::phase_voltages`, STM32H7 and sim plant with open outputs) and M3 psi by coast-down: done in the firmware 2026-11-08; open: their calibration in the startup aid's DUTY_FORCE steps | I0 |
+| I3 | Phase voltages in the sample (`CurrentSample::phase_voltages`, STM32H7 and sim plant with open outputs) and M3 psi by coast-down; open: their calibration in the startup aid's DUTY_FORCE steps | I0 |
 | I4 | M4 pole pairs (measured, entered and checked); M5 Hall offset | I0 (the forced rotation) |
 | I5 | M6 J and friction (the coast of M3, the torque steps) | I3 |
 | I6 | M7 derived gains; review, approval and apply in cypilot; profile | I1 .. I5 |
 | I7 | Bench: the hoverboard motor (data sheet values) and the 4850 motor; compare with an LCR meter (L), a 4-wire measurement (R), a coast-down on the scope (psi) | board access |
 
-### 8.1 Status (2026-10-31)
+### 8.1 As implemented (C0, I0 to I3)
 
-I0 to I2 are in the firmware, tested on `native_sim` (`tests/sim/identification`,
-the pycyphal test `test_identification_measures_the_simulated_motor`); not run
-on the board. As implemented:
 
 - **Forced angle:** `SlowUpdate::SetForcedAngle()` (fixed angle or a ramp),
   `ReleaseForcedAngle()`; the mechanical observer runs on in the background.
@@ -456,41 +450,34 @@ on the board. As implemented:
   axis. Every wait of the FSM is such a window, so a run is counted in control
   cycles (the same virtual time in a paused simulation).
 - **FSM:** `src/identification/motor_identification.*` in the Cyphal thread;
-  the estimators `resistance_regression.hpp` and `impedance_estimator.hpp` in
-  `lib/motor_control/src/` (flat, next to the other algorithms, not in a
-  subdirectory).
+  the estimators `resistance_regression.hpp`, `impedance_estimator.hpp` and
+  `coast_down_meter.hpp` in `lib/motor_control/src/`.
 - **Dead time:** with the current along one phase (the angles of M1) the
   dead-time compensation's error is 4/3 t_dead f_pwm V_dc on the d axis, so
   t_dead = 3/4 U_dt / (V_dc f_pwm) (`unimoc.identify.result.dead_time`, the
-  unit of `unimoc.control.dtc.dead_time`); the plan's `dt = 2 a / U_dc` of the
-  old script is not used. The sim inverter has the dead time
+  unit of `unimoc.control.dtc.dead_time`). The sim inverter has the dead time
   (`InverterParameters::dead_time`, d - sign(i) t_dead f_pwm per phase).
-- **Bus:** START_IDENTIFICATION with `M1`, `M2` or `M1,M2`; ABORT; the
-  status message with procedure IDENTIFICATION (steps 1 M1, 2 and 3 the axes
-  of M2, 4 DONE, 5 FAULT); `unimoc.identify.result.R`, `.dead_time`,
-  `.dead_time_voltage`, `.L_d`, `.L_q`, `.L`, `.R_ac` (NaN until measured).
+- **Bus:** START_IDENTIFICATION with `M1`, `M2`, `M3` or a list; CONTINUE
+  `shaft-free` for M3; ABORT; the status message with procedure
+  IDENTIFICATION; the result registers `unimoc.identify.result.*`
+  ([`bring_up_guide.md`](bring_up_guide.md)).
 - **Open:** the cypilot card and `cypilot-ctl identify` (cypilot repository),
   APPLY_IDENTIFICATION and the derived gains (I6), the saturation option of
-  M2, I3 to I5, and the board: the shaft moves when the rotor aligns at the
+  M2, I4 and I5, and the board: the shaft moves when the rotor aligns at the
   first level of each M1 angle (the sim test holds the shaft); the settle time
   is five L/R of the present settings, at least 20 ms.
 
 ## 9. Decisions
 
-Taken on 2026-10-29:
-
 1. **Bus interface:** actions as ExecuteCommand with their status codes,
    progress and completion as the status message, values as registers
-   (section 5.4). The old `CMD_MEASURE_*` codes and the `meas_*` subjects go.
-2. **`phase_balance_*`:** removed (done 2026-10-29, with CMD_MEASURE_BALANCE
-   and subject 211).
-3. **Pole pairs:** both, measured or entered and checked (M4).
-4. **psi:** coast-down on the phase-voltage sense (M3); the fixed-angle
+   (section 5.4).
+2. **Pole pairs:** both, measured or entered and checked (M4).
+3. **psi:** coast-down on the phase-voltage sense (M3); the fixed-angle
    estimate was inaccurate.
-5. **Apply:** reviewed, compared and approved by the cypilot operator
+4. **Apply:** reviewed, compared and approved by the cypilot operator
    (section 5.5).
-6. **The startup aid on the same contract** (milestone C0, done in the
-   firmware 2026-10-29): its run, step, ext_current_A and ext_vdc_V registers
+5. **The startup aid on the same contract** (milestone C0): its run, step, ext_current_A and ext_vdc_V registers
    became the START_STARTUP_AID, CONTINUE (`motor-connected` at
    CONNECT_MOTOR), SET_READING and ABORT commands and the status message; the
    results (`unimoc.startup.results`) and the calibration stay registers. A

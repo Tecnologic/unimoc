@@ -184,8 +184,8 @@ Side note: system plan section 7.2.3 gives "about 36 V line-to-line peak at
 | Node | Place | Note |
 |---|---|---|
 | Drives (Jacobi, RND 455-00370 enclosure) | on the frame next to each wheel | short phase and Hall cables; phase 1: the two rear wheels, `unimoc.vdc.drive_node_ids` without front drives, `unimoc.vdc.front_share` 0 |
-| VDC (Zuse) | behind the steering column | steering angle sensor and display close by |
-| Pedal unit (Drais) | on the pedal module | **own node**, not a role of the VDC: the limp-home path (system plan section 7) needs the pedals without the VDC |
+| VDC (Zuse) | at the bottom in the middle of the cart (2026-11-27, `docs/zuse_plan.md`; was: behind the steering column) | close to the centre of gravity for the IMU; the steering angle sensor (PWM) and the display (RS-485) on cables |
+| Pedal unit (Drais) | on the pedal module, between the pedals | **own node**, not a role of the VDC: the limp-home path (system plan section 7) needs the pedals without the VDC; 70 × 50 mm (`docs/zuse_plan.md`, section 6) |
 | Display | on the steering column | speed, state of charge, gear, faults |
 | Battery and BMS | under the seat | main fuse and key switch next to it |
 | E-stop | pull cord and mushroom button | hard-wired loop to the enable input of every power stage |

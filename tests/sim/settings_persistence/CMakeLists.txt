@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Settings persistence on native_sim: SettingsStore over the Zephyr settings
 # subsystem and ZMS on the flash simulator, with the power-stage save gate.

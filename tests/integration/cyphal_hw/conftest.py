@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # pycyphal tests of a real drive board on a CAN FD bus (README.md in this
 # directory). Manual only: there is no twister scenario (no testcase.yaml), CI

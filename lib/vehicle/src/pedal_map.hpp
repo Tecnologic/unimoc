@@ -9,9 +9,9 @@
  *    @brief Torque request of the cart from the pedals and the gear: brake
  *           first, a speed limit and a speed ramp per gear, reverse.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -174,9 +174,11 @@ class PedalMap {
   /// The gear in effect.
   [[nodiscard]] Gear ActiveGear() const noexcept { return active_gear_; }
 
-  /// Releases the forward gears up to @p gear (at least the first); a lower release lowers the gear at once.
+  /// Releases the forward gears up to @p gear (at least the first); a lower release lowers the requested and
+  /// the active gear at once.
   void SetRelease(const Gear gear) noexcept {
     release_ = std::clamp(gear, kFirstGear, kTopGear);
+    requested_gear_ = std::min(requested_gear_, release_);
     active_gear_ = std::min(active_gear_, release_);
   }
 

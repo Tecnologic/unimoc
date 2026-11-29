@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # git-cliff configuration: next version and change log from Conventional
 # Commits (docs/release_plan.md). Used by scripts/release_version.py only.

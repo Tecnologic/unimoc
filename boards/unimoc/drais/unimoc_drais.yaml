@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0
+
+identifier: unimoc_drais
+name: UNIMOC Drais (pedal unit)
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+  - gnuarmemb
+ram: 128
+flash: 128
+supported:
+  - gpio
+  - can
+  - adc

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # pycyphal integration tests of the native_sim VDC (scenario
 # unimoc.app.vdc.cyphal_integration in apps/vdc/testcase.yaml). Twister builds

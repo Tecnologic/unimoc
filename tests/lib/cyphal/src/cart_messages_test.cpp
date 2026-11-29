@@ -8,9 +8,9 @@
  *    @file cart_messages_test.cpp
  *    @brief ztest coverage for the UNIMOC DSDL messages: one CAN FD frame each, cart message round trips.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 

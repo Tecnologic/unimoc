@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # ztest suite of the accelerator control and the board input supervision of
 # the drive (src/drive/accelerator_control.cpp), without bus or plant.

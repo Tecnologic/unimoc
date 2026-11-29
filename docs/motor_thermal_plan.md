@@ -1,6 +1,6 @@
 # Plan: Motor Temperature Estimate and Loss-Aware Battery Current Limit
 
-Status: 2026-11-17. Steps T1 to T6 are implemented and tested under twister
+Status: steps T1 to T6 are implemented and tested under twister
 on `native_sim` (`tests/lib/motor_control`, `tests/lib/sim`,
 `tests/sim/motor_thermal`, the pytest of `tests/integration/cyphal_sim`),
 except the standstill R_s measurement when armed, which is dropped
@@ -87,8 +87,7 @@ mechanical power and with it the estimated battery current is zero.
 5. **Start value.** Without a sensor the model starts at the ambient
    temperature (`unimoc.motor.thermal.ambient`, default 25 °C) and the first
    valid R_s window pulls it to the real winding temperature. There is no
-   standstill R_s measurement when the drive is armed (decision of
-   2026-11-17): nothing may hold off or stop a drive that is armed while it
+   standstill R_s measurement when the drive is armed: nothing may hold off or stop a drive that is armed while it
    turns. The online estimate and a motor sensor find a warm motor instead.
 6. **A motor sensor wins.** When the platform measures the motor temperature
    (`TemperatureMeasurements::motor`, Jacobi PC5, a 10k NTC), it corrects the
@@ -120,7 +119,7 @@ mechanical power and with it the estimated battery current is zero.
    simulation fed back through the speed estimate of a dyno.
    `DriveStatus.dc_link_current` uses the full estimate with the losses.
 9. **Battery limits stay with the BMS and `unimoc.cart.battery_share`**
-   (user decision 2026-11-17). The VDC knows the share and gets the
+   (user decision). The VDC knows the share and gets the
    resulting torque limits through `DriveStatus`; `WheelCommand` is not
    changed.
 
@@ -182,11 +181,11 @@ DC-link model.
   `SlowUpdate` sums, model and correction in `OuterLoop::Step()`, derated
   current limit, estimate on the bus when no sensor is fitted, sim scenario
   (heat up at standstill, estimate within 5 K of the plant; cold start
-  pulled in). Docs: `README.md`, `CONTEXT.md`.
+  pulled in). Reference: [`drive_reference.md`](drive_reference.md), "Motor Temperature".
 - **T5 – Copper losses in `DcLinkLimit`.** Quadratic drive limit of
   decision 8, ztest in `dc_link_limit_test.cpp`, sim check of the battery
   current at standstill against the DC-link model.
-- **T6 – Done 2026-11-17:** motor sensor fusion (decision 6, the NTC input
+- **T6 – Sensor and status:** motor sensor fusion (decision 6, the NTC input
   of Jacobi with open/short detection), R_s(T) in the observers,
   `DriveStatus.0.2` with `thermally_derated`, the plausibility gates of the
   R_s estimate, the state registers and traces, the heat run tools
@@ -195,7 +194,7 @@ DC-link model.
 ## 6. Bench procedure and open points
 
 **The bench.** Two hoverboard hub motors with their shafts coupled, each on
-its own drive, run against each other (decided 2026-11-18). The motor under
+its own drive, run against each other. The motor under
 test (DUT) runs in current mode and makes the heat; the load motor runs in
 speed mode and holds the shaft: still, or slowly turning for the R_s check.
 At low speed almost no power flows through the shaft, so the supply only
@@ -222,10 +221,7 @@ take its results: `unimoc.identify.result.R` into `unimoc.motor.stator.R`,
 dead time is a time: the compensation takes its share of the period at the
 PWM frequency the timer runs, also the automatic one from the inductance
 (`unimoc.control.pwm_frequency` 0), so it stays right when M2 changes the
-inductance and with it the frequency. (Until 2026-11-18 the compensation
-had its own frequency register `unimoc.control.dtc.f_pwm`, 10 kHz by
-default: at 32 kHz it compensated a third of the dead time. Removed; a
-stored value is ignored.) Set
+inductance and with it the frequency. Set
 `unimoc.motor.stator.R_temperature` to the winding temperature of that run
 (a cold motor: the room). Then the **R_s check**:
 

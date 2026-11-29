@@ -8,7 +8,7 @@
 #
 # Payload 18 bytes, one CAN FD frame.
 #
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 float16 wheel_speed
 # Angular velocity of the wheel [rad/s].
