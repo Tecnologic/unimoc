@@ -1,5 +1,5 @@
 /*
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  *
  * Settings storage of the simulated drive: 64 KB (16 sectors of 4 KB) in
  * place of the 16 KB of the native_sim board, which no longer hold every

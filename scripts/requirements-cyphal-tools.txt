@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # PC tools for the Cyphal bus and the native_sim drive (not needed to build),
 # also used by the pycyphal integration tests (tests/integration/cyphal_sim).

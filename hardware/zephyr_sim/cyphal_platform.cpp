@@ -19,9 +19,9 @@
  *    - With the e-bike (CONFIG_UNIMOC_EBIKE): the simulated rider and display
  *      (`unimoc.sim.pedal_*`, `unimoc.sim.display_*`, volatile).
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 

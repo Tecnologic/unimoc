@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # ztest suites of lib/ebike, run by twister on native_sim.
 cmake_minimum_required(VERSION 3.20.0)

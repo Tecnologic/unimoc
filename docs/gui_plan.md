@@ -25,24 +25,22 @@ file, 6 status, 7.1 readiness per node, 7.9 motor temperature and heat run,
 
 ## 2. License
 
-The firmware stays GPL-3.0-or-later. For cypilot: **Apache-2.0**.
+Decided 2026-11-29: **everything permissive.** The firmware, the DSDL
+(`dsdl/unimoc/`), cymon-lib and cypilot are **Apache-2.0**; the hardware
+(Jacobi, Zuse, Drais) is **CERN-OHL-P-2.0**. Before, the firmware and the
+DSDL were GPL-3.0-or-later.
 
-- It matches cymon-lib (Apache-2.0), which the GUI reuses on the host side;
-  pycyphal and pyqtgraph are MIT, PySide6 is LGPL-3.0 (used as an installed
+- Any tool, also a closed one, may speak the UNIMOC protocol and load the
+  DSDL; the GUI carries it without a license question.
+- Apache-2.0 against MIT: both allow any use; Apache-2.0 adds an explicit
+  patent grant and asks for notices of changes. It matches Zephyr, which the
+  firmware is built on.
+- pycyphal and pyqtgraph are MIT, PySide6 is LGPL-3.0 (used as an installed
   Python package; a PyInstaller bundle ships Qt as separate, replaceable
   libraries, so no one-file bundle).
-- Apache-2.0 against MIT: both allow any use; Apache-2.0 adds an explicit
-  patent grant and asks for notices of changes. MIT is shorter. Either works;
-  Apache-2.0 keeps the two host-side projects on one license.
 - For mostly AI-written code the copyright position is unclear in several
-  jurisdictions. A permissive license makes that question matter little: users
-  get the same rights either way. (This is no legal advice.)
-- **The DSDL needs a decision too:** the files in `dsdl/unimoc/` carry
-  `SPDX-License-Identifier: GPL-3.0-or-later`, and the GUI loads and compiles
-  them. Proposal: relicense `dsdl/unimoc/` to Apache-2.0 (or MIT, like the
-  OpenCyphal public regulated data types), so any tool, also a closed one, can
-  speak the UNIMOC protocol. This needs the consent of every contributor to
-  those files; today that is the repository owner.
+  jurisdictions. A permissive license makes that question matter little:
+  users get the same rights either way. (This is no legal advice.)
 
 ## 3. Status in the heartbeat
 
@@ -180,7 +178,7 @@ Each its own PR with ztest and pytest coverage:
    yet (the development container has none); the multi-node checks of
    `TODO.md` ("Next") stay open. The GUI repository's tests use it with the
    released `native_sim`.
-7. **License of `dsdl/unimoc/`** (section 2), if accepted.
+7. ~~**License of `dsdl/unimoc/`**~~: Apache-2.0 since 2026-11-29 (section 2).
 8. **Motor temperature** (cypilot plan section 7.9: the temperature card, the
    R_s check of the dead-time compensation and the heat run with its fit).
    Done 2026-11-17 (`docs/motor_thermal_plan.md`): the settings

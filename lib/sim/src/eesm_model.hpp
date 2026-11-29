@@ -8,9 +8,9 @@
  *	@file eesm_model.hpp
  *	@brief Electrical d/q model of an electrically excited synchronous motor with its field winding.
  *
- *	SPDX-License-Identifier: GPL-3.0-or-later
+ *	SPDX-License-Identifier: Apache-2.0
  *
- *	This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *	This file is part of UNIMOC and is licensed under Apache-2.0.
  *	See the repository LICENSE file for details.
  */
 #pragma once

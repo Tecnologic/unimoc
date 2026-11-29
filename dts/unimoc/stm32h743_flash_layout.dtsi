@@ -1,5 +1,5 @@
 /*
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  *
  * Flash layout of the STM32H743 (2 MB, two banks of eight 128 KB sectors) with
  * MCUboot: the bootloader, the image slot 0 in bank 1 and the update slot 1

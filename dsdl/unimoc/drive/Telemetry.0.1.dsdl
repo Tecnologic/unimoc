@@ -5,7 +5,7 @@
 # locking the control cycle, so single values may come from neighbouring cycles.
 # Every message fits in one CAN FD frame.
 #
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 uint32 control_cycles
 # Control cycles since the controller was started (16 kHz at 32 kHz PWM). Wraps around.

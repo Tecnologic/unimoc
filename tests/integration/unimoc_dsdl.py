@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # The DSDL of the pycyphal integration tests (tests/integration/*_sim):
 # compiles the public regulated data types, the UNIMOC and the cymon

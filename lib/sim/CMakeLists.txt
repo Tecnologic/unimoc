@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Deterministic motor plant simulation (inverter, motor models, shaft, sensors).
 # Header-only and HAL-free; the native_sim hardware layer binds it separately.

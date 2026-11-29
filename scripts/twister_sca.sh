@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Runs all UNIMOC twister scenarios with clang-tidy as Zephyr static code
 # analysis (ZEPHYR_SCA_VARIANT=codechecker). A clang-tidy finding in UNIMOC

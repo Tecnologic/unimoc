@@ -11,7 +11,7 @@
  * below; the platform (hardware/zephyr_stm32h7) derives timer, ADCs, pins and
  * interrupts from it.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 /dts-v1/;

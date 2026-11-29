@@ -129,7 +129,6 @@ go first.
 
  - The data bit rate of the bus (Jacobi's TCAN334 handles CAN FD rates; all
    boards run 1/1 Mbit/s today).
- - License of `dsdl/unimoc/` (`docs/gui_plan.md` section 2).
  - Zuse (`docs/zuse_plan.md`, section 9): the supply of the lights (next to the XL7015), the BTS part of the lights. The EESM excitation module (`docs/system_plan.md` section 5.2.1).
  - Limp-home reverse (direction selector) and the VDC reaction to a lost
    drive.
@@ -239,6 +238,14 @@ derating on the real pack, then the cart started from the pedals alone.
     pack now, 48 V later (a Jacobi variant with 80 to 100 V FETs). The
     applications keep their names (`apps/drive/`, `apps/vdc/`).
 
+### 2026-11-29
+
+15. **Everything permissive:** the firmware (and the DSDL) under Apache-2.0
+    instead of GPL-3.0-or-later, the hardware (Jacobi, Zuse, Drais) under
+    CERN-OHL-P-2.0. A feature someone builds into a closed copy is rebuilt
+    here if it is wanted; protecting the code is worth less than an easy
+    reuse (`docs/gui_plan.md` section 2).
+
 ## Next: Cyphal/CAN-FD (focus)
 
 In this order; all without hardware unless marked.
@@ -318,7 +325,7 @@ contract with the firmware. The firmware side, in this repository:
  - [x] F2 (2026-10-24): register description file: unit, limits, effect (live-tunable, disengaged, restart) and help next to each register, `--describe-registers` of the simulation, ztests of the descriptions, a pytest against the registers on the bus, the CI and release asset `unimoc-registers-<version>.json`; `scripts/sim_cluster.sh` for N drives on `vcan0` (`--cart-wheel`). Fixed with it: the register list ended at 128 settings, so `unimoc.ebike.rearm_time` and `unimoc.ebike.display_timeout` were not on the bus.
  - [x] Startup aid from cypilot (2026-10-29, cypilot branch `ccr-03adfb43-5avw34`): a Startup aid card in the Control view on the existing `unimoc.startup.*` registers; STOP ALL, the E-stop and the operator's lease abort a run (readiness does not stop it). Firmware side: the abort is a no-op outside a run, the aid reaches DONE. The CONNECT_MOTOR barrier holds the outputs off instead of asking for a power cycle (which restarted the drive and ended the run, 2026-10-29).
  - [x] F3 (2026-11-08, simulation): the simulation serves its description file as `registers.json` over `uavcan.file.Read` (written into a host temporary file at the start, so it carries the values of the fresh node). Open on the boards: the compressed file in flash (`unimoc/registers.json.gz`, `docs/gui_plan.md` section 4).
- - [ ] Decide the license of `dsdl/unimoc/` (proposed: permissive, so the GUI repository can carry it; plan section 2.1).
+ - [x] (2026-11-29) License: the whole firmware including `dsdl/unimoc/` moved from GPL-3.0-or-later to Apache-2.0, the hardware repositories to CERN-OHL-P-2.0 (`docs/gui_plan.md` section 2, decision 15).
 
 ## Motor types: ASM and EESM in the simulation and the firmware
 

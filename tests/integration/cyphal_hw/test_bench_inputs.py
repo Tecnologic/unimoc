@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Bring-up of the Nucleo adapter for the legacy 4850 power board (README.md,
 # "Nucleo adapter"; docs/zephyr_workflow.md). Read-only: the tests read the

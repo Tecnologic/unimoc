@@ -1,5 +1,5 @@
 /*
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  *
  * The VDC on a NUCLEO-H743ZI (first revision, STM32H743ZI silicon rev. Y),
  * the evaluation board of the VDC until its own board exists

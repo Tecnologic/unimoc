@@ -9,7 +9,7 @@
 #
 # Payload 9 bytes, one CAN FD frame.
 #
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 float16[2] drive_pedal
 # Drive (accelerator) pedal, channel 1 and 2.

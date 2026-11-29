@@ -9,7 +9,7 @@
  * with the high-side switches (stack header: the light enables and the
  * current sense lines).
  *
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 /dts-v1/;

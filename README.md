@@ -3,7 +3,7 @@
 [![Zephyr CI (main)](https://github.com/Tecnologic/unimoc/actions/workflows/ci-zephyr.yml/badge.svg?branch=main&event=push)](https://github.com/Tecnologic/unimoc/actions/workflows/ci-zephyr.yml?query=branch%3Amain+event%3Apush)
 [![Zephyr CI (develop)](https://github.com/Tecnologic/unimoc/actions/workflows/ci-zephyr.yml/badge.svg?branch=develop&event=push)](https://github.com/Tecnologic/unimoc/actions/workflows/ci-zephyr.yml?query=branch%3Adevelop+event%3Apush)
 [![Release](https://img.shields.io/github/v/release/Tecnologic/unimoc?include_prereleases)](https://github.com/Tecnologic/unimoc/releases/latest)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![C++ Standard](https://img.shields.io/badge/C%2B%2B-20-blue.svg)](https://en.cppreference.com/w/cpp/20)
 
 **UNIMOC** (**UNI**versal **MO**tor **C**ontrol) is a platform-independent
@@ -1397,6 +1397,8 @@ Contributions are welcome!  Please:
 
 ## License
 
-UNIMOC is free software released under the
-**GNU General Public License v3.0**.  See the [`LICENSE`](LICENSE) file for
-the full text.
+UNIMOC is released under the **Apache License 2.0** (since 2026-11-29;
+GPL-3.0-or-later before). See the [`LICENSE`](LICENSE) file for the full
+text. The hardware of the cart (Jacobi, Zuse, Drais) is released under the
+CERN Open Hardware Licence v2, permissive (CERN-OHL-P-2.0), in its own
+repositories.

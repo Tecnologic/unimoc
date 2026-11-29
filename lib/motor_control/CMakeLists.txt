@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 set(UNIMOC_MOTOR_CONTROL_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/src)
 

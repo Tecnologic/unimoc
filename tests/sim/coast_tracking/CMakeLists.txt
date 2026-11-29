@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Outputs open on native_sim: the observer follows the coasting motor from the
 # phase voltages of the plant, and the drive engages on it without a jump.

@@ -8,9 +8,9 @@
  *    @file main.cpp
  *    @brief SettingsStore on the Zephyr settings subsystem and ZMS (flash simulator) with the save gate.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include <zephyr/ztest.h>

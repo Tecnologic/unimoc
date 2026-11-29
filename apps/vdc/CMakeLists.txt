@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # The vehicle dynamics controller (VDC) of the cart (docs/system_plan.md,
 # section 5.3): a Cyphal node in a Zephyr thread, no hot path. The skeleton

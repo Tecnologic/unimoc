@@ -11,7 +11,7 @@
  * 1 V released to 4.6 V pressed), one per short side of the board; CAN in,
  * CAN out and the 12 V supply on the inner long side.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 /dts-v1/;
