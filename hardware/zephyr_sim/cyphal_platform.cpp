@@ -61,6 +61,9 @@ namespace {
 using unit::operator""_Nm;
 using unit::operator""_rad_per_s;
 using unit::operator""_V;
+using unit::operator""_A;
+using unit::operator""_s;
+using unit::operator""_ratio;
 using cyphal::RegisterFlags;
 using cyphal::RegisterValue;
 using cyphal::RegisterWriteResult;
@@ -74,6 +77,8 @@ struct PlantInputs {
   float dc_link_voltage{48.0F};
   float dc_link_capacitance{0.0F};  ///< [F]; 0: the ideal source.
   float battery_resistance{0.05F};  ///< [Ohm], with a DC-link capacitor.
+  uint8_t battery_cells{0U};        ///< LiPo cells in series; 0: fixed battery voltage.
+  float battery_capacity{3.0F};     ///< [Ah] of the LiPo battery.
   bool motor_heating{false};        ///< The winding heats, R_s follows (sim::MotorThermalParameters).
   float dead_time{0.0F};            ///< Dead time of the bridge [s]; 0: ideal.
   /// Thermal network of the simulated motor: C_w, C_s [J/K], R_ws, R_sa [K/W].
@@ -118,6 +123,8 @@ void ApplyInputs() noexcept {
   parameters.dc_link_voltage = unit::Voltage{g_inputs.dc_link_voltage};
   parameters.dc_link.capacitance = unit::Capacitance{g_inputs.dc_link_capacitance};
   parameters.dc_link.battery_resistance = unit::Resistance{g_inputs.battery_resistance};
+  parameters.dc_link.lipo_cells = g_inputs.battery_cells;
+  parameters.dc_link.capacity = (g_inputs.battery_capacity * 3600.0F) * (1.0_A * 1.0_s);
   return parameters;
 }
 
@@ -159,12 +166,15 @@ enum class SimRegister : uint8_t {
   kThermalCStator,
   kThermalRWinding,
   kThermalRStator,
+  kBatteryCells,
+  kBatteryCapacity,
+  kBatterySoc,
 };
 
 /// Most control cycles one write of `unimoc.sim.advance` runs (1 s of virtual time at 16 kHz).
 constexpr int64_t kMaxAdvanceCycles = 16000;
 
-constexpr std::array<std::string_view, 29> kNames{
+constexpr std::array<std::string_view, 32> kNames{
     "unimoc.sim.shaft_mode",
     "unimoc.sim.imposed_speed",
     "unimoc.sim.load_torque",
@@ -194,6 +204,9 @@ constexpr std::array<std::string_view, 29> kNames{
     "unimoc.sim.motor_thermal.C_stator",
     "unimoc.sim.motor_thermal.R_winding",
     "unimoc.sim.motor_thermal.R_stator",
+    "unimoc.sim.battery_cells",
+    "unimoc.sim.battery_capacity",
+    "unimoc.sim.battery_soc",
 };
 
 constexpr float kInf = std::numeric_limits<float>::infinity();
@@ -304,6 +317,22 @@ constexpr std::array<cyphal::RegisterDescription, kNames.size()> kDescriptions{{
      kInf,
      RegisterEffect::kImmediate,
      "Thermal resistance from the simulated stator to the ambient (restarts the plant)"},
+    {"cells",
+     0.0F,
+     16.0F,
+     RegisterEffect::kImmediate,
+     "LiPo cells of the simulated battery, the voltage follows the charge; 0: fixed voltage (restarts the "
+     "plant)"},
+    {"Ah",
+     0.01F,
+     kInf,
+     RegisterEffect::kImmediate,
+     "Capacity of the simulated LiPo battery (restarts the plant)"},
+    {{},
+     0.0F,
+     1.0F,
+     RegisterEffect::kImmediate,
+     "State of charge of the simulated LiPo battery; a write sets it"},
 }};
 
 /**
@@ -535,6 +564,15 @@ class SimRegisters final : public cyphal::RegisterProvider {
       case SimRegister::kThermalRStator:
         cyphal::SetReal32(value, *PlantFloat(static_cast<SimRegister>(index), g_inputs));
         break;
+      case SimRegister::kBatteryCells:
+        cyphal::SetNatural8(value, g_inputs.battery_cells);
+        break;
+      case SimRegister::kBatteryCapacity:
+        cyphal::SetReal32(value, g_inputs.battery_capacity);
+        break;
+      case SimRegister::kBatterySoc:
+        cyphal::SetReal32(value, sim::Plant().BatteryStateOfCharge().Value());
+        break;
     }
     return {true, false};
   }
@@ -634,6 +672,30 @@ class SimRegisters final : public cyphal::RegisterProvider {
       case SimRegister::kThermalRWinding:
       case SimRegister::kThermalRStator:
         return WritePlantFloat(static_cast<SimRegister>(index), kValue);
+      case SimRegister::kBatteryCells:
+        if (kValue < 0.0F || kValue > 16.0F || kValue != std::floor(kValue)) {
+          return RegisterWriteResult::kOutOfRange;
+        }
+        return WritePlantInput(
+                   [kValue](PlantInputs& inputs) { inputs.battery_cells = static_cast<uint8_t>(kValue); })
+                   ? RegisterWriteResult::kAccepted
+                   : RegisterWriteResult::kOutOfRange;
+      case SimRegister::kBatteryCapacity:
+        if (!(kValue >= 0.01F)) {
+          return RegisterWriteResult::kOutOfRange;
+        }
+        return WritePlantInput([kValue](PlantInputs& inputs) { inputs.battery_capacity = kValue; })
+                   ? RegisterWriteResult::kAccepted
+                   : RegisterWriteResult::kOutOfRange;
+      case SimRegister::kBatterySoc: {
+        if (kValue < 0.0F || kValue > 1.0F) {
+          return RegisterWriteResult::kOutOfRange;
+        }
+        const unsigned int kKey = irq_lock();
+        sim::Plant().SetBatteryStateOfCharge(kValue * 1.0_ratio);
+        irq_unlock(kKey);
+        return RegisterWriteResult::kAccepted;
+      }
     }
     ApplyInputs();
     return RegisterWriteResult::kAccepted;

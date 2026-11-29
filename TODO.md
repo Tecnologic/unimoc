@@ -18,13 +18,9 @@ In this order:
    as the master of the half-duplex link; ztests of the codec, a
    `native_sim` test over a pseudo terminal.
 2. **Undervoltage derating, the rest** (system plan section 7.2.1; the
-   derating itself is in `DcLinkLimit` and the outer loop since
-   2026-11-29): the "undervoltage derated" flag in a new minor version of
-   `unimoc.cart.DriveStatus` (today only in `OuterStatus`); a sim scenario
-   with a low, soft battery (`unimoc.sim.battery_resistance`, a DC-link
-   capacitor) that settles in the band without oscillation; a check of the
-   band against battery resistance × summed drive current, which needs the
-   battery resistance as a setting.
+   derating, the `DriveStatus.0.3` flag and the sim LiPo are in since
+   2026-11-29): a check of the band against battery resistance × summed
+   drive current, which needs the battery resistance as a setting.
 3. **Multi-node coordinator** (`docs/software_in_loop_plan.md`, "Next"): N
    drive nodes and the VDC in one process on one virtual clock, a barriered
    step, shared loads, reset; twister scenarios for it.

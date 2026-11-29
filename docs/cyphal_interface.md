@@ -104,7 +104,7 @@ validation decides, also on limits between registers or of the hardware
 | `uavcan.sub.wheel_command.id` | 110 | `unimoc.cart.WheelCommand.0.1` | Cart: torque per wheel from the VDC; the drive takes `unimoc.cart.wheel` |
 | `uavcan.sub.pedal_state.id` | 111 | `unimoc.cart.PedalState.0.1` | Cart: pedals for limp-home mode |
 | `uavcan.sub.battery_status.id` | 112 | `unimoc.cart.BatteryStatus.0.1` | Cart: current limits of the BMS, replace `unimoc.battery.limits.*` while fresh |
-| `uavcan.pub.drive_status.id` | 214 | `unimoc.cart.DriveStatus.0.2` | Cart: wheel speed, torque, drive and brake torque limits, DC link, flags at `unimoc.cart.status_rate` (50 Hz) |
+| `uavcan.pub.drive_status.id` | 214 | `unimoc.cart.DriveStatus.0.3` | Cart: wheel speed, torque, drive and brake torque limits, DC link, flags at `unimoc.cart.status_rate` (50 Hz) |
 | `uavcan.pub.commissioning.id` | 215 | `unimoc.drive.CommissioningStatus.0.1` | Commissioning (startup aid, motor identification): step, state, needs, progress, passed and failed steps; on every change, 2 Hz in a run, 0.5 Hz otherwise ([Commands and Status](bring_up_guide.md#commands-and-status)) |
 | `uavcan.pub.homing_state.id` | 204 | `uavcan.primitive.scalar.Natural8.1.0` | Homing: 0 IDLE, 1 SEARCHING, 3 DONE, 4 FAULT; on every change, 2 Hz while searching, 0.5 Hz otherwise ([Homing](drive_reference.md#homing)) |
 | `uavcan.pub.sim_plant.id` (sim only) | 213 | `unimoc.sim.Plant.0.1` | Plant truth: phase currents, shaft angle and speed, torque, Hall code |
@@ -295,6 +295,15 @@ spinning permanent-magnet motor charges it through the body diodes of the
 switched-off bridge once its line-to-line back-EMF exceeds the DC link (an
 averaged six-step rectifier), so the overvoltage trip and the regenerative
 derating can be exercised. The plant message reports the DC-link voltage.
+
+LiPo battery: `unimoc.sim.battery_cells` (0: fixed voltage) and
+`unimoc.sim.battery_capacity` [Ah] (both restart the plant) make the
+battery LiPo cells in series whose open-circuit voltage follows the state
+of charge (3.30 V empty to 4.20 V full per cell); the battery current
+discharges and charges them, `unimoc.sim.battery_soc` (0 to 1) reads and
+sets the state of charge, and `unimoc.sim.dc_link_voltage` no longer sets
+the battery. With 6 cells, 3 Ah, 45 mOhm and 0.74 mF it is the 6S 3000 mAh
+hobby LiPo of the first cart tests (`sim::kHobbyLipo6s3000`).
 
 Motor heating: `unimoc.sim.motor_heating` (bit; refused while the outputs
 are released, the plant restarts) heats the simulated winding with the same
