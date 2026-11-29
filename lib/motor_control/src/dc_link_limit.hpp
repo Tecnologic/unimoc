@@ -72,10 +72,12 @@ struct DcLinkLimit {
   unit::Voltage trip;
   /// Stator phase resistance of the copper losses (at the winding temperature); zero: none.
   unit::Resistance stator_resistance;
+  // The two undervoltage fields default to zero (no derating), so designated
+  // initializers written before them stay complete.
   /// DC-link voltage below which the drive limit falls; not positive: no undervoltage derating.
-  unit::Voltage undervoltage_derate_start{};
+  unit::Voltage undervoltage_derate_start{};  // NOLINT(readability-redundant-member-init): zero = off
   /// DC-link voltage at which no drive current is allowed (below `undervoltage_derate_start`).
-  unit::Voltage cutoff{};
+  unit::Voltage cutoff{};  // NOLINT(readability-redundant-member-init): zero = off
 
   /**
    * @brief Drive current allowed at a DC-link voltage.

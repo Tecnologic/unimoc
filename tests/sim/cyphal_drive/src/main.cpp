@@ -891,11 +891,7 @@ ZTEST(sim_cyphal_drive, test_motoring_is_derated_at_low_dc_link_voltage) {
   status = OuterLoop::Instance().Status();
   zexpect_within(status.dc_link_filtered, 23.0_V, 0.05_V);
   zexpect_true(status.undervoltage_derated);
-  zexpect_within(kBatteryCurrent(status, 23.0_V),
-                 0.5_A,
-                 0.02_A,
-                 "battery current %f A",
-                 static_cast<double>(kBatteryCurrent(status, 23.0_V).Value()));
+  zexpect_within(kBatteryCurrent(status, 23.0_V), 0.5_A, 0.02_A);
 
   // At the cut-off no motoring current; the drive stays engaged and still brakes.
   sim::Plant().SetDcLinkVoltage(21.5_V);

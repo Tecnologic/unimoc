@@ -302,7 +302,7 @@ void OuterLoop::FilterDcLink(const Voltage dc_link) noexcept {
     dc_link_filter_started_ = true;
     return;
   }
-  const Ratio kWeight = unit::Min(Ratio{1.0F}, active_.dt / kUndervoltageFilterTime);
+  const Ratio kWeight = unit::Min(1.0_ratio, active_.dt / kUndervoltageFilterTime);
   dc_link_filtered_ += (dc_link - dc_link_filtered_) * kWeight;
 }
 

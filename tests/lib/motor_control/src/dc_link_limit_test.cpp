@@ -174,8 +174,8 @@ ZTEST(dc_link_limit, test_drive_limit_falls_linearly_to_zero_at_the_cutoff) {
   UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(22.0_V), 0.0_A);
   UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(5.0_V), 0.0_A);
   // Without a reading nothing is derated.
-  UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(
-                             Voltage{std::numeric_limits<float>::quiet_NaN()}),
+  UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(std::numeric_limits<float>::quiet_NaN() *
+                                                                1.0_V),
                          10.0_A);
 }
 
