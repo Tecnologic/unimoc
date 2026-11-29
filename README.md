@@ -1384,7 +1384,8 @@ contains only UNIMOC-owned C++ code.
 
 ## Contributing
 
-Contributions are welcome!  Please:
+Contributions are welcome, also small or rough ones (see [License](#license)
+for why). Please:
 
 1. Fork the repository and create a feature branch.
 2. Follow the existing code style (`.clang-format` is provided).
@@ -1402,3 +1403,15 @@ GPL-3.0-or-later before). See the [`LICENSE`](LICENSE) file for the full
 text. The hardware of the cart (Jacobi, Zuse, Drais) is released under the
 CERN Open Hardware Licence v2, permissive (CERN-OHL-P-2.0), in its own
 repositories.
+
+### Why permissive
+
+Use it, copy it, build it into your own product, commercial or not: that is
+what the licence is for, and you owe nothing back. The code is not secret
+know-how; much of it was written together with AI tools, and protecting it
+is worth less than making it easy to use.
+
+If you add a feature or fix a bug, a pull request is very welcome, even a
+rough one. If you would rather not share it, that is fine too: a good idea
+we see in use gets rebuilt here, and maybe better. Either way the project
+gains, so just open a pull request.
