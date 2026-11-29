@@ -9,9 +9,9 @@
  *    @brief Tests of the libcanard transport and the Cyphal node services
  *           against a second libcanard instance on an in-memory CAN bus.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include <uavcan/_register/Access_1_0.h>

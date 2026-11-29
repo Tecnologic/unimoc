@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # The e-bike build of the native_sim drive (CONFIG_UNIMOC_EBIKE, scenario
 # unimoc.app.drive.cyphal_integration.ebike in apps/drive/testcase.yaml), driven by the

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+
+identifier: unimoc_zuse
+name: UNIMOC Zuse (vehicle dynamics controller)
+type: mcu
+arch: arm
+toolchain:
+  - zephyr
+  - gnuarmemb
+ram: 512
+flash: 2048
+supported:
+  - gpio
+  - can
+  - spi
+  - i2c
+  - adc
+  - pwm
+  - uart

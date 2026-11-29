@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Hall fusion on native_sim: the observer fuses the Hall edges and sectors of
 # the simulated sensors with the flux observer (docs/hotpath_plan.md, M5, M6).

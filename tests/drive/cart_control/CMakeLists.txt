@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # ztest suite of the cart control of the drive (src/drive/cart_control.cpp):
 # torque source, limp-home, ramps and battery limits, without bus or plant.

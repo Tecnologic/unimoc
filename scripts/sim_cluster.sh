@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Starts N simulated drives (native_sim) on one SocketCAN bus, for tools like
 # cypilot and multi-node tests (docs/gui_plan.md, section 6):

@@ -8,9 +8,9 @@
  *    @file motor_identification.hpp
  *    @brief Motor identification FSM: stator resistance, dead time, L_d, L_q and psi_PM.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once

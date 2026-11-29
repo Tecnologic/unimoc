@@ -17,7 +17,7 @@
  * the call graph in
  * docs/hotpath_plan.md, section 4, after changing the hot path.
  *
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  */
 
 /* Platform: sample and observer interrupts, timer and ADC access. */

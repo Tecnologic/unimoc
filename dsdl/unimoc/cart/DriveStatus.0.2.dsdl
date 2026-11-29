@@ -11,7 +11,7 @@
 # 0.2 appends thermally_derated (docs/motor_thermal_plan.md). A 0.1 message
 # decodes as 0.2 with the flag false.
 #
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 float16 wheel_speed
 # Angular velocity of the wheel [rad/s].

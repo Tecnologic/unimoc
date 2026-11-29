@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # UNIMOC as a Zephyr module: with CONFIG_UNIMOC=y the libraries of lib/ are
 # declared as interface targets (unimoc_lib, unimoc_sim, ...), which the

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Logs the thermal state of a drive for a heat run (docs/motor_thermal_plan.md,
 # section 6) as CSV on stdout, for scripts/thermal_fit.py:

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 tests:
   unimoc.app.vdc.build:
@@ -6,6 +6,7 @@ tests:
     platform_allow:
       - native_sim/native/64
       - nucleo_h743zi
+      - unimoc_zuse
     tags: [unimoc, app, vdc]
   # The simulated VDC as a Cyphal node, tested from pycyphal over its slcan
   # pseudo terminal (tests/integration/vdc_sim); the client plays the four

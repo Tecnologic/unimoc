@@ -27,7 +27,7 @@ CodeChecker version       # pip install codechecker
 
 ```text
 unimoc/scripts/check_format.sh      # clang-format, all non-vendored C/C++ files
-unimoc/scripts/twister_sca.sh       # all twister scenarios on native_sim, unimoc_jacobi and nucleo_h743zi, with clang-tidy
+unimoc/scripts/twister_sca.sh       # all twister scenarios on native_sim, unimoc_jacobi, unimoc_zuse and nucleo_h743zi, with clang-tidy
 ```
 
 `twister_sca.sh` builds every scenario under `unimoc/` (the application and

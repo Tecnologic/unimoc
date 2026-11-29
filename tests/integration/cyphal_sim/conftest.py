@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # pycyphal integration tests of the native_sim drive (scenario
 # unimoc.app.drive.cyphal_integration in apps/drive/testcase.yaml). Twister builds the

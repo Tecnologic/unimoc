@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Synchronous wrapper around a pycyphal node for the hardware tests: one
 # SocketCAN interface with CAN FD frames (64 bytes), local node-ID 127, a

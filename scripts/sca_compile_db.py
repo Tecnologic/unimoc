@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 """Merges the compile databases of a twister run for one clang-tidy pass.
 
 Every twister build compiles the shared sources again (lib/cyphal, src/,

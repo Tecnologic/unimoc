@@ -7,9 +7,11 @@ typically controls one motor; multiple drives can be networked through Cyphal
 after pioneers of electric drives; the first is Jacobi, a 36 V / 45 A drive
 (100 A peak phase current) on the STM32H743 (`docs/system_plan.md`, hardware names).
 
-Read `README.md` for the supported motor types and public features, and
-`CONTEXT.md` for the project's domain vocabulary. The port decisions are in
-`docs/zephyr_port_plan.md`, the build and interrupt layout in
+Read `README.md` for the overview and the documentation index, and
+`CONTEXT.md` for the project's domain vocabulary. The cart and its nodes are
+in `docs/system_plan.md`; the VDC board Zuse, the display, the pedal unit
+and the 12 V supply in `docs/zuse_plan.md`. Each application in `apps/` has
+a `README.md` with its boards. The Zephyr decisions, the build and the interrupt layout are in
 `docs/zephyr_workflow.md`, and the hot-path design in `docs/hotpath_plan.md`.
 
 ## Runtime Scope
@@ -75,7 +77,9 @@ Read `README.md` for the supported motor types and public features, and
   (`docs/system_plan.md`, section 5.3): `apps/drive/` is the motor drive
   (`CMakeLists.txt`, `prj.conf`, `VERSION`, the board configurations in
   `boards/`), `apps/vdc/` the vehicle dynamics controller (on `native_sim`
-  and the NUCLEO-H743ZI; registers in RAM, no hot path). Platform sources are
+  and the NUCLEO-H743ZI, later its board Zuse; registers in RAM, no hot
+  path). The pedal unit (Drais, STM32G473CBT6), the display (Gutenberg,
+  ESP32-S3) and the BMS (Volta) are planned, not built. Platform sources are
   selected from the board's Kconfig symbol (`CONFIG_UNIMOC_PLATFORM_*`), not
   with `#ifdef`. `main()` sets the node up and returns; the drive's control
   runs in interrupts, everything else in threads. One release version for
@@ -84,6 +88,10 @@ Read `README.md` for the supported motor types and public features, and
   `unimoc_jacobi`, STM32H743VIT6, the H7 redesign of the hardware_4850 logic
   board, `docs/drive4850_h7_plan.md`). `unimoc_jacobi.dts` (node `foc0`)
   holds the pinout, timers, ADC trigger, dead time, and sample times.
+  `boards/unimoc/zuse/` (`unimoc_zuse`, the VDC board, STM32H743VIT6) and
+  `boards/unimoc/drais/` (`unimoc_drais`, the pedal unit, STM32G473CBT6) hold
+  the pin assignment of boards not drawn yet (`docs/zuse_plan.md`); their
+  schematics live in `unimoc_zuse` and `unimoc_drais` and follow them.
 - `hardware/zephyr_stm32h7/` is the STM32H7 platform (node `foc0`, compatible
   `unimoc,foc-stm32h7`) of Jacobi, brought up first on a NUCLEO-H743ZI
   (`apps/drive/boards/nucleo_h743zi.overlay`). Its hot path runs from ITCM:
@@ -153,7 +161,7 @@ Run from the west workspace root, which contains `unimoc/` and `zephyr/`
 
 ```sh
 unimoc/scripts/check_format.sh     # clang-format check (--fix to apply) and the unit-escape ratchet
-unimoc/scripts/twister_sca.sh      # all scenarios, native_sim + unimoc_jacobi + nucleo_h743zi, with clang-tidy
+unimoc/scripts/twister_sca.sh      # all scenarios, native_sim + unimoc_jacobi + unimoc_zuse + nucleo_h743zi, with clang-tidy
 ```
 
 These two are the standard validation and exactly what CI
@@ -220,7 +228,7 @@ Earlier sessions lost time on these points; do them from the start:
 - Use Google C++ identifier naming in code: `PascalCase` for types and
 	functions, `snake_case` for variables and data members, and `kPascalCase`
 	for constants and enumerators.
-- Use C++20 as the project baseline (`docs/zephyr_port_plan.md`). The root
+- Use C++20 as the project baseline (`docs/zephyr_workflow.md`). The root
 	`CMakeLists.txt` is set to C++20, so do not rely on
 	C++23-only features.
 - Keep algorithms deterministic, portable, and free of HAL and Zephyr dependencies.
@@ -258,6 +266,26 @@ link time per platform, no function pointers); the thread context uses the
 `HardwareInterface` callbacks. The Zephyr build compiles with
 `-fno-math-errno` (`cmake/UnimocZephyr.cmake`).
 
+## Documentation
+
+- **`README.md` stays short:** what UNIMOC is, the features in a table, the
+  boards, getting started, the documentation index, contributing and the
+  license. Registers, ports, commands, procedures, design decisions,
+  measurements and history do not belong there; they go into `docs/` and
+  the README links to them. The app READMEs (`apps/*/README.md`) only list
+  their boards, the build commands and links.
+- **Where things go:** the drive's functions in `docs/drive_reference.md`,
+  the bus interface and registers in `docs/cyphal_interface.md`, the VDC in
+  `docs/vdc_reference.md`, commissioning in `docs/bring_up_guide.md`, design
+  and decisions in the `docs/*_plan.md` of the topic, the vocabulary in
+  `CONTEXT.md`, open work in `TODO.md`. A new document gets a line in the
+  index of `README.md`.
+- **Current state only:** describe how it is, not how it came to be. No
+  "changed on", "was", "dropped", "superseded" or done-lists; remove a plan
+  or a section once it is implemented or dropped, and keep only the
+  decision and its reason. The history is in git and `CHANGELOG.md`.
+  `TODO.md` lists open work only.
+
 ## Git Safety
 
 - Commit and push each finished working step on the agent's own working
@@ -277,7 +305,7 @@ link time per platform, no function pointers); the thread context uses the
 Before finishing a change:
 
 1. Run `unimoc/scripts/check_format.sh` and `unimoc/scripts/twister_sca.sh`
-	 from the west workspace root (twister on `native_sim`, `unimoc_jacobi` and `nucleo_h743zi`, clang-tidy
+	 from the west workspace root (twister on `native_sim`, `unimoc_jacobi`, `unimoc_zuse` and `nucleo_h743zi`, clang-tidy
 	 as Zephyr SCA). Use a focused `west twister -T ...` run while iterating.
 	 If a step cannot run, report the blocker and the checks that did run.
 2. Fix clang-tidy findings in the change, or add a `NOLINT` with the check
@@ -285,7 +313,8 @@ Before finishing a change:
 3. Check the diff for accidental changes to generated files, build output, or
 	 submodules. The west workspace (`zephyr/`, `modules/`) is not part of this
 	 repository; `build/`, `apps/*/build/` and `twister-out/` are git-ignored.
-4. Update `README.md`, `CONTEXT.md`, and the affected `docs/` plan when
+4. Update the affected `docs/` file, `CONTEXT.md` and, for a new document,
+   the index in `README.md` when
 	 user-visible behavior, configuration, build steps, hardware bring-up
 	 behavior, or a planned decision changes.
 

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 description: |
   UNIMOC three-phase FOC power stage on an STM32H7 (hardware/zephyr_stm32h7).

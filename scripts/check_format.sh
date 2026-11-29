@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # clang-format check of all UNIMOC C/C++ sources (vendored code excluded),
 # then the ratchet on the unit-type escapes (scripts/check_unit_escapes.py).

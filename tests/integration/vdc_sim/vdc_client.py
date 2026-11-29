@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Synchronous wrapper around a pycyphal node for the VDC integration tests:
 # one CAN interface (slcan, classic CAN), local node-ID 127, the VDC at

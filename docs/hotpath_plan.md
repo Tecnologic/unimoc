@@ -1,23 +1,18 @@
-# Plan: Control Cycle, Duty DMA and Hall Sensor Fusion
+# Hot Path: Control Step, Observer and Hall Sensor Fusion
 
-> The firmware targets the STM32H7 only (`hardware/zephyr_stm32h7`: Jacobi
-> and the NUCLEO-H743ZI) and `native_sim`.
+The control step runs every `control_divider` PWM half periods and writes
+the CCR preload. Divider 1: after every peak and valley sample, an update at
+every boundary (RCR = 0), the fastest loop. Divider 2, 4, 8: after every
+first, second or fourth valley sample (the middle of the high-side pulses),
+an update at the peak only (RCR = 1): every pulse stays symmetric and the
+sample is free of ripple. Divider 0 takes the smallest the processor runs,
+so 32 kHz PWM gets a step every half period (64 kHz) and 64 kHz PWM a step
+every period. The observer runs after a power of two of steps (at most
+16 kHz). `pwm_frequency` 0 selects the frequency from the inductance. The
+Hall sensors cover low speed.
 
-> **2026-11-03 (control divider):** the control step runs every
-> `control_divider` PWM half periods and always writes the CCR preload.
-> Divider 1: after every peak and valley sample, an update at every boundary
-> (RCR = 0), the fastest loop. Divider 2, 4, 8: after every first, second or
-> fourth valley sample (the middle of the high-side pulses), an update at the
-> peak only (RCR = 1): every pulse stays symmetric and the sample is free of
-> ripple. Divider 0 takes the smallest the processor runs, so 32 kHz PWM gets
-> a step every half period (64 kHz) and 64 kHz PWM a step every period. The
-> observer runs after a power of two of steps (at most 16 kHz).
-> `pwm_frequency` 0 selects the frequency from the inductance. Before that
-> the PI ran once per four samples with a duty DMA (git history). HFI is
-> gone: Hall sensors cover low speed.
-
-Status: 2026-11-03. The times in section 4 are measured on the NUCLEO-H743ZI
-(400 MHz, power stage off, no motor), the rest are estimates.
+The times in section 4 are measured on the NUCLEO-H743ZI (400 MHz, power
+stage off, no motor), the rest are estimates.
 
 Timing base at 32 kHz PWM and 400 MHz (STM32H743): one PWM period T is
 31.25 µs = 12500 cycles, half a period T_h 6250 cycles. The settings resolve
@@ -467,7 +462,7 @@ position. The absolute reference remains an application question (homing).
 **Simulation.** The plant of `lib/sim` (`MotorSimulation`) generates currents and Hall codes; the sim
 hardware layer does not expose the Hall signals yet (M5).
 
-## 6. Library Decisions (unchanged)
+## 6. Library Decisions
 
 - **D2** `MechanicalObserver`: separate covariance prediction and measurement update
   (`PredictCovariance(dt)`, `UpdateAngle(ε, R)`); `PmsmFluxObserver::calculate()` returns the angle
@@ -475,15 +470,14 @@ hardware layer does not expose the Hall signals yet (M5).
   Each measurement carries its noise as a typed variance (`unit::AngleVariance` for an angle,
   `unit::AngularVelocityVariance` for the Hall speed bound R_sector/τ², checked against the unit of the
   innovation at compile time); the covariance P stays `float` (mixed-unit state vector). The Hall
-  timing (tick period, edge age, time since the last change) is `unit::Time` (2026-10-29).
-- **D3** Decoupling from the current of the sample (2026-11-03; before: the mean of the cycle).
+  timing (tick period, edge age, time since the last change) is `unit::Time`.
+- **D3** Decoupling from the current of the sample.
 - **D4** Dedicated angle for the output side (`AngleReference::out`, the rotation of the output
   delay), delay as a parameter.
 - **Integer arithmetic: no.** On Cortex-M4F float add and multiply cost one cycle; the time goes into
   function pointers, `sqrtf` (libm, errno) and divisions.
-- **STM32H7.** Advanced timer, TRGO, preload written by the control step (no DMA since 2026-11-03).
-  Budget per half period 6250 cycles at 400 MHz (rev. Y). The hot path runs from ITCM
-  (2026-11-03); DTCM and `-fsingle-precision-constant` are open options if the measurements
+- **STM32H7.** Advanced timer, TRGO, preload written by the control step (no DMA).
+  Budget per half period 6250 cycles at 400 MHz (rev. Y). The hot path runs from ITCM; DTCM and `-fsingle-precision-constant` are open options if the measurements
   need them.
 
 ## 7. Simulation (native_sim)
@@ -515,10 +509,10 @@ Each milestone builds for the STM32H7 boards and native_sim and keeps the twiste
 
 | M | Content | Evidence |
 |---|---|---|
-| M0 | Instrumentation (`CONFIG_UNIMOC_HOT_PATH_TIMING`, `hardware/hot_path_timing.hpp`): DWT cycles around every sample interrupt, the control step and the observer, min/mean/max, `DutyOverruns()`, `observer_overruns`; read over the `unimoc.timing.*` registers. First numbers from the NUCLEO-H743ZI (2026-11-03, section 4, outputs off). Open: with the flux observer and Hall fusion running. | Numbers from the board |
-| M1 | Done: CCR preload, pended observer, sim at the 16 kHz cycle. Since 2026-11-03 the control step runs every 1, 2, 4 or 8 half periods: after every sample with an update at every boundary (RCR = 0), or after the valley samples with the update at the peak only (RCR = 1); the duty DMA is gone. | Twister: `sim_irq_cadence`, `sim_closed_loop`, `control_timing`; Nucleo: 64.3 k steps/s at 32 kHz (divider 1), 32.2 k and 64.4 k at 32 and 64 kHz (divider 2), updates where expected, no overrun |
+| M0 | Instrumentation (`CONFIG_UNIMOC_HOT_PATH_TIMING`, `hardware/hot_path_timing.hpp`): DWT cycles around every sample interrupt, the control step and the observer, min/mean/max, `DutyOverruns()`, `observer_overruns`; read over the `unimoc.timing.*` registers. First numbers from the NUCLEO-H743ZI (section 4, outputs off). Open: with the flux observer and Hall fusion running. | Numbers from the board |
+| M1 | Done: CCR preload, pended observer; the control step every 1, 2, 4 or 8 half periods: after every sample with an update at every boundary (RCR = 0), or after the valley samples with the update at the peak only (RCR = 1). | Twister: `sim_irq_cadence`, `sim_closed_loop`, `control_timing`; Nucleo: 64.3 k steps/s at 32 kHz (divider 1), 32.2 k and 64.4 k at 32 and 64 kHz (divider 2), updates where expected, no overrun |
 | M2 | Done in code: circle limiter without libm (`vsqrt.f32` through `-fno-math-errno`). The control step makes one division by V_dc for its SVM. | `svm_test`, call-graph check below |
-| M3 | Done in code: hot-path hardware access through `hardware/hot_path_interface.hpp` (link-time bound, no function pointers); the platform calls `SampleHandler()`/`ObserverHandler()` of the application directly; `-fno-math-errno` for the Zephyr build. Hot path in ITCM since 2026-11-03 (`hot_path_itcm.ld`). Inlining across the translation units (LTO or header-only access) is open; `-O2` saves about 15 % (section 4). | Call-graph check below, cycles against the M0 baseline |
+| M3 | Done in code: hot-path hardware access through `hardware/hot_path_interface.hpp` (link-time bound, no function pointers); the platform calls `SampleHandler()`/`ObserverHandler()` of the application directly; `-fno-math-errno` for the Zephyr build. Hot path in ITCM (`hot_path_itcm.ld`). Inlining across the translation units (LTO or header-only access) is open; `-O2` saves about 15 % (section 4). | Call-graph check below, cycles against the M0 baseline |
 | M4 | Done in code: `MechanicalObserver` with `PredictCovariance()`, `UpdateAngle()`/`UpdateSpeed()` each with its own R, error wrap in `angle_wrap.hpp`; the flux observer as an angle measurement with R_flux = R0 + k/ω². | `mechanical_observer_test` (synthetic profiles) |
 | M5 | Done in code: `HallDecoder` and `HallEventQueue` (`hall_capture.hpp`), STM32H7 GPIO interrupt capture with timestamps (not run on the board), sim Hall events with the edge time from the plant. | `hall_decoder_test`, `hall_sensor_test` (generated edges) |
 | M6 | Done in code: `HallFusion` with edge and sector measurement, speed bound from the sector time, standstill hold, sector center at the start. | `hall_fusion_test`, `sim_hall_fusion` (standstill without drift, ramps, Hall failure) |
@@ -550,15 +544,15 @@ intended.
 ## 9. Risks and Open Points
 
 - **Not verified on the scope.** The control step runs on the Nucleo at 32 and 64 kHz without a
-  late preload write and the updates fall on the peak (2026-11-03, update flag), but the PWM
+  late preload write and the updates fall on the peak (update flag), but the PWM
   edges, the boundary type from `CNT` and the ADC alignment are not checked against the outputs
   yet (M8, first with the outputs off).
 - **ADC1 JEOS as "all ADCs done".** The sample interrupt reads ADC2/3/4 as well. This assumes equal
-  sample times and simultaneous triggers on all ADCs (as before).
+  sample times and simultaneous triggers on all ADCs.
 - **Overcurrent only in software.** The board has no comparators on the current channels; the check is
   per sample in the zero-latency interrupt (reaction within about 1 µs plus the half period until the
   next sample). The analog watchdog of the ADCs is a possible addition. The DC-link overvoltage is
-  checked the same way since 2026-10-31: the sample interrupt compares the raw DC-link conversion of
+  checked the same way: the sample interrupt compares the raw DC-link conversion of
   every sample with the trip level in counts (before the calibration, `SetOvervoltageCounts()`) and
   breaks the timer; the control step repeats the check on the calibrated sample. It reads one
   more register of the phase C ADC per sample (the same assumption: its sequence is done at the
@@ -567,14 +561,13 @@ intended.
   If it does not finish within one cycle, the control steps start to refill the record it reads;
   counted (`observer_overruns`), none measured on the Nucleo.
 - **FPU in zero-latency ISRs.** Lazy stacking costs cycles when a thread uses the FPU. Measure in M0.
-- **Hot-path data in AXI SRAM.** The code runs from ITCM since 2026-11-03 (section 4; the
-  sample interrupt varies between 1618 and 1908 cycles, before between 1631 and 2276 from
-  flash). It no longer stalls on a flash write either. The state of the control step and the
+- **Hot-path data in AXI SRAM.** The code runs from ITCM (section 4; the sample
+  interrupt varies between 1618 and 1908 cycles), so it does not stall on a flash write. The state of the control step and the
   sample are still in AXI SRAM through the D-cache; DTCM would remove the remaining cache
   misses. `hot_path_itcm.ld` names the functions by their mangled names: a renamed hot-path
   function falls back to flash silently, so repeat the call-graph check (section 8).
 - **Hall alignment.** Without a calibrated table, angle errors of up to about ±10° are possible.
 - **Start-up.** At standstill the fusion only knows the sector (±30°): about 87 % torque (cos 30°).
-  HFI was removed (2026-11-03): the Hall sensors are the low-speed angle source.
+  The Hall sensors are the low-speed angle source (no HFI).
 - **Motor data missing.** Maximum electrical frequency, inductance and resistance of the target motors are
   needed for R, the thresholds and the controller parameters.

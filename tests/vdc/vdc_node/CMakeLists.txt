@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # ztest suite of the VDC application core (src/vdc/vdc_node.cpp): readiness,
 # wheel command and drive status against a second Cyphal node on an

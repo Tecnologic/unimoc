@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Python requirements of the Cyphal stack, on top of Zephyr's requirements.
 # Build: Nunavut generates the C serialization of the DSDL types
