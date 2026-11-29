@@ -124,21 +124,23 @@ electronics.
 - 8S LiFePO4, **32 Ah cells** (about 820 Wh, about 6 to 7 kg with the
   case; cells found, not bought yet, 2026-11-29): 20 V empty, 25.6 V
   nominal, 29.2 V full. Chosen over Li-ion for a children's vehicle.
-- **Tests first on a 6S LiPo** (3000 mAh, 60C, a model pack that is already
-  there): 19.8 V empty under load, 22.2 V nominal, 25.2 V full; charged and
-  balanced on a hobby charger, not on the cart. Its charge limit (1 to 2C,
-  3 to 6 A) bounds regenerative braking, so the brake pedal brakes weakly
-  and the mechanical brake does the rest. The same pack later serves as
-  the buffer of the pedal generator (Volta `docs/design.md`).
-- **Phase 1 without the BMS controller (Volta):** the LiFePO4 pack is built
-  from the cells with a bought BMS board (UART or CAN). The VDC reads it and publishes
-  `unimoc.cart.BatteryStatus` (discharge and charge limits, contactor state),
-  so the drives limit the regenerative current to what the pack takes. The
-  BMS controller with brake chopper of the system plan (section 5.5) follows
-  later; its plan is in
+- **Tests first on a 6S LiPo** (3000 mAh, 60C discharge, 5C charge, a model
+  pack that is already there): 19.8 V empty under load, 22.2 V nominal,
+  25.2 V full; charged on a hobby charger with balancer, not on the cart.
+  **No BMS on the cart for these tests** (decided 2026-11-29): the
+  undervoltage derating of the Jacobi drives (system plan 7.2.1) protects
+  the pack against deep discharge, so it must be implemented before the
+  first ride on the LiPo. Without a battery status the drives use their
+  `unimoc.battery.limits.*` registers: the charge limit of 5C (15 A for the
+  pack) is split over the braking drives in `charge_current` (7.5 A each
+  with two drives); the mechanical brake does the rest. The same pack later
+  serves as the buffer of the pedal generator (Volta `docs/design.md`).
+- **The LiFePO4 pack follows with Volta**, the BMS controller with brake
+  chopper of the system plan (section 5.5), planned in
   [Tecnologic/unimoc_volta](https://github.com/Tecnologic/unimoc_volta)
   (`docs/design.md`: swappable packs, the LiFePO4 pack or the 6S LiPo as a
-  buffer for the pedal generator, both in the 24 V class).
+  buffer for the pedal generator, both in the 24 V class). No bought BMS
+  board in between.
 - **Thresholds of the drives** (settings registers, factory values are for
   the 36 V cart):
 
@@ -232,6 +234,7 @@ for now.
 2. Spring rates and whether the front needs a damper.
 3. Bending of the printed knuckle and axle clamp under a curb strike;
    aluminium if the print does not hold.
-4. Which BMS board the VDC reads in phase 1 (for the 32 Ah cells), and its
-   charge current limit; the charge limit of the 6S LiPo from its datasheet.
+4. ~~Which smart BMS the VDC reads in phase 1~~: no bought BMS (2026-11-29);
+   tests on the 6S LiPo (5C charge) protected by the undervoltage derating
+   of the drives, the LiFePO4 pack waits for Volta.
 5. Measured ψ and k_t of the actual hoverboard motors (section 8).
