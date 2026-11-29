@@ -31,7 +31,7 @@
 | Lamps | 12 V LED garden lamps as headlights; indicators and tail lights to buy (12 V LED); **no horn**; the indicators **blink in software**. | 2.2 |
 | E-stop loop supply | **The DC link through a small fuse**, so the loop works without the VDC and the 12 V net (limp-home). | 2.1 |
 | Logic board | **An own board**; no flight controller (none with CAN FD at a reasonable price). | 2.8 |
-| Controls | Light, indicators, gear (forward, neutral, reverse) and mode **on Zuse**, and **optionally from the display**. | 2.7 |
+| Controls | **Gear buttons R, N, 1, 2, 3 with lamps**, light and indicators **on Zuse**, and **optionally from the display**. | 2.7 |
 | 12 V converter | A **potted 24 V to 12 V / 10 A converter**. With a 48 V pack later it is replaced by one with a 48 V input. | 3 |
 | Board sizes | **Drais 70 × 50 mm**: the pedal connectors on the short sides (left and right), CAN in, CAN out and the supply on the inner long side. **Zuse 80 × 80 mm** per board of the stack. | 2.9, 6.4 |
 | Status LEDs | On both boards, **visible from outside** through transparent PETG in the printed enclosure. | 2.5 |
@@ -45,8 +45,8 @@ SC01 Plus needs (section 4.4). No blocker, if the pedal G4 has 128 KB.
 ## 1. Function
 
 - Cyphal/CAN-FD node (node-ID 1), the VDC application `apps/vdc/`.
-- Driver inputs on Zuse: key switch, engage, gear, mode, light, indicators,
-  the switch of the mechanical brake (section 2.7). The pedals come over the bus
+- Driver inputs on Zuse: the gear buttons with their lamps, key switch,
+  engage, light, indicators, the switch of the mechanical brake (section 2.7). The pedals come over the bus
   (`unimoc.cart.PedalState` from Drais).
 - Vehicle state: IMU on the board, steering angle, wheel speeds
   from the drive status.
@@ -67,7 +67,8 @@ SC01 Plus needs (section 4.4). No blocker, if the pedal G4 has 128 KB.
 | Display (SC01 Plus) | RS-485 A, B, GND, +5 V | Half-duplex transceiver, switchable 120 Ω, ESD; +5 V switched and current limited (≥ 0.5 A) | USART2 with hardware DE, GPIO for the 5 V switch |
 | Universal port (GNSS or other) | +5 V, GND, UART TX and RX, I2C SCL and SDA, PPS | Series resistors, ESD; switched supply | USART3, I2C1, TIM3 input capture (PPS) |
 | Steering angle sensor | +5 V, GND, PWM (baseline); SPI lines reserved | Shielded cable, RC filter, ESD; switched supply | TIM input capture; SPI2 option |
-| Driver inputs | Key switch (wake), engage, gear (forward / reverse; neither: neutral), mode, light, indicator left, indicator right, mechanical brake switch, 2 spare: 11 (section 2.7) | 12 to 60 V tolerant, switched to GND | GPIO |
+| Driver inputs | Key switch (wake), engage, light, indicator left, indicator right, mechanical brake switch, 2 spare: 8 (section 2.7) | 12 to 60 V tolerant, switched to GND | GPIO |
+| Gear buttons and lamps | 5 buttons (R, N, 1, 2, 3) to GND, 5 lamp outputs (low side, 5 V), lamp supply, GND: one Micro-Fit 2 × 6 | 10k pull-ups, 1k / 100n, ESD; one N-MOSFET per lamp, polyfuse on the lamp supply | GPIO (section 2.7) |
 | Stack connector to the light board | 12 V and GND for the lamps, the enable of each output, the current sense lines | Board-to-board header | GPIO, ADC (sense) |
 | microSD | SDMMC 4 bit | Card detect | SDMMC1 |
 | Debug | SWD, SWO, NRST | Tag-Connect TC2050 (as Jacobi) | SWD (RTT log) |
@@ -223,13 +224,32 @@ of the cart where it sees the sky; so does any other UART or I2C sensor.
 
 ### 2.7 Driver controls
 
-The controls are switches to GND on the driver inputs of Zuse: key
-(wake), engage, gear (forward / reverse; neither is neutral), mode, light,
-indicator left, indicator right, mechanical brake switch. The display can
-do the same over its Cyphal link (light, indicators, mode, and the gear),
-so the switches can be fewer later. The display is a request, not a
-command: Zuse takes a gear change only at standstill with the brake
-pressed, as from the switch, and the switches win over the display.
+**Gear buttons.** Five illuminated buttons, one per gear (R, N, 1, 2, 3), on
+the dashboard (`lib/vehicle/src/gear_buttons.hpp`,
+`hardware/zephyr_common/vdc_gear_io.cpp`; behaviour in
+[`vdc_reference.md`](vdc_reference.md)). A press requests its gear like the
+register `unimoc.vdc.gear`; two buttons at once select nothing, a button
+held longer than 2 s counts as stuck (ignored, ADVISORY). The lamps show
+the state: lit = active gear, slow blinking = waiting (reverse while the
+cart rolls), fast blinking for a second = not released.
+
+- Inputs: the contact between the input and GND, a 10 kΩ pull-up to 3.3 V
+  on the board (long wires: not the internal pull-ups), 1 kΩ in series and
+  100 nF to GND at the pin, a TVS array; the 20 ms debounce is in software.
+- Lamps: arcade buttons with a 5 V LED module (series resistor inside), one
+  low-side N-MOSFET per lamp (logic level, about 20 mA), a gate pull-down so
+  the lamps stay dark during a reset, the lamp supply through a polyfuse.
+- Connector: Micro-Fit 3.0 2 × 6 (5 buttons, GND, 5 lamps, lamp supply).
+
+**Switches.** Key (wake), engage, light, indicator left, indicator right
+and the switch of the mechanical brake are switches to GND on the driver
+inputs.
+
+**Display.** The display can request the same over its Cyphal link (light,
+indicators, the gear, the gear release). It is a request, not a command:
+Zuse applies the same rules as for a button (a change of direction waits in
+neutral until the cart stands, a gear above the release is refused), and
+the buttons win over the display.
 
 ### 2.8 No flight controller
 
@@ -261,7 +281,9 @@ I2C, SDMMC) passed; no pin is used twice.
 | PC6 | TIM3 CH1: universal port PPS (capture) |
 | PB5 | Sensor 5 V enable (steering angle, universal port) |
 | PB12 | E-stop loop sense |
-| PD3, PD4, PD5, PD6, PD8, PD9, PD10, PD11, PD12, PD13, PD14 | Driver inputs: key, engage, gear forward, gear reverse, mode, light, indicator left, indicator right, brake switch, spare 1, spare 2 |
+| PD3, PD4, PD9, PD10, PD11, PD12, PD13, PD14 | Driver inputs: key, engage, light, indicator left, indicator right, brake switch, spare 1, spare 2 |
+| PD5, PD6, PD8, PD15, PE7 | Gear buttons R, N, 1, 2, 3 |
+| PB8, PB9, PE10, PE12, PE15 | Gear lamps R, N, 1, 2, 3 (low-side MOSFETs) |
 | PE9, PE11, PE13, PE14 | TIM1 CH1..CH4: headlight, tail, brake, indicator left (to the light board) |
 | PE5, PE6 | TIM15 CH1, CH2: indicator right, spare (to the light board) |
 | PE8 | DEN of the BTS switches (current sense on) |
@@ -273,15 +295,15 @@ I2C, SDMMC) passed; no pin is used twice.
 | PA13, PA14, PB3 | SWDIO, SWCLK, SWO |
 | PE0, PE1, PE2, PE3 | LED RUN, ERROR, CAN, MODE |
 | PH0 | 20 MHz oscillator (bypass) |
-| free | PA9, PA10 (USART1, a debug UART), PB2, PB8, PB9, PC2_C, PC3_C, PC14, PC15, PD15, PE7, PE10, PE12, PE15 |
+| free | PA9, PA10 (USART1, a debug UART), PB2, PC2_C, PC3_C, PC14, PC15 |
 
 **80 × 80 mm fits.** The logic board carries the LQFP100 (16 × 16 mm with
 the leads), the IMU in the middle, two transceivers (CAN, RS-485), the
-5 V buck and the 3.3 V regulator, the input protection of eleven inputs
-and the optocoupler, the microSD socket, USB-C and the Tag-Connect, all
+5 V buck and the 3.3 V regulator, the input protection of thirteen inputs,
+five lamp MOSFETs and the optocoupler, the microSD socket, USB-C and the Tag-Connect, all
 0603 on the top side: about 150 parts, comfortable on four layers. The
-connectors need about 130 mm of the 320 mm edge (CAN 2 × 10, display 10,
-steering 8, universal port 16, inputs 2 × 16, E-stop 6, supply 10, USB-C 9,
+connectors need about 140 mm of the 320 mm edge (CAN 2 × 10, display 10,
+steering 8, universal port 16, inputs 16, gear buttons 15, E-stop 6, supply 10, USB-C 9,
 microSD 15 mm). The light board carries six BTS switches, the lamp
 connectors and the stack header. Both boards have the four M3 holes in the
 corners at the same positions.

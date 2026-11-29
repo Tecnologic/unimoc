@@ -182,13 +182,13 @@ What it does today ([`vdc_reference.md`](vdc_reference.md)):
   gears with a speed limit and a speed ramp each, the higher gears only
   with the volatile release from the display or a phone, regenerative
   braking above the speed limit, gentle braking on a lost pedal state.
+- The gear buttons R, N, 1, 2, 3 with lamps (`vehicle::GearButtons`).
 - The wheel command at 250 Hz (`vehicle::SplitTorque()`): a front share,
   the same torque on both wheels of an axle within the smaller torque
   window, the rest to the other axle; an unavailable wheel takes its axle
   out (section 7, "one drive lost": the variant without a yaw moment).
 
-Open: the gear buttons and lamps, the lights, the E-stop sense and the
-display link of Zuse; the fault display of a lost drive, the battery
+Open: the lights, the E-stop sense and the display link of Zuse; the fault display of a lost drive, the battery
 status, stored registers, the control loop in a thread of its own, the
 vehicle model and the multi-node simulation (`TODO.md`).
 

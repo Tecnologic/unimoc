@@ -115,16 +115,26 @@
 
 		/*
 		 * Driver inputs, switches to GND behind the input protection (12 to
-		 * 60 V tolerant), in this order: key, engage, gear forward, gear
-		 * reverse, mode, light, indicator left, indicator right, mechanical
-		 * brake switch, spare 1, spare 2.
+		 * 60 V tolerant), in this order: key, engage, light, indicator left,
+		 * indicator right, mechanical brake switch, spare 1, spare 2.
 		 */
 		driver-input-gpios = <&gpiod 3 GPIO_ACTIVE_LOW>, <&gpiod 4 GPIO_ACTIVE_LOW>,
-				     <&gpiod 5 GPIO_ACTIVE_LOW>, <&gpiod 6 GPIO_ACTIVE_LOW>,
-				     <&gpiod 8 GPIO_ACTIVE_LOW>, <&gpiod 9 GPIO_ACTIVE_LOW>,
-				     <&gpiod 10 GPIO_ACTIVE_LOW>, <&gpiod 11 GPIO_ACTIVE_LOW>,
-				     <&gpiod 12 GPIO_ACTIVE_LOW>, <&gpiod 13 GPIO_ACTIVE_LOW>,
-				     <&gpiod 14 GPIO_ACTIVE_LOW>;
+				     <&gpiod 9 GPIO_ACTIVE_LOW>, <&gpiod 10 GPIO_ACTIVE_LOW>,
+				     <&gpiod 11 GPIO_ACTIVE_LOW>, <&gpiod 12 GPIO_ACTIVE_LOW>,
+				     <&gpiod 13 GPIO_ACTIVE_LOW>, <&gpiod 14 GPIO_ACTIVE_LOW>;
+
+		/*
+		 * Gear buttons R, N, 1, 2, 3 (hardware/zephyr_common/vdc_gear_io.cpp):
+		 * contacts to GND with 10k pull-ups to 3.3 V, 1k / 100n and ESD at the
+		 * pin. Their lamps (5 V LED modules of the buttons) through one
+		 * low-side N-MOSFET each, gate pull-down so the lamps stay dark in reset.
+		 */
+		gear-button-gpios = <&gpiod 5 GPIO_ACTIVE_LOW>, <&gpiod 6 GPIO_ACTIVE_LOW>,
+				    <&gpiod 8 GPIO_ACTIVE_LOW>, <&gpiod 15 GPIO_ACTIVE_LOW>,
+				    <&gpioe 7 GPIO_ACTIVE_LOW>;
+		gear-lamp-gpios = <&gpiob 8 GPIO_ACTIVE_HIGH>, <&gpiob 9 GPIO_ACTIVE_HIGH>,
+				  <&gpioe 10 GPIO_ACTIVE_HIGH>, <&gpioe 12 GPIO_ACTIVE_HIGH>,
+				  <&gpioe 15 GPIO_ACTIVE_HIGH>;
 
 		/* Switched 5 V: the display, and the sensors (steering angle, universal port). */
 		display-supply-gpios = <&gpiob 4 GPIO_ACTIVE_HIGH>;

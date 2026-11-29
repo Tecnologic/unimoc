@@ -17,12 +17,7 @@ In this order:
    section 4.2): single-frame transfers, COBS, header CRC and CRC-32C, Zuse
    as the master of the half-duplex link; ztests of the codec, a
    `native_sim` test over a pseudo terminal.
-2. **Gear buttons and lamps on Zuse:** `lib/vehicle/src/gear_buttons.hpp`
-   and `vdc_gear_io` of PR #67 (merged into `feat/vdc-pedal-map`, not into
-   `develop`) into `develop`, their pins into
-   `boards/unimoc/zuse/unimoc_zuse.dts`, and `docs/vdc_hardware_plan.md` of
-   that PR folded into `docs/zuse_plan.md`.
-3. **Undervoltage derating of the drive current** (system plan section
+2. **Undervoltage derating of the drive current** (system plan section
    7.2.1): `DcLinkLimit` gets the mirror of the regen derating, the drive
    current falls from `unimoc.battery.limits.undervoltage_derate_voltage` to
    zero at `unimoc.battery.limits.cutoff_voltage` (factory values for the
@@ -32,26 +27,26 @@ In this order:
    below the regen derate start); an "undervoltage derated" flag in a new
    minor version of `unimoc.cart.DriveStatus`. ztest, and a sim scenario with
    a low, soft battery that settles in the band without oscillation.
-4. **Multi-node coordinator** (`docs/software_in_loop_plan.md`, "Next"): N
+3. **Multi-node coordinator** (`docs/software_in_loop_plan.md`, "Next"): N
    drive nodes and the VDC in one process on one virtual clock, a barriered
    step, shared loads, reset; twister scenarios for it.
-5. **Pedal unit (Drais)** (`docs/zuse_plan.md` section 6): an application
+4. **Pedal unit (Drais)** (`docs/zuse_plan.md` section 6): an application
    on `unimoc_drais` (so twister builds the board), the pedal state from one
    three-wire Hall sensor per pedal (range and supply check, both pressed
    counts as brake), the Cyphal update staged in RAM (a RAM `FirmwareBank`
    and the copy routine in RAM, first on `native_sim`), the jump to the ROM
    DFU bootloader.
-6. **Display application (Gutenberg)** on Zephyr for the WT32-SC01 Plus
+5. **Display application (Gutenberg)** on Zephyr for the WT32-SC01 Plus
    (`docs/zuse_plan.md` sections 4.3 and 4.4): board definition, the panel
    init sequence, LVGL screens, `hal_espressif` and `lvgl` in the west
    allowlist, the ESP32-S3 toolchain and `esptool` in CI.
-7. **Pedal generator, single node** (system plan section 7.2.3): local engage
+6. **Pedal generator, single node** (system plan section 7.2.3): local engage
    while the cranks turn, braking torque = min of the rider law and a
    DC-link voltage loop, a low-side short above the clamp voltage instead of
    a trip, runs with the contactor open; `unimoc.cart.GeneratorStatus`
    (pedal power, cadence, DC-link voltage, "no battery"). Sim: a DC-link load
    (`unimoc.sim.dc_link_load`), the pedals as `unimoc.sim.imposed_speed`.
-8. **VDC: battery status and power budget** (system plan sections 7.2.2 and
+7. **VDC: battery status and power budget** (system plan sections 7.2.2 and
    7.2.4): the battery and generator status into the speed limit and the
    torque request, regen off without a battery, the drives' charge limit 0
    on "no battery"; then the no-battery scenario on the coordinator.
@@ -63,7 +58,8 @@ In this order:
   (settings storage, ExecuteCommand, plug-and-play); the firmware update and
   a release artifact; the control loop in its own thread; yaw-rate control
   and state estimation in `lib/vehicle/`; a gear switch on the bus for a
-  later steering node.
+  later steering node; a radio bridge or the display's WLAN for setting the
+  gear release from a phone.
 - **Limp-home** with a direction selector (the drive pedal only drives
   forward), and the VDC reaction to a lost drive beyond the torque split
   (speed limit, fault display).
