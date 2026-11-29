@@ -433,6 +433,14 @@ inline constexpr const char* kBatteryRegenDerateVoltage = "unimoc.battery.limits
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kBatteryTripVoltage = "unimoc.battery.limits.trip_voltage";
 
+/// DC-link voltage below which the drive current is derated [V].
+/// Type: real32[1] (read/write, persistent)
+inline constexpr const char* kBatteryDriveDerateVoltage = "unimoc.battery.limits.drive_derate_voltage";
+
+/// DC-link voltage at which no drive current is allowed [V].
+/// Type: real32[1] (read/write, persistent)
+inline constexpr const char* kBatteryCutoffVoltage = "unimoc.battery.limits.cutoff_voltage";
+
 // --- PWM frequency ---
 
 /// PWM switching frequency: 16/20/24/28/32/40/48/64 kHz, 0 selects it from the inductance [Hz].

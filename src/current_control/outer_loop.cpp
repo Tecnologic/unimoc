@@ -56,11 +56,14 @@ void OuterLoop::Init(const settings::NvmSettings& settings, CurrentControlIsr& i
   parameters.asm_flux.i_d_max = settings.asm_flux_i_d_max;
   parameters.asm_flux_reference = settings.asm_flux_psi_r;
   field_flux_.Write(MagneticFlux{});
-  parameters.dc_link = control::DcLinkLimit{.drive_current_max = settings.battery_drive_current_max,
-                                            .charge_current_max = settings.battery_charge_current_max,
-                                            .regen_derate_start = settings.dc_link_regen_derate_start,
-                                            .trip = settings.dc_link_trip,
-                                            .stator_resistance = Resistance{}};  // set by each step
+  parameters.dc_link =
+      control::DcLinkLimit{.drive_current_max = settings.battery_drive_current_max,
+                           .charge_current_max = settings.battery_charge_current_max,
+                           .regen_derate_start = settings.dc_link_regen_derate_start,
+                           .trip = settings.dc_link_trip,
+                           .stator_resistance = Resistance{},  // set by each step
+                           .undervoltage_derate_start = settings.dc_link_undervoltage_derate_start,
+                           .cutoff = settings.dc_link_cutoff};
   parameters.speed_min = settings.motor_omega_min / kPolePairs;
   parameters.speed_max = settings.motor_omega_max / kPolePairs;
   parameters.inertia = settings.motor_j;
@@ -164,6 +167,11 @@ void OuterLoop::Step() noexcept {
     dc_link.charge_current_max = kBattery.charge_current;
   }
   const Voltage kDcLink = isr_->state.dc_link;
+  // Undervoltage derating of the drive limit (the BMS limit included) on the
+  // filtered reading; the overvoltage derating keeps the raw value.
+  FilterDcLink(kDcLink);
+  const Current kDriveLimit = dc_link.drive_current_max;
+  dc_link = dc_link.WithUndervoltageDerating(dc_link_filtered_);
   UpdateThermal();
   // The copper losses of the battery estimate at the winding temperature.
   dc_link.stator_resistance = thermal_.StatorResistance();
@@ -206,6 +214,8 @@ void OuterLoop::Step() noexcept {
   status.torque_min = unit::Max(kTorqueRange.lower, -kMotorTorque);
   status.torque_max = unit::Min(kTorqueRange.upper, kMotorTorque);
   status.regen_derated = dc_link.AllowedChargeCurrent(kDcLink) < active_.dc_link.charge_current_max;
+  status.undervoltage_derated = dc_link.drive_current_max < kDriveLimit;
+  status.dc_link_filtered = dc_link_filtered_;
   status.winding_temperature = thermal_.Winding();
   status.stator_temperature = thermal_.Stator();
   status.stator_resistance = thermal_.StatorResistance();
@@ -282,6 +292,19 @@ void OuterLoop::Step() noexcept {
 // =============================================================================
 // helpers
 // =============================================================================
+
+void OuterLoop::FilterDcLink(const Voltage dc_link) noexcept {
+  if (!unit::IsFinite(dc_link)) {
+    return;  // keep the last reading
+  }
+  if (!dc_link_filter_started_ || !unit::IsFinite(dc_link_filtered_)) {
+    dc_link_filtered_ = dc_link;
+    dc_link_filter_started_ = true;
+    return;
+  }
+  const Ratio kWeight = unit::Min(Ratio{1.0F}, active_.dt / kUndervoltageFilterTime);
+  dc_link_filtered_ += (dc_link - dc_link_filtered_) * kWeight;
+}
 
 void OuterLoop::LoadParameters(const Parameters& parameters) noexcept {
   active_ = parameters;

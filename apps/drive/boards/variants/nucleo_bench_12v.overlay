@@ -11,6 +11,8 @@
  *
  * The hard trip is 20 A (the startup aid runs at 10 % of it), the motor
  * current at most 10 A, the battery 3 A / 1 A, and the DC link trips at 16 V.
+ * The drive current derates below 10 V and stops at 9 V (the supply in its
+ * current limit).
  * The DC-link maximum of 20 V rejects stored settings of the 36 V profile
  * (trip 48 V), so the drive starts from the factory values; a factory reset
  * is not needed, but stored settings return with the normal build.
@@ -21,4 +23,5 @@
 	max-motor-current-amps = <10>;
 	battery-current-amps = <3 1>;
 	dc-link-millivolts = <14000 16000 20000>;
+	dc-link-undervoltage-millivolts = <10000 9000>;
 };

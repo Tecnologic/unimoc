@@ -83,6 +83,7 @@ namespace {
 using namespace unimoc::unit;
 using unimoc::current_control::CurrentControlIsr;
 using unimoc::current_control::OuterLoop;
+using unimoc::current_control::OuterStatus;
 using unimoc::cyphal::CanardArena;
 using unimoc::cyphal::CanardTransport;
 using unimoc::cyphal::CanMedia;
@@ -856,6 +857,61 @@ ZTEST(sim_cyphal_drive, test_regenerative_braking_is_limited_by_the_charge_curre
   zexpect_false(rig.drive.IsEngaged());
   zexpect_true(CurrentControlIsr::Instance().state.overvoltage_tripped);
   zexpect_equal(kPowerStage.GetState(), PowerStageState::kFault);
+}
+
+ZTEST(sim_cyphal_drive, test_motoring_is_derated_at_low_dc_link_voltage) {
+  Rig& rig = *g_rig;
+  ConfigureSpeedControl(rig);  // torque constant 3/2 * 7 * 5 mWb = 0.0525 N m/A
+  (void)rig.Access(reg::kBatteryDriveIMax, Real(1.0F));
+  (void)rig.Access(reg::kBatteryDriveDerateVoltage, Real(24.0F));
+  (void)rig.Access(reg::kBatteryCutoffVoltage, Real(22.0F));
+  zassert_equal(rig.store.GetSnapshot().Get().dc_link_cutoff, 22.0_V);
+  rig.Run(2U);  // applied while disengaged
+  sim::Plant().SetShaftMode(unimoc::sim::ShaftMode::kImposedSpeed, 50.0_rad_per_s);
+  constexpr MagneticFlux kTorqueConstant = 1.5F * 7.0F * 5e-3_Wb;
+  // The battery current of the operating point, as the drive estimates it.
+  const auto kBatteryCurrent = [kTorqueConstant](const OuterStatus& status, const Voltage dc_link) {
+    const unimoc::control::DcLinkLimit kEstimate{.drive_current_max = 1.0_A,
+                                                 .charge_current_max = 1.0_A,
+                                                 .regen_derate_start = 55.0_V,
+                                                 .trip = 58.0_V,
+                                                 .stator_resistance = status.stator_resistance};
+    return kEstimate.BatteryCurrent(status.current_reference, kTorqueConstant, status.speed, dc_link);
+  };
+
+  // At 48 V the full 1 A, from 23 V (half way to the 22 V cut-off) 0.5 A.
+  rig.Hold(0.0F, 20.0F, 500U);
+  zassert_true(rig.drive.IsEngaged());
+  OuterStatus status = OuterLoop::Instance().Status();
+  zexpect_within(kBatteryCurrent(status, 48.0_V), 1.0_A, 0.02_A);
+  zexpect_false(status.undervoltage_derated);
+
+  sim::Plant().SetDcLinkVoltage(23.0_V);
+  rig.Hold(0.0F, 20.0F, 200U);
+  status = OuterLoop::Instance().Status();
+  zexpect_within(status.dc_link_filtered, 23.0_V, 0.05_V);
+  zexpect_true(status.undervoltage_derated);
+  zexpect_within(kBatteryCurrent(status, 23.0_V),
+                 0.5_A,
+                 0.02_A,
+                 "battery current %f A",
+                 static_cast<double>(kBatteryCurrent(status, 23.0_V).Value()));
+
+  // At the cut-off no motoring current; the drive stays engaged and still brakes.
+  sim::Plant().SetDcLinkVoltage(21.5_V);
+  rig.Hold(0.0F, 20.0F, 200U);
+  status = OuterLoop::Instance().Status();
+  zexpect_true(rig.drive.IsEngaged());
+  zexpect_within(status.current_reference.q, 0.0_A, 1e-3_A);
+  rig.Hold(0.0F, -20.0F, 500U);
+  zexpect_true(OuterLoop::Instance().Status().current_reference.q < -1.0_A);
+
+  // A charged battery again: the full limit returns.
+  sim::Plant().SetDcLinkVoltage(48.0_V);
+  rig.Hold(0.0F, 20.0F, 500U);
+  status = OuterLoop::Instance().Status();
+  zexpect_false(status.undervoltage_derated);
+  zexpect_within(kBatteryCurrent(status, 48.0_V), 1.0_A, 0.02_A);
 }
 
 ZTEST(sim_cyphal_drive, test_gains_are_tuned_live_while_engaged) {

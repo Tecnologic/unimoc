@@ -97,6 +97,10 @@ struct OuterStatus {
   /// The charge limit is reduced: by the BMS below the settings, or by the
   /// DC-link overvoltage derating.
   bool regen_derated{false};
+  /// The drive limit is reduced by the DC-link undervoltage derating.
+  bool undervoltage_derated{false};
+  /// DC-link voltage of the undervoltage derating (low-pass filtered).
+  unit::Voltage dc_link_filtered;
   /// Homing run of the position mode (StartHoming()); kDone while the home
   /// of the last run holds, kIdle again after Init().
   control::HomingState homing{control::HomingState::kIdle};
@@ -167,6 +171,11 @@ class OuterLoop {
 
   /// Time the shaft must stall at the homing torque before it counts as home.
   static constexpr unit::Time kHomingBlockTime{0.1F};
+
+  /// Low-pass time constant of the DC-link reading of the undervoltage
+  /// derating (docs/system_plan.md, section 7.2.1: a few ms, so the droop
+  /// against the battery resistance does not follow the PWM ripple).
+  static constexpr unit::Time kUndervoltageFilterTime{5.0e-3F};
 
   /// Return the single global instance.
   static OuterLoop& Instance() noexcept {
@@ -331,6 +340,8 @@ class OuterLoop {
   [[nodiscard]] system::Rotor<unit::Current> LimitCurrent(
       system::Rotor<unit::Current> current) const noexcept;
   void UpdateThermal() noexcept;
+  /// Low-pass filters the DC-link reading of the undervoltage derating (first reading: taken as is).
+  void FilterDcLink(unit::Voltage dc_link) noexcept;
 
   CurrentControlIsr* isr_{nullptr};
   Mailbox<OuterSetpoint> setpoint_{};
@@ -370,6 +381,8 @@ class OuterLoop {
   cyphal::ControlMode mode_{cyphal::ControlMode::kTorque};
   bool was_active_{false};
   uint32_t steps_{0U};
+  unit::Voltage dc_link_filtered_;      ///< Low-pass filtered DC link of the undervoltage derating.
+  bool dc_link_filter_started_{false};  ///< dc_link_filtered_ holds a reading.
   control::MotorThermalModel thermal_;
   bool thermal_started_{false};               ///< The model runs; it keeps its temperatures across Init().
   std::atomic<bool> thermal_restart_{false};  ///< RestartThermal(): start at the ambient again.

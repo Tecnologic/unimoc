@@ -148,10 +148,11 @@ template <unit::UnitLike U>
          unit::IsFinite(settings.adc_gain_b) && unit::IsFinite(settings.adc_gain_vdc) &&
          unit::IsFinite(settings.telemetry_rate) && unit::IsFinite(settings.command_timeout) &&
          unit::IsFinite(settings.dc_link_regen_derate_start) && unit::IsFinite(settings.dc_link_trip) &&
-         unit::IsFinite(settings.cart_timeout) && unit::IsFinite(settings.cart_status_rate) &&
-         unit::IsFinite(settings.cart_torque_ramp) && unit::IsFinite(settings.cart_limp_home_torque) &&
-         unit::IsFinite(settings.cart_standstill_speed) && unit::IsFinite(settings.cart_battery_share) &&
-         IsFiniteEbike(settings) && IsFiniteThermal(settings);
+         unit::IsFinite(settings.dc_link_undervoltage_derate_start) &&
+         unit::IsFinite(settings.dc_link_cutoff) && unit::IsFinite(settings.cart_timeout) &&
+         unit::IsFinite(settings.cart_status_rate) && unit::IsFinite(settings.cart_torque_ramp) &&
+         unit::IsFinite(settings.cart_limp_home_torque) && unit::IsFinite(settings.cart_standstill_speed) &&
+         unit::IsFinite(settings.cart_battery_share) && IsFiniteEbike(settings) && IsFiniteThermal(settings);
 }
 
 [[nodiscard]] inline bool IsValidEnumValues(const NvmSettings& settings) noexcept {
@@ -328,7 +329,10 @@ template <std::size_t kCount>
       settings.motor_omega_max < ZeroOf(settings.motor_omega_max) ||
       settings.dc_link_regen_derate_start <= ZeroOf(settings.dc_link_regen_derate_start) ||
       settings.dc_link_trip <= settings.dc_link_regen_derate_start ||
-      settings.dc_link_trip > limits.max_dc_link_voltage) {
+      settings.dc_link_trip > limits.max_dc_link_voltage ||
+      settings.dc_link_cutoff <= ZeroOf(settings.dc_link_cutoff) ||
+      settings.dc_link_undervoltage_derate_start <= settings.dc_link_cutoff ||
+      settings.dc_link_undervoltage_derate_start >= settings.dc_link_regen_derate_start) {
     return SettingsStatus::kOutOfRange;
   }
   // The PWM frequency and the control divider the board runs (control_timing.hpp).

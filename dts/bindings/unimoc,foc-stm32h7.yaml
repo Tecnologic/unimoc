@@ -151,6 +151,16 @@ properties:
       and no setting may exceed the third (the power stage limit, well below
       the FET rating).
 
+  dc-link-undervoltage-millivolts:
+    type: array
+    description: |
+      Factory values of the undervoltage derating in mV, <derate cutoff>:
+      the drive current falls from the first value to zero at the second
+      (docs/system_plan.md, section 7.2.1). They belong to the battery, not
+      to the board; absent: the defaults of the settings (24 V cart, 8S
+      LiFePO4: 24 V and 22 V). The derate value must stay below the first
+      value of dc-link-millivolts.
+
   io-channels:
     type: phandle-array
     required: true

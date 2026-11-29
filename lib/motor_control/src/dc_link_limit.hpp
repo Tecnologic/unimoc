@@ -6,8 +6,8 @@
  *    \____/_/ |_/___/_/  /_/\____/\____/
  *
  *    @file dc_link_limit.hpp
- *    @brief Battery current limits with copper losses and the DC-link overvoltage derating of regenerative
- * braking.
+ *    @brief Battery current limits with copper losses, the DC-link overvoltage derating of regenerative
+ * braking and the undervoltage derating of the drive current.
  *
  *    SPDX-License-Identifier: Apache-2.0
  *
@@ -49,6 +49,17 @@ namespace unimoc::control {
  * `trip`, where the control cycle trips the power stage (section 7.1 of
  * docs/system_plan.md). Only the q current is limited; the d current is
  * kept (it only adds losses).
+ *
+ * The drive current is derated with the DC-link voltage as the mirror image
+ * (section 7.2.1 of docs/system_plan.md): the drive limit falls linearly from
+ * its full value at `undervoltage_derate_start` to zero at `cutoff`, so a
+ * low or empty battery is not discharged further. The charge limit is not
+ * derated at low voltage: braking and a pedal generator still charge an
+ * empty battery. AllowedCurrent() does not apply it, because it takes a
+ * low-pass filtered reading (the derating is a droop against the internal
+ * resistance of the battery); the caller applies it with
+ * WithUndervoltageDerating(). A `undervoltage_derate_start` that is not
+ * positive disables it.
  */
 struct DcLinkLimit {
   /// Largest battery discharge (motoring) current.
@@ -61,6 +72,37 @@ struct DcLinkLimit {
   unit::Voltage trip;
   /// Stator phase resistance of the copper losses (at the winding temperature); zero: none.
   unit::Resistance stator_resistance;
+  /// DC-link voltage below which the drive limit falls; not positive: no undervoltage derating.
+  unit::Voltage undervoltage_derate_start{};
+  /// DC-link voltage at which no drive current is allowed (below `undervoltage_derate_start`).
+  unit::Voltage cutoff{};
+
+  /**
+   * @brief Drive current allowed at a DC-link voltage.
+   * @param dc_link DC-link voltage, low-pass filtered by the caller.
+   * @return The full drive limit from `undervoltage_derate_start` on (and
+   *         without the derating or a reading), zero at `cutoff` and below.
+   */
+  [[nodiscard]] constexpr unit::Current AllowedDriveCurrent(const unit::Voltage dc_link) const noexcept {
+    if (!(undervoltage_derate_start > unit::Voltage{}) || !(dc_link < undervoltage_derate_start)) {
+      return drive_current_max;
+    }
+    if (!(dc_link > cutoff)) {
+      return unit::Current{};
+    }
+    return drive_current_max * ((dc_link - cutoff) / (undervoltage_derate_start - cutoff));
+  }
+
+  /**
+   * @brief The same limits with the drive limit derated at a DC-link voltage.
+   * @param dc_link Low-pass filtered DC-link voltage.
+   * @return A copy with `drive_current_max` = AllowedDriveCurrent(dc_link).
+   */
+  [[nodiscard]] constexpr DcLinkLimit WithUndervoltageDerating(const unit::Voltage dc_link) const noexcept {
+    DcLinkLimit derated = *this;
+    derated.drive_current_max = AllowedDriveCurrent(dc_link);
+    return derated;
+  }
 
   /**
    * @brief Charge current allowed at a DC-link voltage.

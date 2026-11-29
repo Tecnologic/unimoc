@@ -148,6 +148,17 @@ must stay above the battery voltage and a brake chopper has to hold the
 DC link (section 7.1 of [`system_plan.md`](system_plan.md)): the brake
 chopper sits in the BMS controller, not in the drive.
 
+The drive limit falls the same way at low voltage (section 7.2.1 of
+[`system_plan.md`](system_plan.md)): linearly from
+`unimoc.battery.limits.drive_derate_voltage` to zero at
+`unimoc.battery.limits.cutoff_voltage` (factory 24 V and 22 V for the 24 V
+cart, 8S LiFePO4; 10 V and 9 V on the 12 V bench build), on a DC-link
+reading low-pass filtered with 5 ms, in every mode and without the BMS or
+the bus. It also caps a drive limit of the BMS. The charge limit is not
+derated at low voltage, so braking still charges an empty battery. Without
+a BMS (the 6S LiPo of the first cart tests) it is the only deep-discharge
+protection on the cart.
+
 ## Readiness per drive and the heartbeat status
 
 The factory value of `uavcan.sub.readiness.id` is 65534, "follows the

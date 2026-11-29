@@ -444,10 +444,16 @@ buffer and no sink.
 
 #### 7.2.1 Undervoltage derating in the drive
 
+Implemented 2026-11-29 (`DcLinkLimit::WithUndervoltageDerating()`, the
+outer loop with a 5 ms filter, registers
+`unimoc.battery.limits.drive_derate_voltage` and `.cutoff_voltage`,
+factory 24 / 22 V for the 24 V cart), tested in the simulation, not on
+hardware; the drive status flag is open (`TODO.md`).
+
 The drive gets the mirror image of the regenerative derating of
 `DcLinkLimit` (`lib/motor_control/src/dc_link_limit.hpp`): the **drive
 (discharge) current** falls linearly from its full value at
-`unimoc.battery.limits.undervoltage_derate_voltage` to zero at
+`unimoc.battery.limits.drive_derate_voltage` to zero at
 `unimoc.battery.limits.cutoff_voltage`. The charge current is not derated
 at low voltage, so braking and the pedal generator keep charging an empty
 battery.

@@ -159,6 +159,8 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Setting(reg::kBatteryChargeIMax, "Largest regenerative charge current, up to the hardware limit", AtLeast(0.0F)), settings.battery_charge_current_max...);
   visit(Setting(reg::kBatteryRegenDerateVoltage, "DC-link voltage from which regenerative braking derates to zero at the trip voltage", AtLeast(0.0F)), settings.dc_link_regen_derate_start...);
   visit(Setting(reg::kBatteryTripVoltage, "DC-link voltage that trips the power stage; above the derate voltage, up to the hardware limit", AtLeast(0.0F)), settings.dc_link_trip...);
+  visit(Setting(reg::kBatteryDriveDerateVoltage, "DC-link voltage below which the drive current derates to zero at the cut-off voltage; below the regen derate voltage", AtLeast(0.0F)), settings.dc_link_undervoltage_derate_start...);
+  visit(Setting(reg::kBatteryCutoffVoltage, "DC-link voltage at which no drive current is allowed; above the logic supply drop-out, below the undervoltage derate voltage", AtLeast(0.0F)), settings.dc_link_cutoff...);
   visit(Setting(reg::kPmsmFluxPm, "Permanent-magnet flux linkage psi_PM (EESM: the nominal excitation flux)", AtLeast(0.0F)), settings.flux_pm...);
   visit(Setting(reg::kPmsmLD, "d-axis inductance L_d", AtLeast(0.0F)), settings.l_d...);
   visit(Setting(reg::kPmsmLQ, "q-axis inductance L_q", AtLeast(0.0F)), settings.l_q...);
