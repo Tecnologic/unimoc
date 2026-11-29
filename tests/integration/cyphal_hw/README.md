@@ -97,7 +97,7 @@ the other tests expect the bare-Nucleo bench:
 ```sh
 python -m pytest unimoc/tests/integration/cyphal_hw/test_bench_inputs.py --hardware --adapter-stage logic -v -s
 python -m pytest unimoc/tests/integration/cyphal_hw/test_bench_inputs.py --hardware --adapter-stage power \
-  --dc-link-volts 12.05 -v -s
+  --dc-link-volts 24.05 -v -s
 ```
 
 | Option | Effect |

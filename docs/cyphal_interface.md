@@ -152,7 +152,7 @@ The drive limit falls the same way at low voltage (section 7.2.1 of
 [`system_plan.md`](system_plan.md)): linearly from
 `unimoc.battery.limits.drive_derate_voltage` to zero at
 `unimoc.battery.limits.cutoff_voltage` (factory 24 V and 22 V for the 24 V
-cart, 8S LiFePO4; 10 V and 9 V on the 12 V bench build), on a DC-link
+cart, 8S LiFePO4), on a DC-link
 reading low-pass filtered with 5 ms, in every mode and without the BMS or
 the bus. It also caps a drive limit of the BMS. The charge limit is not
 derated at low voltage, so braking still charges an empty battery. Without

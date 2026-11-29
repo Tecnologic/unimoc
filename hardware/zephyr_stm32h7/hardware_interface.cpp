@@ -78,13 +78,6 @@ const settings::SettingsProfile kSettingsProfile = [] {
       1.0e-3_V * static_cast<float>(foc_stm32h7::kDcLinkDerateMillivolts);
   profile.factory_settings.dc_link_trip = 1.0e-3_V * static_cast<float>(foc_stm32h7::kDcLinkTripMillivolts);
   profile.capabilities.max_dc_link_voltage = 1.0e-3_V * static_cast<float>(foc_stm32h7::kDcLinkMaxMillivolts);
-  // Undervoltage derating: the battery decides; a board overlay may set it (the 12 V bench).
-  if constexpr (foc_stm32h7::kHasDcLinkUndervoltage) {
-    profile.factory_settings.dc_link_undervoltage_derate_start =
-        1.0e-3_V * static_cast<float>(foc_stm32h7::kDcLinkUndervoltageDerateMillivolts);
-    profile.factory_settings.dc_link_cutoff =
-        1.0e-3_V * static_cast<float>(foc_stm32h7::kDcLinkCutoffMillivolts);
-  }
   // Control steps up to 64 kHz: a step every half period at 32 kHz PWM, every
   // period at 64 kHz; about 2070 cycles worst at 400 MHz from ITCM
   // (docs/hotpath_plan.md, section 4).

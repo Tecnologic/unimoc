@@ -289,19 +289,6 @@ inline constexpr uint32_t kDcLinkMaxMillivolts = DT_PROP_BY_IDX(UNIMOC_FOC, dc_l
 #define UNIMOC_FOC_PROP_BY_IDX_OR(prop, idx) \
   COND_CODE_1(DT_NODE_HAS_PROP(UNIMOC_FOC, prop), (DT_PROP_BY_IDX(UNIMOC_FOC, prop, idx)), (0))
 inline constexpr uint32_t kDividerFilterPf = DT_PROP(UNIMOC_FOC, voltage_divider_filter_pf);
-/// Factory undervoltage derating of the board (foc0 dc-link-undervoltage-millivolts, optional).
-inline constexpr bool kHasDcLinkUndervoltage = DT_NODE_HAS_PROP(UNIMOC_FOC, dc_link_undervoltage_millivolts);
-inline constexpr uint32_t kDcLinkUndervoltageDerateMillivolts =
-    UNIMOC_FOC_PROP_BY_IDX_OR(dc_link_undervoltage_millivolts, 0);
-inline constexpr uint32_t kDcLinkCutoffMillivolts =
-    UNIMOC_FOC_PROP_BY_IDX_OR(dc_link_undervoltage_millivolts, 1);
-static_assert(DT_PROP_LEN_OR(UNIMOC_FOC, dc_link_undervoltage_millivolts, 2) == 2,
-              "dc-link-undervoltage-millivolts: <derate cutoff>");
-static_assert(
-    !kHasDcLinkUndervoltage ||
-        (kDcLinkCutoffMillivolts > 0U && kDcLinkCutoffMillivolts < kDcLinkUndervoltageDerateMillivolts &&
-         kDcLinkUndervoltageDerateMillivolts < kDcLinkDerateMillivolts),
-    "dc-link-undervoltage-millivolts: 0 < cutoff < derate < the regen derate of dc-link-millivolts");
 inline constexpr uint32_t kPhaseVoltageFilterOhm = UNIMOC_FOC_PROP_BY_IDX_OR(phase_voltage_filter, 0);
 inline constexpr uint32_t kPhaseVoltageFilterPf = UNIMOC_FOC_PROP_BY_IDX_OR(phase_voltage_filter, 1);
 inline constexpr uint32_t kCurrentFilterOhm = UNIMOC_FOC_PROP_BY_IDX_OR(current_filter, 0);

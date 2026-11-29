@@ -12,7 +12,7 @@
 #   power  the power board attached, the gate drivers on J601, the DC link
 #          from a current-limited bench supply (--dc-link-volts, read from a
 #          meter): the INA240 zero offsets and their noise, Vdc, the bridge
-#          NTC, the limits of the bench build (boards/variants/nucleo_bench_12v.overlay).
+#          NTC.
 #
 # Run with -s to see the table of the readings.
 
@@ -43,8 +43,6 @@ CURRENT_NOISE_LIMIT_COUNTS = 4.0  # standard deviation of single reads
 OPEN_INPUT_COUNTS = 4000  # an NTC input with nothing on it sits at the pull-up
 VDC_TOLERANCE = 0.03  # relative, plus one count of the divider
 BRIDGE_TEMPERATURE_RANGE_C = (5.0, 60.0)
-BENCH_TRIP_VOLTAGE_MAX = 16.0  # dc-link-millivolts of the bench overlay
-BENCH_MOTOR_CURRENT_MAX = 10.0  # max-motor-current-amps of the bench overlay
 
 CURRENTS = ("ia", "ib", "ic")
 CHANNELS = (*CURRENTS, "va", "vb", "vc", "vdc", "bridge_temperature", "motor_temperature")
@@ -162,13 +160,3 @@ def test_no_trip_with_the_power_board(drive: HwClient, readings: dict[str, list[
     if stage == "logic":
         pytest.skip("the floating current inputs latch a trip without the power board")
     assert not drive.vendor_status() & VENDOR_TRIP_LATCHED, "a trip is latched with the outputs off"
-
-
-def test_bench_build_limits(drive: HwClient, stage: str) -> None:
-    if stage == "logic":
-        pytest.skip("the limits matter once the power board is attached")
-    trip = drive.read("unimoc.battery.limits.trip_voltage")
-    current = drive.read("unimoc.motor.limits.i_max")
-    assert trip <= BENCH_TRIP_VOLTAGE_MAX and current <= BENCH_MOTOR_CURRENT_MAX, (
-        f"DC-link trip {trip:.1f} V, motor current {current:.1f} A: flash the bench build "
-        "(boards/variants/nucleo_bench_12v.overlay) for the first power-on")

@@ -27,8 +27,7 @@ west build --sysbuild -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/bu
 west build --sysbuild -b nucleo_h743zi unimoc/apps/drive -d unimoc/apps/drive/build/h743
 ```
 
-Variants: `boards/variants/` (low-side shunts, the 12 V bench profile of the
-Nucleo adapter), `CONFIG_UNIMOC_EBIKE=y` for the e-bike control. The twister
+Variants: `boards/variants/` (low-side shunts), `CONFIG_UNIMOC_EBIKE=y` for the e-bike control. The twister
 scenarios are in `testcase.yaml` (`unimoc.app.drive.*`).
 
 ## More
