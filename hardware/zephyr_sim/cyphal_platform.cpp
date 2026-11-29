@@ -397,6 +397,37 @@ bool WriteDcLink(const bool capacitance, const float value) noexcept {
   });
 }
 
+/// Writes a register of the simulated LiPo battery: cells and capacity restart the plant, the charge does
+/// not.
+RegisterWriteResult WriteBattery(const SimRegister which, const float value) noexcept {
+  switch (which) {
+    case SimRegister::kBatteryCells:
+      if (value < 0.0F || value > 16.0F || value != std::floor(value)) {
+        return RegisterWriteResult::kOutOfRange;
+      }
+      return WritePlantInput(
+                 [value](PlantInputs& inputs) { inputs.battery_cells = static_cast<uint8_t>(value); })
+                 ? RegisterWriteResult::kAccepted
+                 : RegisterWriteResult::kOutOfRange;
+    case SimRegister::kBatteryCapacity:
+      if (!(value >= 0.01F)) {
+        return RegisterWriteResult::kOutOfRange;
+      }
+      return WritePlantInput([value](PlantInputs& inputs) { inputs.battery_capacity = value; })
+                 ? RegisterWriteResult::kAccepted
+                 : RegisterWriteResult::kOutOfRange;
+    default: {
+      if (value < 0.0F || value > 1.0F) {
+        return RegisterWriteResult::kOutOfRange;
+      }
+      const unsigned int kKey = irq_lock();
+      sim::Plant().SetBatteryStateOfCharge(value * 1.0_ratio);
+      irq_unlock(kKey);
+      return RegisterWriteResult::kAccepted;
+    }
+  }
+}
+
 /// Switches the heating of the simulated winding and restarts the plant; false: refused.
 bool WriteMotorHeating(const bool heating) noexcept {
   return WritePlantInput([heating](PlantInputs& inputs) { inputs.motor_heating = heating; });
@@ -673,29 +704,9 @@ class SimRegisters final : public cyphal::RegisterProvider {
       case SimRegister::kThermalRStator:
         return WritePlantFloat(static_cast<SimRegister>(index), kValue);
       case SimRegister::kBatteryCells:
-        if (kValue < 0.0F || kValue > 16.0F || kValue != std::floor(kValue)) {
-          return RegisterWriteResult::kOutOfRange;
-        }
-        return WritePlantInput(
-                   [kValue](PlantInputs& inputs) { inputs.battery_cells = static_cast<uint8_t>(kValue); })
-                   ? RegisterWriteResult::kAccepted
-                   : RegisterWriteResult::kOutOfRange;
       case SimRegister::kBatteryCapacity:
-        if (!(kValue >= 0.01F)) {
-          return RegisterWriteResult::kOutOfRange;
-        }
-        return WritePlantInput([kValue](PlantInputs& inputs) { inputs.battery_capacity = kValue; })
-                   ? RegisterWriteResult::kAccepted
-                   : RegisterWriteResult::kOutOfRange;
-      case SimRegister::kBatterySoc: {
-        if (kValue < 0.0F || kValue > 1.0F) {
-          return RegisterWriteResult::kOutOfRange;
-        }
-        const unsigned int kKey = irq_lock();
-        sim::Plant().SetBatteryStateOfCharge(kValue * 1.0_ratio);
-        irq_unlock(kKey);
-        return RegisterWriteResult::kAccepted;
-      }
+      case SimRegister::kBatterySoc:
+        return WriteBattery(static_cast<SimRegister>(index), kValue);
     }
     ApplyInputs();
     return RegisterWriteResult::kAccepted;
