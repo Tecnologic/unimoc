@@ -167,8 +167,13 @@ class CartControl {
   [[nodiscard]] bool Fresh(bool received, uint64_t at_us, uint64_t now_us) const noexcept;
   /// Limp-home torque of the pedals at the cart speed @p speed (cart frame).
   [[nodiscard]] unit::Torque PedalTorque(unit::AngularVelocity speed) const noexcept;
-  /// Follows the stop: the direction at its start (@p entered), done near standstill or on a reversal.
-  void UpdateStop(unit::AngularVelocity speed, bool entered) noexcept;
+  /// Mode after the present one, from the freshness of the inputs and the standstill.
+  [[nodiscard]] CartMode NextMode(bool command, bool pedals, bool standstill) const noexcept;
+  /// Ramps the torque towards @p target at the torque ramp over @p dt.
+  void Ramp(unit::Torque target, unit::Time dt) noexcept;
+  /// Braking torque of the stop: the direction at its start (@p entered), done near standstill or on a
+  /// reversal.
+  [[nodiscard]] unit::Torque StopTorque(unit::AngularVelocity speed, bool entered) noexcept;
   /// Braking torque @p torque against the cart speed @p speed, fading out towards standstill.
   [[nodiscard]] unit::Torque BrakeTorque(unit::Torque torque, unit::AngularVelocity speed) const noexcept;
 
