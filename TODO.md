@@ -114,10 +114,12 @@ In the order of the bench:
 
 ## Cart
 
-- **Zuse and Drais schematics and layouts** in KiCad 10
-  (`docs/zuse_plan.md` sections 2.9, 6.4, 7.2) in `unimoc_zuse` and
-  `unimoc_drais`; open choices: the 12 V converter for the lights, the BTS
-  parts (lamp currents), the enclosures.
+- **Drais layout** (the schematic rev 0.1 is in `unimoc_drais`): the
+  board 70 × 50 mm, the enclosure, then the production data; check the
+  pedal pinout against the bought pedals and the buck at USB VBUS only.
+- **Zuse schematic and layout** in KiCad 10 (`docs/zuse_plan.md` sections
+  2.9, 7.2) in `unimoc_zuse`; open choices: the 12 V converter for the
+  lights, the BTS parts (lamp currents), the enclosure.
 - **Zuse bring-up on the NUCLEO-H743ZI** with breakouts
   (`docs/zuse_plan.md` section 7): IMU (MPU-9250, then ICM-42688-P), AS5048A
   PWM on a timer capture, RS-485 to the SC01 Plus.

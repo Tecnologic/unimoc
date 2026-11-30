@@ -74,9 +74,17 @@ The cart messages (`dsdl/unimoc/cart/`, section 6.2 of
   `unimoc.cart.standstill_speed` (1 rad/s), drive pedal forward only, both
   up to `unimoc.cart.limp_home_torque` (5 N m) and ramped at
   `unimoc.cart.torque_ramp` (50 N m/s).  The readiness timeout waits during
-  limp-home.  Without the pedals too the torque ramps to zero and then the
-  readiness timeout disengages.  A fresh wheel command takes over again
-  only at standstill.
+  limp-home.  A fresh wheel command takes over again only at standstill.
+- **Stop without VDC and pedals.** Without the pedal state too (or after a
+  bus-off) the drive brakes the cart to standstill: against the motion with
+  `unimoc.cart.stop_torque` (2.5 N m), ramped at `unimoc.cart.torque_ramp`
+  and fading out below the standstill speed like the brake pedal.  The
+  DC-link and battery limits of the drive cut the braking torque (regen
+  derating towards the overvoltage trip, the charge limit; none with the
+  contactor open), so it brakes as far as the DC link takes the energy and
+  the cart coasts for the rest.  The readiness timeout waits until the cart
+  stands and the torque is zero, then disengages.  A stop torque of 0 lets
+  the cart coast: the torque ramps to zero and the drive disengages.
 - **Battery limits.** A fresh battery status replaces
   `unimoc.battery.limits.drive_current` and `.charge_current` by the BMS
   limits times `unimoc.cart.battery_share` (the drives of one battery share
@@ -91,7 +99,7 @@ The cart messages (`dsdl/unimoc/cart/`, section 6.2 of
   stage, engaged, limp-home, regen derated, thermally derated (0.2) and
   trip flags.
 - **Bus-off.** The CAN controller leaves bus-off on its own; the drive
-  drops every cart input at once (the torque ramps to zero), counts it in
+  drops every cart input at once (it brakes to standstill as above), counts it in
   `unimoc.can.bus_off_count` and logs the return to the bus.
 
 An overcurrent or overvoltage trip or a power stage fault while engaged disengages the drive;

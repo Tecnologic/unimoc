@@ -371,9 +371,9 @@ The pedal unit only publishes measurements. Each drive decides on its own:
 | VDC times out (for example three missed cycles) | Drives: limp-home mode, torque from the pedals, brake pedal has priority, the same torque on all wheels, reduced limit, no torque vectoring, ramped. |
 | VDC comes back | Back to normal only at standstill. |
 | Pedal unit lost, VDC alive | VDC ramps the drive torque to zero and brakes gently by regeneration. |
-| VDC and pedal unit lost | Drives ramp the torque to zero; the driver uses the mechanical emergency brake. |
+| VDC and pedal unit lost | Each drive brakes its wheel to standstill with a moderate regenerative torque, as far as the DC-link voltage and the charge limit allow; the mechanical emergency brake covers the rest. |
 | One drive lost | VDC removes the opposite wheel of the axle too (or redistributes the torque without a yaw moment), limits the speed, shows the fault. |
-| Drive in bus-off | The drive treats it like a VDC and pedal timeout: torque to zero, ramped; it tries to rejoin the bus. |
+| Drive in bus-off | The drive treats it like a VDC and pedal timeout: it brakes to standstill; it tries to rejoin the bus. |
 | Steering angle sensor lost | VDC switches off torque vectoring and drift assist, equal torque distribution. |
 | BMS lost (timeout) | Drives fall back to a conservative regenerative limit stored in their settings; VDC limits the speed and shows the fault. The chopper keeps working locally. |
 | BMS opens the contactor | Drives ramp the regenerative torque to zero; the chopper holds the DC link; the VDC shows the fault and the driver uses the mechanical brake. |
@@ -397,10 +397,14 @@ simulation, not on hardware):
   timeout must not exceed the command timeout (settings validation).
 - **VDC comes back:** a fresh wheel command takes over again only at
   standstill (`unimoc.cart.standstill_speed`).
-- **VDC and pedal unit lost:** the torque ramps to zero, then the readiness
-  timeout disengages the drive.
-- **Bus-off:** every cart input counts as lost at once (the torque ramps to
-  zero, no limp-home on old pedal states). The controller rejoins the bus
+- **VDC and pedal unit lost:** the drive brakes the cart to standstill with
+  `unimoc.cart.stop_torque`, against the motion and fading out below the
+  standstill speed; its regen derating towards the overvoltage trip and the
+  charge limit cut the torque where the DC link cannot take the energy.
+  The readiness timeout waits until the cart stands and the torque is zero,
+  then disengages the drive. A stop torque of 0 lets the cart coast.
+- **Bus-off:** every cart input counts as lost at once (the drive brakes to
+  standstill, no limp-home on old pedal states). The controller rejoins the bus
   by itself (no `CONFIG_CAN_MANUAL_RECOVERY_MODE`); the drive counts it in
   `unimoc.can.bus_off_count` and logs the return.
 - **BMS lost:** the battery limits of the settings apply again; the BMS

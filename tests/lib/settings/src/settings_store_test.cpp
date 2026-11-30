@@ -270,6 +270,8 @@ ZTEST(settings_store, test_cart_settings_are_validated) {
                 SettingsStatus::kOutOfRange);
   zexpect_equal(kSet([](NvmSettings& settings) { settings.cart_limp_home_torque = -1.0_Nm; }),
                 SettingsStatus::kOutOfRange);
+  zexpect_equal(kSet([](NvmSettings& settings) { settings.cart_stop_torque = -1.0_Nm; }),
+                SettingsStatus::kOutOfRange);
   zexpect_equal(kSet([](NvmSettings& settings) { settings.cart_torque_ramp = 0.0_Nm / 1.0_s; }),
                 SettingsStatus::kOutOfRange);
   // The cart subjects take part in the port-ID check.

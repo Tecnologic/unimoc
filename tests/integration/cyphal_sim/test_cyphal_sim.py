@@ -263,7 +263,7 @@ def test_limp_home_on_the_pedals_without_the_vdc(sim: SimClient):
     sim.expect(sim.telemetry, lambda t: t.engaged and t.i_q_ref == pytest.approx(2.0, rel=1e-3))
     sim.expect(sim.drive_status, lambda s: s.limp_home)
     assert "disengaged: readiness timeout" not in sim.records[mark:]
-    # Without the pedals the torque ramps to zero and the readiness timeout disengages.
+    # Without the pedals the drive brakes to standstill, then the readiness timeout disengages.
     sim.wait(0.0)
     sim.expect(sim.telemetry, lambda t: not t.engaged, timeout=10.0)
     sim.expect_record("disengaged: readiness timeout", mark)

@@ -44,6 +44,7 @@ CartParameters CartParameters::From(const settings::NvmSettings& settings) noexc
                         .timeout = settings.cart_timeout,
                         .torque_ramp = settings.cart_torque_ramp,
                         .limp_home_torque = settings.cart_limp_home_torque,
+                        .stop_torque = settings.cart_stop_torque,
                         .standstill_speed = settings.cart_standstill_speed,
                         .battery_share = settings.cart_battery_share};
 }
@@ -126,17 +127,20 @@ CartOutput CartControl::Update(const uint64_t now_us,
       break;
     case CartMode::kLimpHome:
     case CartMode::kStopping: {
-      const Torque kTarget = (mode_ == CartMode::kLimpHome) ? PedalTorque(kSpeed) : Torque{};
+      const Torque kTarget = (mode_ == CartMode::kLimpHome)
+                                 ? PedalTorque(kSpeed)
+                                 : BrakeTorque(parameters_.stop_torque, kSpeed);
       const Torque kStep = parameters_.torque_ramp * kDt;
       torque_ = kTarget.Clamp(torque_ - kStep, torque_ + kStep);
       break;
     }
   }
 
+  // Stopping holds the engagement while the torque ramps and, with a stop torque, until standstill.
+  const bool kBraking = torque_ != Torque{} || (parameters_.stop_torque > Torque{} && !kStandstill);
   return CartOutput{.mode = mode_,
                     .torque = ToCart(torque_),
-                    .holds_engagement = mode_ == CartMode::kLimpHome ||
-                                        (mode_ == CartMode::kStopping && torque_ != Torque{})};
+                    .holds_engagement = mode_ == CartMode::kLimpHome || (mode_ == CartMode::kStopping && kBraking)};
 }
 
 Torque CartControl::PedalTorque(const AngularVelocity speed) const noexcept {
@@ -145,21 +149,25 @@ Torque CartControl::PedalTorque(const AngularVelocity speed) const noexcept {
     brake = unit::Max(brake, ClampTravel(kChannel));  // the larger valid channel
   }
   if (brake > kPedalDeadband) {
-    // Against the motion; fades out towards standstill, so it never drives backward.
-    const Ratio kFade = (parameters_.standstill_speed > AngularVelocity{})
-                            ? unit::Min(unit::Abs(speed) / parameters_.standstill_speed, 1.0_ratio)
-                            : 1.0_ratio;
-    const Torque kBrake = parameters_.limp_home_torque * brake * kFade;
-    if (speed > AngularVelocity{}) {
-      return -kBrake;
-    }
-    return (speed < AngularVelocity{}) ? kBrake : Torque{};
+    return BrakeTorque(parameters_.limp_home_torque * brake, speed);
   }
   if (!pedals_.drive_plausible) {
     return Torque{};  // an implausible drive pedal counts as released
   }
   const Ratio kDrive = unit::Min(ClampTravel(pedals_.drive[0]), ClampTravel(pedals_.drive[1]));
   return (kDrive > kPedalDeadband) ? parameters_.limp_home_torque * kDrive : Torque{};
+}
+
+Torque CartControl::BrakeTorque(const Torque torque, const AngularVelocity speed) const noexcept {
+  // Against the motion; fades out towards standstill, so it never drives backward.
+  const Ratio kFade = (parameters_.standstill_speed > AngularVelocity{})
+                          ? unit::Min(unit::Abs(speed) / parameters_.standstill_speed, 1.0_ratio)
+                          : 1.0_ratio;
+  const Torque kBrake = unit::Max(torque, Torque{}) * kFade;
+  if (speed > AngularVelocity{}) {
+    return -kBrake;
+  }
+  return (speed < AngularVelocity{}) ? kBrake : Torque{};
 }
 
 current_control::BatteryLimits CartControl::Battery(const uint64_t now_us) const noexcept {

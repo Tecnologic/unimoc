@@ -259,6 +259,7 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Tunable(reg::kCartStatusRate, "Drive status rate; 0 stops it", Between(0.0F, 1000.0F), "Hz"), settings.cart_status_rate...);
   visit(Tunable(reg::kCartTorqueRamp, "Torque ramp when the source of the cart torque changes", AtLeast(0.0F), "N m/s"), settings.cart_torque_ramp...);
   visit(Tunable(reg::kCartLimpHomeTorque, "Wheel torque of a fully pressed pedal in limp-home mode", AtLeast(0.0F)), settings.cart_limp_home_torque...);
+  visit(Tunable(reg::kCartStopTorque, "Braking wheel torque to standstill when the VDC and the pedals are lost; 0 coasts", AtLeast(0.0F)), settings.cart_stop_torque...);
   visit(Tunable(reg::kCartStandstillSpeed, "Wheel speed below which the cart stands still", AtLeast(0.0F)), settings.cart_standstill_speed...);
   visit(Setting(reg::kCartBatteryShare, "Share of the BMS current limits this drive may use", Between(0.0F, 1.0F)), settings.cart_battery_share...);
   visit(Setting(reg::kEbikePulsesPerRev, "E-bike cadence pulses per crank revolution", Between(2.0F, 64.0F)), settings.ebike_pulses_per_rev...);

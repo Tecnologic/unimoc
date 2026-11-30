@@ -719,6 +719,12 @@ inline constexpr const char* kCartTorqueRamp = "unimoc.cart.torque_ramp";
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kCartLimpHomeTorque = "unimoc.cart.limp_home_torque";
 
+/// Wheel torque with which the drive brakes the cart to standstill when the
+/// VDC and the pedal unit are lost or the bus went off [N m]; the DC-link and
+/// battery limits cut it. 0 lets the cart coast.
+/// Type: real32[1] (read/write, persistent)
+inline constexpr const char* kCartStopTorque = "unimoc.cart.stop_torque";
+
 /// Wheel speed below which the cart counts as standing still [rad/s]: the
 /// limp-home brake fades out below it, and the drive returns from limp-home
 /// to the VDC only below it.

@@ -2,10 +2,8 @@
  * UNIMOC Drais: the pedal unit of the cart, STM32G473CBT6 (LQFP48, 128 KB
  * flash, 128 KB SRAM), 70 x 50 mm between the pedals.
  *
- * Pin proposal of 2026-11-28 (docs/zuse_plan.md, section 6.4): written
- * before the schematic so that twister checks the pin functions. Nothing is
- * drawn or run; the schematic in Tecnologic/unimoc_drais follows this file
- * or changes it.
+ * Pins of the schematic rev 0.1 in Tecnologic/unimoc_drais (docs/zuse_plan.md,
+ * section 6.4); a pin change is made there and here. Nothing runs on it yet.
  *
  * Two bought pedals, each a three-wire Hall sensor (+5 V, GND, signal about
  * 1 V released to 4.6 V pressed), one per short side of the board; CAN in,
@@ -62,8 +60,9 @@
 		pedal-supply-gpios = <&gpiob 4 GPIO_ACTIVE_HIGH>, <&gpiob 5 GPIO_ACTIVE_HIGH>;
 
 		/*
-		 * ADC1: the pedal signals behind a 10k / 20k divider (5 V to 3.3 V)
-		 * with a pull-down, the two sensor supplies, and the 12 V supply in.
+		 * ADC1: the pedal signals behind a 10k / 20k divider (5 V to 3.3 V,
+		 * the divider pulls an open wire to 0 V), the two sensor supplies
+		 * behind 10k / 15k, and the 12 V supply in behind 68k / 10k.
 		 */
 		io-channels = <&adc1 1>, <&adc1 2>, <&adc1 3>, <&adc1 4>, <&adc1 12>;
 		io-channel-names = "drive-pedal", "brake-pedal",

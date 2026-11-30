@@ -755,6 +755,10 @@ struct NvmSettings {
   /// Register: `unimoc.cart.limp_home_torque`
   unit::Torque cart_limp_home_torque{5.0_Nm};
 
+  /// Braking wheel torque when the VDC and the pedals are lost; 0 lets the cart coast.
+  /// Register: `unimoc.cart.stop_torque`
+  unit::Torque cart_stop_torque{2.5_Nm};
+
   /// Wheel speed below which the cart stands still.
   /// Register: `unimoc.cart.standstill_speed`
   unit::AngularVelocity cart_standstill_speed{1.0_rad_per_s};
