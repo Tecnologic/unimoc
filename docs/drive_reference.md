@@ -82,8 +82,11 @@ The cart messages (`dsdl/unimoc/cart/`, section 6.2 of
   DC-link and battery limits of the drive cut the braking torque (regen
   derating towards the overvoltage trip, the charge limit; none with the
   contactor open), so it brakes as far as the DC link takes the energy and
-  the cart coasts for the rest.  The readiness timeout waits until the cart
-  stands and the torque is zero, then disengages.  A stop torque of 0 lets
+  the cart coasts for the rest.  The braking direction is that of the
+  motion when the stop begins; the stop is done below a tenth of the
+  standstill speed or when the motion reverses, so a noisy estimate at rest
+  or a roll-back is not braked.  The readiness timeout waits until the stop
+  is done and the torque is zero, then disengages.  A stop torque of 0 lets
   the cart coast: the torque ramps to zero and the drive disengages.
 - **Battery limits.** A fresh battery status replaces
   `unimoc.battery.limits.drive_current` and `.charge_current` by the BMS

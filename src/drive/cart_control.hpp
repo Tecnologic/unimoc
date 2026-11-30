@@ -107,8 +107,11 @@ struct CartOutput {
  *   with the stop torque, against the motion and fading out below the
  *   standstill speed like the brake pedal; the DC-link and battery limits of
  *   the drive cut the braking torque where the DC link cannot take the
- *   energy. The engagement holds until the cart stands and the torque is
- *   zero; a stop torque of zero lets the cart coast.
+ *   energy. The braking direction is that of the motion when the stop
+ *   begins; the stop is done below a tenth of the standstill speed or when
+ *   the motion reverses (no braking on a noisy estimate at rest or on a
+ *   roll-back). The engagement holds until the stop is done and the torque
+ *   is zero; a stop torque of zero lets the cart coast.
  * - A fresh wheel command takes over again only at standstill.
  * - Every change of the source ramps the torque at the torque ramp; the
  *   wheel command itself is applied unramped (the VDC shapes it).
@@ -164,12 +167,16 @@ class CartControl {
   [[nodiscard]] bool Fresh(bool received, uint64_t at_us, uint64_t now_us) const noexcept;
   /// Limp-home torque of the pedals at the cart speed @p speed (cart frame).
   [[nodiscard]] unit::Torque PedalTorque(unit::AngularVelocity speed) const noexcept;
+  /// Follows the stop: the direction at its start (@p entered), done near standstill or on a reversal.
+  void UpdateStop(unit::AngularVelocity speed, bool entered) noexcept;
   /// Braking torque @p torque against the cart speed @p speed, fading out towards standstill.
   [[nodiscard]] unit::Torque BrakeTorque(unit::Torque torque, unit::AngularVelocity speed) const noexcept;
 
   CartParameters parameters_{};
   CartMode mode_{CartMode::kOff};
-  unit::Torque torque_;  ///< Cart frame, ramped.
+  unit::Torque torque_;       ///< Cart frame, ramped.
+  int8_t stop_direction_{0};  ///< Direction of the motion when the stop began (cart frame).
+  bool stopped_{false};       ///< The stop is done: no more braking until the next stop.
   uint64_t last_update_us_{0U};
   bool updated_{false};
 

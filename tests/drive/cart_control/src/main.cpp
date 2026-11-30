@@ -213,6 +213,28 @@ ZTEST(cart_control, test_stopping_brakes_backward_motion_and_a_mirrored_wheel) {
   UNIMOC_EXPECT_NEAR(kOutput.torque, -2.5_Nm, 1e-4_Nm);
 }
 
+ZTEST(cart_control, test_a_stop_is_done_near_standstill_or_on_a_reversal) {
+  Rig rig;
+  rig.cart.OnWheelCommand(0.0_Nm, rig.now);
+  zassert_equal(rig.Run(1U).mode, CartMode::kVdc);
+  // The cart stands when the inputs are lost: done at once, a noisy estimate does not brake.
+  CartOutput output = rig.Run(150U);
+  zassert_equal(output.mode, CartMode::kStopping);
+  output = rig.Run(100U, 3.0_rad_per_s);
+  UNIMOC_EXPECT_FLOAT_EQ(output.torque, 0.0_Nm);
+  zexpect_false(output.holds_engagement);
+
+  // A stop from forward motion ends when the motion reverses (a roll-back is not braked).
+  Rig rolling;
+  rolling.cart.OnWheelCommand(0.0_Nm, rolling.now);
+  zassert_equal(rolling.Run(1U, 5.0_rad_per_s).mode, CartMode::kVdc);
+  output = rolling.Run(300U, 5.0_rad_per_s);
+  UNIMOC_EXPECT_NEAR(output.torque, -2.5_Nm, 1e-4_Nm);
+  output = rolling.Run(100U, -3.0_rad_per_s);
+  UNIMOC_EXPECT_FLOAT_EQ(output.torque, 0.0_Nm);
+  zexpect_false(output.holds_engagement);
+}
+
 ZTEST(cart_control, test_a_stop_torque_of_zero_coasts_and_releases) {
   Rig rig;
   CartParameters parameters = Parameters();

@@ -1385,6 +1385,7 @@ ZTEST(sim_cyphal_drive, test_wheel_command_drives_the_plant_and_the_drive_status
 
 ZTEST(sim_cyphal_drive, test_limp_home_on_the_pedals_then_stop_without_them) {
   Rig& rig = *g_rig;
+  (void)rig.Access(reg::kHallEnable, Natural8(1U));  // a clean speed estimate on the locked shaft
   const MagneticFlux kTorqueConstant = GiveTheMotorAMagnet(rig);
   (void)rig.Access(reg::kCartLimpHomeTorque, Real((2.0_A * kTorqueConstant).Value()));
   rig.Run(2U);
@@ -1444,9 +1445,11 @@ ZTEST(sim_cyphal_drive, test_without_vdc_and_pedals_the_drive_brakes_the_cart_to
     elapsed += 10U;
   }
   zexpect_false(rig.drive.IsEngaged(), "released after %u ms", elapsed);
-  zexpect_true(unimoc::unit::Abs(PlantSpeed()) < 2.0_rad_per_s,
-               "speed %f at the release",
-               static_cast<double>(PlantSpeed().Value()));
+  // The light test shaft overshoots a little within the lag of the speed estimate.
+  zexpect_true(unimoc::unit::Abs(PlantSpeed()) < 0.1F * kTopSpeed,
+               "speed %f at the release from %f",
+               static_cast<double>(PlantSpeed().Value()),
+               static_cast<double>(kTopSpeed.Value()));
 }
 
 ZTEST(sim_cyphal_drive, test_battery_status_of_the_bms_replaces_the_battery_limits) {
@@ -1483,11 +1486,13 @@ ZTEST(sim_cyphal_drive, test_battery_status_of_the_bms_replaces_the_battery_limi
 
 ZTEST(sim_cyphal_drive, test_bus_off_stops_the_cart_torque_and_is_counted) {
   Rig& rig = *g_rig;
+  (void)rig.Access(reg::kHallEnable, Natural8(1U));  // a clean speed estimate on the locked shaft
   const MagneticFlux kTorqueConstant = GiveTheMotorAMagnet(rig);
   const Torque kTorque = 2.0_A * kTorqueConstant;
   rig.HoldWith([&rig, kTorque] { rig.WheelCommand(kTorque.Value()); }, 30U);
   zassert_true(rig.drive.IsEngaged());
 
+  // Off the bus: every cart input is lost; the cart stands (locked shaft), so the stop needs no braking.
   rig.drive_media.bus_status =
       unimoc::cyphal::CanBusStatus{.state = unimoc::cyphal::CanBusState::kBusOff, .bus_off_count = 1U};
   rig.Run(20U);
