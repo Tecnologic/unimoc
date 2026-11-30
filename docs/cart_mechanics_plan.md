@@ -30,7 +30,7 @@
 | Track | about 900 mm | wheel centres |
 | Wheelbase | about 870 mm | 1200 mm minus one tyre diameter |
 | Ground clearance | 50 to 60 mm | frame underside, unloaded |
-| Mass | about 30 to 35 kg | without driver, four motors (about 3 kg each), battery about 6 kg |
+| Mass | about 30 to 35 kg | without driver, four motors (about 3 kg each), battery about 6 to 7 kg (8S 32 Ah, to weigh) |
 | Driver reach | 0.60 to 1.10 m | seat back to pedal, 1.20 m child to about 1.90 m adult |
 
 The square layout (track ≈ wheelbase) is fine for a kart; the low centre of
@@ -121,23 +121,35 @@ electronics.
 
 ## 7. Battery: 24 V LiFePO4
 
-- 8S LiFePO4, about 20 Ah (about 500 Wh, about 6 kg): 20 V empty, 25.6 V
+- 8S LiFePO4, **32 Ah cells** (about 820 Wh, about 6 to 7 kg with the
+  case; cells found, not bought yet, 2026-11-29): 20 V empty, 25.6 V
   nominal, 29.2 V full. Chosen over Li-ion for a children's vehicle.
-- **Phase 1 without the BMS controller (Volta):** a bought pack with a smart
-  BMS (UART or CAN). The VDC reads it and publishes
-  `unimoc.cart.BatteryStatus` (discharge and charge limits, contactor state),
-  so the drives limit the regenerative current to what the pack takes. The
-  BMS controller with brake chopper of the system plan (section 5.5) follows
-  later.
+- **Tests first on a 6S LiPo** (3000 mAh, 60C discharge, 5C charge, a model
+  pack that is already there): 19.8 V empty under load, 22.2 V nominal,
+  25.2 V full; charged on a hobby charger with balancer, not on the cart.
+  **No BMS on the cart for these tests** (decided 2026-11-29): the
+  undervoltage derating of the Jacobi drives (system plan 7.2.1) protects
+  the pack against deep discharge, so it must be implemented before the
+  first ride on the LiPo. Without a battery status the drives use their
+  `unimoc.battery.limits.*` registers: the charge limit of 5C (15 A for the
+  pack) is split over the braking drives in `charge_current` (7.5 A each
+  with two drives); the mechanical brake does the rest. The same pack later
+  serves as the buffer of the pedal generator (Volta `docs/design.md`).
+- **The LiFePO4 pack follows with Volta**, the BMS controller with brake
+  chopper of the system plan (section 5.5), planned in
+  [Tecnologic/unimoc_volta](https://github.com/Tecnologic/unimoc_volta)
+  (`docs/design.md`: swappable packs, the LiFePO4 pack or the 6S LiPo as a
+  buffer for the pedal generator, both in the 24 V class). No bought BMS
+  board in between.
 - **Thresholds of the drives** (settings registers, factory values are for
   the 36 V cart):
 
-  | Register | 36 V factory | 24 V LFP proposal |
-  |---|---|---|
-  | `unimoc.battery.limits.regen_derate_voltage` | 45 V (Jacobi) | about 31 V |
-  | `unimoc.battery.limits.trip_voltage` | 48 V (Jacobi) | about 34 V |
-  | undervoltage derate start (system plan 7.2.1, planned) | 33 V | about 24 V (3.0 V per cell) |
-  | undervoltage cut-off (planned) | 30 V | about 22 V (2.75 V per cell) |
+  | Register | 36 V factory | 24 V LFP proposal | 6S LiPo tests |
+  |---|---|---|---|
+  | `unimoc.battery.limits.regen_derate_voltage` | 45 V (Jacobi) | about 31 V | about 26 V |
+  | `unimoc.battery.limits.trip_voltage` | 48 V (Jacobi) | about 34 V | about 28 V |
+  | undervoltage derate start (system plan 7.2.1, planned) | 33 V | about 24 V (3.0 V per cell) | about 21 V (3.5 V per cell) |
+  | undervoltage cut-off (planned) | 30 V | about 22 V (2.75 V per cell) | about 19.8 V (3.3 V per cell) |
 
   The lower overvoltage limits act as soon as a full pack refuses the charge
   current (BMS cut-off while braking). The cut-off stays well above the
@@ -222,5 +234,7 @@ for now.
 2. Spring rates and whether the front needs a damper.
 3. Bending of the printed knuckle and axle clamp under a curb strike;
    aluminium if the print does not hold.
-4. Which smart BMS the VDC reads in phase 1, and its charge current limit.
+4. ~~Which smart BMS the VDC reads in phase 1~~: no bought BMS (2026-11-29);
+   tests on the 6S LiPo (5C charge) protected by the undervoltage derating
+   of the drives, the LiFePO4 pack waits for Volta.
 5. Measured ψ and k_t of the actual hoverboard motors (section 8).

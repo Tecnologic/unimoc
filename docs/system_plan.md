@@ -26,6 +26,7 @@ for 24 V and where the nodes sit) are in `docs/cart_mechanics_plan.md`.
 | [Tecnologic/unimoc](https://github.com/Tecnologic/unimoc) (this repository, branch `develop`) | Firmware on Zephyr for all bus nodes: wheel drives, VDC, pedal unit and BMS controller. FOC hot path, observers, settings, vehicle dynamics, `native_sim` simulation, tests. |
 | [Tecnologic/unimoc_jacobi](https://github.com/Tecnologic/unimoc_jacobi), [unimoc_zuse](https://github.com/Tecnologic/unimoc_zuse), [unimoc_drais](https://github.com/Tecnologic/unimoc_drais) | KiCad 10 hardware of the wheel drive, the VDC and the pedal unit. Jacobi descends from the 4850 drive ([Tecnologic/hardware_4850](https://github.com/Tecnologic/hardware_4850), an STM32F730 logic board and the power stage of the legacy quad). |
 | [Tecnologic/unimoc_old_software, branch `electric_quad`](https://github.com/Tecnologic/unimoc_old_software/tree/electric_quad) | Legacy firmware (ChibiOS, STM32F730) of the 1.6 kW children's quad on the 4850 hardware. Source for proven settings and features to port (section 9); not built any more. |
+| [Tecnologic/unimoc_volta](https://github.com/Tecnologic/unimoc_volta) | Volta hardware: BMS controller with brake chopper (section 5.5). Planning only; the plan with swappable packs is in [`docs/design.md`](https://github.com/Tecnologic/unimoc_volta/blob/main/docs/design.md). |
 | `lib/cymon` (submodule) | Tracing and monitoring over Cyphal (`docs/cymon_integration_plan.md`); host tool: cymon. |
 
 ## 3. System Architecture
@@ -108,7 +109,7 @@ documentation, not in the name. Jacobi is laid out, Zuse and Drais are in design
 | **Drais** | pedal unit (`docs/zuse_plan.md`); also the name of the pedal generator | Karl Drais, Laufmaschine (1817) |
 | Mercator | steering | Gerardus Mercator, the map everyone navigates by |
 | Gutenberg | display (WT32-SC01 Plus) | Johannes Gutenberg |
-| Volta | BMS controller | Alessandro Volta, the voltaic pile (1800) |
+| Volta | BMS controller with brake chopper (Tecnologic/unimoc_volta, planning; section 5.5) | Alessandro Volta, the voltaic pile (1800) |
 | Otto | throttle | Nikolaus Otto |
 
 ### 5.1 One MCU family
@@ -212,6 +213,16 @@ Drais (`docs/zuse_plan.md` section 6):
 - Limp-home on the pedal state stays (section 7).
 
 ### 5.5 BMS controller with brake chopper
+
+The hardware is **Volta**, planned in
+[Tecnologic/unimoc_volta](https://github.com/Tecnologic/unimoc_volta)
+([`docs/design.md`](https://github.com/Tecnologic/unimoc_volta/blob/main/docs/design.md)):
+board `boards/unimoc/volta/` (`unimoc_volta`), Cyphal node `org.unimoc.volta`.
+Decided there (2026-11-29): the cart stays in the **24 V class** (8S
+LiFePO4, `docs/cart_mechanics_plan.md`); Volta takes **swappable packs**, the
+LiFePO4 block for electric driving or a 6S LiPo as a light buffer for the
+pedal generator, each with its own profile chosen by pack identification
+(connector, coding pin, cell count), never by the pack voltage.
 
 - **Board:** STM32H7 with a CAN FD transceiver, a cell monitoring front end
   (part to choose), current measurement in the battery path, contactor and
@@ -684,8 +695,11 @@ Not a safety concept; a list of what one must cover.
    `docs/drive4850_h7_plan.md` section 6.
 2. **Bit rates and cycle rate:** 1/4 or 1/2 Mbit/s, 250 or 500 Hz; from the
    bus test C2.
-3. **BMS board (Volta):** cell monitoring front end; cell count and
-   chemistry.
+3. **BMS board (Volta):** planned in
+   [Tecnologic/unimoc_volta](https://github.com/Tecnologic/unimoc_volta);
+   24 V class (8S LiFePO4, 6S LiPo) decided 2026-11-29. Open there: the cell
+   monitoring front end, contactor or MOSFET disconnect, how the drives get
+   the pack-dependent thresholds.
 4. **Display:** the bench test of the 8080 bus and the screens
    (`docs/zuse_plan.md` section 4).
 5. **Brake resistor:** power and energy rating from the cart mass, top speed
