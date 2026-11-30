@@ -201,9 +201,10 @@ child gets up a slope in the first gear; the gears differ in the speed
 limit and a speed ramp (factory: reverse 4 km/h, first 6 km/h, second
 12 km/h, third 20 km/h without a ramp). The first gear is always free; the
 higher ones need a volatile release (back to the first gear at every start),
-set from the display or a phone, not by the driver alone. A gear switch on
-the cart (reverse, neutral, forward) is still open; the gear is a register
-for now.
+set from the display or a phone, not by the driver alone. The driver picks
+the gear with one illuminated button per gear (R, N, 1, 2, 3) on Zuse
+([`vdc_reference.md`](vdc_reference.md), [`zuse_plan.md`](zuse_plan.md)
+section 2.7).
 
 ## 11. Cost estimate (without motors and drives)
 
