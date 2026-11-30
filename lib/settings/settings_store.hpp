@@ -152,8 +152,8 @@ template <unit::UnitLike U>
          unit::IsFinite(settings.dc_link_cutoff) && unit::IsFinite(settings.cart_timeout) &&
          unit::IsFinite(settings.cart_status_rate) && unit::IsFinite(settings.cart_torque_ramp) &&
          unit::IsFinite(settings.cart_limp_home_torque) && unit::IsFinite(settings.cart_stop_torque) &&
-         unit::IsFinite(settings.cart_standstill_speed) &&
-         unit::IsFinite(settings.cart_battery_share) && IsFiniteEbike(settings) && IsFiniteThermal(settings);
+         unit::IsFinite(settings.cart_standstill_speed) && unit::IsFinite(settings.cart_battery_share) &&
+         IsFiniteEbike(settings) && IsFiniteThermal(settings);
 }
 
 [[nodiscard]] inline bool IsValidEnumValues(const NvmSettings& settings) noexcept {

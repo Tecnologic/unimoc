@@ -127,9 +127,8 @@ CartOutput CartControl::Update(const uint64_t now_us,
       break;
     case CartMode::kLimpHome:
     case CartMode::kStopping: {
-      const Torque kTarget = (mode_ == CartMode::kLimpHome)
-                                 ? PedalTorque(kSpeed)
-                                 : BrakeTorque(parameters_.stop_torque, kSpeed);
+      const Torque kTarget =
+          (mode_ == CartMode::kLimpHome) ? PedalTorque(kSpeed) : BrakeTorque(parameters_.stop_torque, kSpeed);
       const Torque kStep = parameters_.torque_ramp * kDt;
       torque_ = kTarget.Clamp(torque_ - kStep, torque_ + kStep);
       break;
@@ -140,7 +139,8 @@ CartOutput CartControl::Update(const uint64_t now_us,
   const bool kBraking = torque_ != Torque{} || (parameters_.stop_torque > Torque{} && !kStandstill);
   return CartOutput{.mode = mode_,
                     .torque = ToCart(torque_),
-                    .holds_engagement = mode_ == CartMode::kLimpHome || (mode_ == CartMode::kStopping && kBraking)};
+                    .holds_engagement =
+                        mode_ == CartMode::kLimpHome || (mode_ == CartMode::kStopping && kBraking)};
 }
 
 Torque CartControl::PedalTorque(const AngularVelocity speed) const noexcept {
