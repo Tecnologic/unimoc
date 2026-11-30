@@ -1427,15 +1427,13 @@ ZTEST(sim_cyphal_drive, test_without_vdc_and_pedals_the_drive_brakes_the_cart_to
   rig.HoldWith([&rig, kTorque] { rig.WheelCommand(kTorque.Value()); }, 300U);
   zassert_true(rig.drive.IsEngaged());
   const AngularVelocity kTopSpeed = PlantSpeed();
-  zassert_true(kTopSpeed > 20.0_rad_per_s, "speed %f", static_cast<double>(kTopSpeed.Value()));
+  zassert_true(kTopSpeed > 20.0_rad_per_s, "the wheel turns");
 
   // VDC and pedal unit gone: the drive brakes against the motion and stays
   // engaged beyond the readiness timeout while the cart moves.
   rig.Run(300U);
   zassert_true(rig.drive.IsEngaged(), "stopping keeps the drive engaged while the cart moves");
-  zexpect_true(CurrentControlIsr::Instance().state.i_ref.q < -1.0_A,
-               "braking i_q %f",
-               static_cast<double>(CurrentControlIsr::Instance().state.i_ref.q.Value()));
+  zexpect_true(CurrentControlIsr::Instance().state.i_ref.q < -1.0_A, "braking current");
   zexpect_true(PlantSpeed() < kTopSpeed);
 
   // Down to standstill, then the readiness timeout releases the drive.
@@ -1446,10 +1444,7 @@ ZTEST(sim_cyphal_drive, test_without_vdc_and_pedals_the_drive_brakes_the_cart_to
   }
   zexpect_false(rig.drive.IsEngaged(), "released after %u ms", elapsed);
   // The light test shaft overshoots a little within the lag of the speed estimate.
-  zexpect_true(unimoc::unit::Abs(PlantSpeed()) < 0.1F * kTopSpeed,
-               "speed %f at the release from %f",
-               static_cast<double>(PlantSpeed().Value()),
-               static_cast<double>(kTopSpeed.Value()));
+  zexpect_true(unimoc::unit::Abs(PlantSpeed()) < 0.1F * kTopSpeed, "near standstill at the release");
 }
 
 ZTEST(sim_cyphal_drive, test_battery_status_of_the_bms_replaces_the_battery_limits) {

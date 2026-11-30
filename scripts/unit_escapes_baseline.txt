@@ -54,7 +54,7 @@
 4 tests/lib/vehicle/src/pedal_map_test.cpp
 2 tests/lib/vehicle/src/torque_split_test.cpp
 11 tests/sim/closed_loop/src/main.cpp
-26 tests/sim/cyphal_drive/src/main.cpp
+28 tests/sim/cyphal_drive/src/main.cpp
 14 tests/sim/hall_fusion/src/main.cpp
 4 tests/sim/irq_cadence/src/main.cpp
 4 tests/sim/motor_thermal/src/main.cpp
