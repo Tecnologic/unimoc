@@ -58,6 +58,8 @@ enum class Status : std::uint8_t {
   kInvalidDcLinkVoltage,
   /// The DC-link capacitance is negative.
   kInvalidCapacitance,
+  /// A battery with cells has no positive capacity, or its state of charge is outside 0 to 1.
+  kInvalidBattery,
   /// The dead time is negative or not below half the PWM period.
   kInvalidDeadTime,
   /// The integration step is not positive.

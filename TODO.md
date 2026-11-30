@@ -17,16 +17,10 @@ In this order:
    section 4.2): single-frame transfers, COBS, header CRC and CRC-32C, Zuse
    as the master of the half-duplex link; ztests of the codec, a
    `native_sim` test over a pseudo terminal.
-2. **Undervoltage derating of the drive current** (system plan section
-   7.2.1): `DcLinkLimit` gets the mirror of the regen derating, the drive
-   current falls from `unimoc.battery.limits.undervoltage_derate_voltage` to
-   zero at `unimoc.battery.limits.cutoff_voltage` (factory values for the
-   24 V pack), charge current not derated; a low-pass filtered DC-link
-   reading for this limit only; settings validation (band wider than
-   battery resistance × drive current, cut-off above the logic drop-out,
-   below the regen derate start); an "undervoltage derated" flag in a new
-   minor version of `unimoc.cart.DriveStatus`. ztest, and a sim scenario with
-   a low, soft battery that settles in the band without oscillation.
+2. **Undervoltage derating, the rest** (system plan section 7.2.1; the
+   derating, the `DriveStatus.0.3` flag and the sim LiPo are in since
+   2026-11-29): a check of the band against battery resistance × summed
+   drive current, which needs the battery resistance as a setting.
 3. **Multi-node coordinator** (`docs/software_in_loop_plan.md`, "Next"): N
    drive nodes and the VDC in one process on one virtual clock, a barriered
    step, shared loads, reset; twister scenarios for it.

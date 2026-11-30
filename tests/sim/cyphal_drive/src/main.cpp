@@ -25,7 +25,7 @@
 #include <uavcan/si/unit/electric_current/Scalar_1_0.h>
 #include <uavcan/si/unit/torque/Scalar_1_0.h>
 #include <unimoc/cart/BatteryStatus_0_1.h>
-#include <unimoc/cart/DriveStatus_0_2.h>
+#include <unimoc/cart/DriveStatus_0_3.h>
 #include <unimoc/cart/PedalState_0_1.h>
 #include <unimoc/cart/WheelCommand_0_1.h>
 #include <unimoc/drive/CommissioningStatus_0_1.h>
@@ -83,6 +83,7 @@ namespace {
 using namespace unimoc::unit;
 using unimoc::current_control::CurrentControlIsr;
 using unimoc::current_control::OuterLoop;
+using unimoc::current_control::OuterStatus;
 using unimoc::cyphal::CanardArena;
 using unimoc::cyphal::CanardTransport;
 using unimoc::cyphal::CanMedia;
@@ -278,7 +279,7 @@ struct Rig {
   }
 
   /// Waits for a drive status published from now on.
-  bool DriveStatus(unimoc_cart_DriveStatus_0_2& status) {
+  bool DriveStatus(unimoc_cart_DriveStatus_0_3& status) {
     Transfer transfer{};
     while (client.Receive(rx, transfer) == ReceiveResult::kReceived) {
     }
@@ -287,7 +288,7 @@ struct Rig {
       while (client.Receive(rx, transfer) == ReceiveResult::kReceived) {
         if (transfer.port_id == unimoc::cyphal::kPubDriveStatus) {
           std::size_t size = transfer.payload.size();
-          return unimoc_cart_DriveStatus_0_2_deserialize_(&status, In(transfer.payload), &size) >= 0;
+          return unimoc_cart_DriveStatus_0_3_deserialize_(&status, In(transfer.payload), &size) >= 0;
         }
       }
     }
@@ -858,6 +859,100 @@ ZTEST(sim_cyphal_drive, test_regenerative_braking_is_limited_by_the_charge_curre
   zexpect_equal(kPowerStage.GetState(), PowerStageState::kFault);
 }
 
+ZTEST(sim_cyphal_drive, test_motoring_is_derated_at_low_dc_link_voltage) {
+  Rig& rig = *g_rig;
+  ConfigureSpeedControl(rig);  // torque constant 3/2 * 7 * 5 mWb = 0.0525 N m/A
+  (void)rig.Access(reg::kBatteryDriveIMax, Real(1.0F));
+  (void)rig.Access(reg::kBatteryDriveDerateVoltage, Real(24.0F));
+  (void)rig.Access(reg::kBatteryCutoffVoltage, Real(22.0F));
+  zassert_equal(rig.store.GetSnapshot().Get().dc_link_cutoff, 22.0_V);
+  rig.Run(2U);  // applied while disengaged
+  sim::Plant().SetShaftMode(unimoc::sim::ShaftMode::kImposedSpeed, 50.0_rad_per_s);
+  constexpr MagneticFlux kTorqueConstant = 1.5F * 7.0F * 5e-3_Wb;
+  // The battery current of the operating point, as the drive estimates it.
+  const auto kBatteryCurrent = [kTorqueConstant](const OuterStatus& status, const Voltage dc_link) {
+    const unimoc::control::DcLinkLimit kEstimate{.drive_current_max = 1.0_A,
+                                                 .charge_current_max = 1.0_A,
+                                                 .regen_derate_start = 55.0_V,
+                                                 .trip = 58.0_V,
+                                                 .stator_resistance = status.stator_resistance};
+    return kEstimate.BatteryCurrent(status.current_reference, kTorqueConstant, status.speed, dc_link);
+  };
+
+  // At 48 V the full 1 A, from 23 V (half way to the 22 V cut-off) 0.5 A.
+  rig.Hold(0.0F, 20.0F, 500U);
+  zassert_true(rig.drive.IsEngaged());
+  OuterStatus status = OuterLoop::Instance().Status();
+  zexpect_within(kBatteryCurrent(status, 48.0_V), 1.0_A, 0.02_A);
+  zexpect_false(status.undervoltage_derated);
+
+  sim::Plant().SetDcLinkVoltage(23.0_V);
+  rig.Hold(0.0F, 20.0F, 200U);
+  status = OuterLoop::Instance().Status();
+  zexpect_within(status.dc_link_filtered, 23.0_V, 0.05_V);
+  zexpect_true(status.undervoltage_derated);
+  zexpect_within(kBatteryCurrent(status, 23.0_V), 0.5_A, 0.02_A);
+
+  // At the cut-off no motoring current; the drive stays engaged and still brakes.
+  sim::Plant().SetDcLinkVoltage(21.5_V);
+  rig.Hold(0.0F, 20.0F, 200U);
+  status = OuterLoop::Instance().Status();
+  zexpect_true(rig.drive.IsEngaged());
+  zexpect_within(status.current_reference.q, 0.0_A, 1e-3_A);
+  rig.Hold(0.0F, -20.0F, 500U);
+  zexpect_true(OuterLoop::Instance().Status().current_reference.q < -1.0_A);
+
+  // A charged battery again: the full limit returns.
+  sim::Plant().SetDcLinkVoltage(48.0_V);
+  rig.Hold(0.0F, 20.0F, 500U);
+  status = OuterLoop::Instance().Status();
+  zexpect_false(status.undervoltage_derated);
+  zexpect_within(kBatteryCurrent(status, 48.0_V), 1.0_A, 0.02_A);
+}
+
+ZTEST(sim_cyphal_drive, test_an_empty_hobby_lipo_settles_in_the_derate_band_without_oscillation) {
+  Rig& rig = *g_rig;
+  ConfigureSpeedControl(rig);  // torque constant 3/2 * 7 * 5 mWb = 0.0525 N m/A
+  // The thresholds of the 6S LiPo cart tests (docs/cart_mechanics_plan.md, section 7).
+  (void)rig.Access(reg::kBatteryDriveIMax, Real(20.0F));
+  (void)rig.Access(reg::kBatteryDriveDerateVoltage, Real(21.0F));
+  (void)rig.Access(reg::kBatteryCutoffVoltage, Real(19.8F));
+  rig.Run(2U);  // applied while disengaged
+  // The 6S 3000 mAh hobby LiPo, nearly empty: 6 x 3.39 V = 20.3 V open circuit, 45 mOhm.
+  unimoc::sim::SimulationParameters plant = sim::Plant().Parameters();
+  plant.dc_link = unimoc::sim::kHobbyLipo6s3000;
+  plant.dc_link.state_of_charge = 0.03_ratio;
+  zassert_equal(sim::Plant().Configure(plant), unimoc::sim::Status::kOk);
+  UNIMOC_EXPECT_NEAR(sim::Plant().BatteryVoltage(), 20.34_V, 1e-3_V);
+  sim::Plant().SetShaftMode(unimoc::sim::ShaftMode::kImposedSpeed, 100.0_rad_per_s);
+
+  // 30 A at 100 rad/s would take some 160 W, about 8 A from the pack, and sag
+  // it into the band; the derating holds the drive current where the sag and
+  // the derating meet (loop gain 45 mOhm x 20 A / 1.2 V = 0.75, below 1). The
+  // filtered DC link stays put: no oscillation of the droop.
+  rig.Hold(0.0F, 30.0F, 600U);
+  zassert_true(rig.drive.IsEngaged());
+  Voltage lowest = OuterLoop::Instance().Status().dc_link_filtered;
+  Voltage highest = lowest;
+  for (unsigned elapsed = 0U; elapsed < 200U; elapsed += 2U) {
+    rig.Hold(0.0F, 30.0F, 2U);
+    const Voltage kFiltered = OuterLoop::Instance().Status().dc_link_filtered;
+    lowest = unimoc::unit::Min(lowest, kFiltered);
+    highest = unimoc::unit::Max(highest, kFiltered);
+  }
+  const OuterStatus kStatus = OuterLoop::Instance().Status();
+  zexpect_true(kStatus.undervoltage_derated);
+  zexpect_true(lowest > 19.8_V && highest < 20.34_V, "settles in the band, below the open-circuit voltage");
+  zexpect_true(highest - lowest < 0.1_V, "the filtered DC link swings");
+  zexpect_true(kStatus.current_reference.q < 30.0_A && kStatus.current_reference.q > 1.0_A);
+  zexpect_true(sim::Plant().BatteryStateOfCharge() < 0.03_ratio, "the pack discharges");
+
+  // The drive status tells the VDC.
+  unimoc_cart_DriveStatus_0_3 status{};
+  zassert_true(rig.DriveStatus(status));
+  zexpect_true(status.undervoltage_derated);
+}
+
 ZTEST(sim_cyphal_drive, test_gains_are_tuned_live_while_engaged) {
   Rig& rig = *g_rig;
   rig.Hold(0.0F, 2.0F, 50U);
@@ -1263,12 +1358,12 @@ ZTEST(sim_cyphal_drive, test_wheel_command_drives_the_plant_and_the_drive_status
       30U);
   zexpect_within(CurrentControlIsr::Instance().state.i_ref.q, 2.0_A, 1e-3_A);
 
-  unimoc_cart_DriveStatus_0_2 status{};
+  unimoc_cart_DriveStatus_0_3 status{};
   zassert_true(rig.DriveStatus(status));
   zexpect_true(status.engaged);
   zexpect_false(status.limp_home);
   zexpect_equal(status.wheel, unimoc_cart_WheelCommand_0_1_WHEEL_FRONT_LEFT);
-  zexpect_equal(status.power_stage, unimoc_cart_DriveStatus_0_2_POWER_STAGE_ENABLED);
+  zexpect_equal(status.power_stage, unimoc_cart_DriveStatus_0_3_POWER_STAGE_ENABLED);
   zexpect_within(status.estimated_torque,
                  kTorque.Value(),
                  (0.5_A * kTorqueConstant).Value(),
@@ -1309,7 +1404,7 @@ ZTEST(sim_cyphal_drive, test_limp_home_on_the_pedals_then_stop_without_them) {
   }
   zassert_true(rig.drive.IsEngaged(), "limp-home keeps the drive engaged without the readiness");
   zexpect_within(CurrentControlIsr::Instance().state.i_ref.q, 2.0_A, 1e-3_A);
-  unimoc_cart_DriveStatus_0_2 status{};
+  unimoc_cart_DriveStatus_0_3 status{};
   rig.Pedals(1.0F, 0.0F);
   zassert_true(rig.DriveStatus(status));
   zexpect_true(status.limp_home);
@@ -1332,7 +1427,7 @@ ZTEST(sim_cyphal_drive, test_battery_status_of_the_bms_replaces_the_battery_limi
       },
       500U);
   zassert_true(rig.drive.IsEngaged());
-  unimoc_cart_DriveStatus_0_2 status{};
+  unimoc_cart_DriveStatus_0_3 status{};
   rig.Battery(30.0F, 0.5F);
   zassert_true(rig.DriveStatus(status));
   zexpect_within(status.brake_torque_limit,

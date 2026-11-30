@@ -381,29 +381,15 @@ stop at the first one that fails:
    time, the centre alignment, the ADC trigger against the PWM centre; open
    J401 while engaged: all outputs off at once. LM5109B VIH against the 3.3 V
    levels (adapter README, point 1).
-3. **Power board on a bench supply, no motor.** Flash the bench build (below).
-   Gate drivers from 12 V on J601, the DC link from a current-limited 12 V /
-   0.5 A supply. `test_bench_inputs.py --adapter-stage power --dc-link-volts
+3. **Power board on a bench supply, no motor.** Gate drivers on J601, the
+   DC link from a current-limited 24 V supply (the cart is a 24 V system,
+   nothing in it runs below). `test_bench_inputs.py --adapter-stage power --dc-link-volts
    <meter>`: INA240 zero offsets within 25 counts of 2048, noise, Vdc against
-   the meter, the bridge NTC, no latched trip, the bench limits. Then the dead
-   time at the phase outputs.
-4. **Motor at 12 V.** The startup aid and the identification (M1, M2) with
-   the bench limits, then the closed loop. Raise the limits (normal build)
-   only after that.
-
-The bench build adds `apps/drive/boards/variants/nucleo_bench_12v.overlay` to
-the board overlay (twister scenario `unimoc.app.drive.build.nucleo_bench`):
-20 A hard trip (the startup aid runs at 10 % of it), at most 10 A motor
-current, 3 A / 1 A battery current, the DC link derating from 14 V and
-tripping at 16 V, maximum 20 V. Stored settings of the normal build (trip
-48 V) fail the validation against the 20 V maximum, so the bench build starts
-from the factory values without erasing them; the normal build loads them
-again.
-
-```sh
-west build --sysbuild -b nucleo_h743zi unimoc/apps/drive -d unimoc/apps/drive/build/h743_bench -- \
-  -Ddrive_EXTRA_DTC_OVERLAY_FILE=boards/variants/nucleo_bench_12v.overlay
-```
+   the meter, the bridge NTC, no latched trip. Then the dead time at the
+   phase outputs.
+4. **Motor at 24 V.** Lower `unimoc.motor.limits.i_max` and the battery
+   currents first, then the startup aid and the identification (M1, M2),
+   then the closed loop; raise the limits only after that.
 
 The read-only bench registers of the STM32H7 platform show what the pins see:
 `unimoc.h7.adc.<signal>` (the raw 12-bit count of each foc0 channel, the last

@@ -391,6 +391,29 @@ class MotorSimulation {
   [[nodiscard]] constexpr bool ContactorClosed() const noexcept { return dc_link_.ContactorClosed(); }
 
   /**
+   * @brief Sets the state of charge of a LiPo battery (DcLinkParameters::lipo_cells); ignored without cells.
+   * @param state_of_charge 0 (empty) to 1 (full).
+   */
+  constexpr void SetBatteryStateOfCharge(unit::Ratio state_of_charge) noexcept {
+    dc_link_.SetStateOfCharge(state_of_charge);
+    output_.dc_link_voltage = dc_link_.Voltage();
+  }
+
+  /**
+   * @brief Returns the state of charge of the LiPo battery.
+   * @return 0 to 1; the start value without cells.
+   */
+  [[nodiscard]] constexpr unit::Ratio BatteryStateOfCharge() const noexcept {
+    return dc_link_.StateOfCharge();
+  }
+
+  /**
+   * @brief Returns the open-circuit voltage of the battery.
+   * @return The voltage behind the battery resistance.
+   */
+  [[nodiscard]] constexpr unit::Voltage BatteryVoltage() const noexcept { return dc_link_.BatteryVoltage(); }
+
+  /**
    * @brief Sets the external inputs.
    * @param input Load torque and field voltage, held until the next call.
    */

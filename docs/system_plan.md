@@ -276,7 +276,7 @@ ztest in `unimoc.lib.cyphal` checks it for every type of the namespace.
 | Message | Type | From → to | Rate | Payload | Content |
 |---|---|---|---|---|---|
 | Wheel command | `unimoc.cart.WheelCommand.0.1` | VDC → drives | 250 to 500 Hz | 8 bytes | Torque per wheel (front left, front right, rear left, rear right) in the forward direction of the cart, negative brakes; one message for all wheels, applied on reception |
-| Drive status | `unimoc.cart.DriveStatus.0.2` | each drive → VDC | same | 18 bytes | Wheel index, wheel speed, torque estimate, drive and brake torque limits, DC-link voltage and current, temperatures, power stage state, engaged, limp-home, regen derated, trips, thermally derated (0.2) |
+| Drive status | `unimoc.cart.DriveStatus.0.3` | each drive → VDC | same | 18 bytes | Wheel index, wheel speed, torque estimate, drive and brake torque limits, DC-link voltage and current, temperatures, power stage state, engaged, limp-home, regen derated, trips, thermally derated (0.2), undervoltage derated (0.3) |
 | Pedal state | `unimoc.cart.PedalState.0.1` | pedal unit → VDC and drives | same | 9 bytes | Drive and brake pedal travel 0 to 1, both channels, plausibility flags |
 | Battery status | `unimoc.cart.BatteryStatus.0.1` | BMS → VDC and drives | 50 to 100 Hz | 15 bytes | Pack voltage and current, state of charge, charge and discharge current limits, cell temperature, contactor state (with the announced opening), chopper state and temperature |
 | Heartbeat | all | 1 Hz (standard) | Health, mode |
@@ -455,10 +455,16 @@ buffer and no sink.
 
 #### 7.2.1 Undervoltage derating in the drive
 
+Implemented 2026-11-29 (`DcLinkLimit::WithUndervoltageDerating()`, the
+outer loop with a 5 ms filter, registers
+`unimoc.battery.limits.drive_derate_voltage` and `.cutoff_voltage`,
+factory 24 / 22 V for the 24 V cart), tested in the simulation, not on
+hardware; the flag is in `unimoc.cart.DriveStatus.0.3`.
+
 The drive gets the mirror image of the regenerative derating of
 `DcLinkLimit` (`lib/motor_control/src/dc_link_limit.hpp`): the **drive
 (discharge) current** falls linearly from its full value at
-`unimoc.battery.limits.undervoltage_derate_voltage` to zero at
+`unimoc.battery.limits.drive_derate_voltage` to zero at
 `unimoc.battery.limits.cutoff_voltage`. The charge current is not derated
 at low voltage, so braking and the pedal generator keep charging an empty
 battery.
@@ -484,9 +490,8 @@ battery.
 - **Sag is not empty:** a cold or high-resistance battery sags at high
   current and gets derated as well. That is wanted, it protects the cells;
   the state of charge comes from the BMS, not from the drive.
-- **Status:** the drive status gets an "undervoltage derated" flag next to
-  "regen derated" (a new minor version of `unimoc.cart.DriveStatus`, the
-  extent leaves room).
+- **Status:** the drive status has an `undervoltage_derated` flag next to
+  `regen_derated` (`unimoc.cart.DriveStatus.0.3`).
 - **Without a BMS** (the 3 × 12 V lead-acid cart today) this derating is the
   only deep-discharge protection besides the key switch.
 

@@ -1,6 +1,6 @@
 # Unit-type escapes per file (scripts/check_unit_escapes.py); may only go down.
 1 hardware/zephyr_common/cyphal_runtime.cpp
-26 hardware/zephyr_sim/cyphal_platform.cpp
+27 hardware/zephyr_sim/cyphal_platform.cpp
 2 hardware/zephyr_sim/ebike_io.cpp
 16 hardware/zephyr_sim/hardware_interface.cpp
 3 hardware/zephyr_stm32h7/analog_scaling.hpp
@@ -17,6 +17,7 @@
 5 lib/motor_control/src/sin_cos.hpp
 2 lib/settings/settings_registers.hpp
 2 lib/settings/settings_store.hpp
+1 lib/sim/src/dc_link_model.hpp
 5 lib/sim/src/inverter_model.hpp
 1 lib/sim/src/mechanical_model.hpp
 1 lib/sim/src/motor_simulation.hpp

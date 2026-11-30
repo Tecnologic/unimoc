@@ -171,6 +171,22 @@ struct NvmSettings {
   /// Register: `unimoc.battery.limits.trip_voltage`
   unit::Voltage dc_link_trip{58.0_V};
 
+  /// DC-link voltage below which the drive (discharge) current is derated
+  /// [V]; the drive limit falls linearly to zero at `dc_link_cutoff`
+  /// (docs/system_plan.md, section 7.2.1). The values belong to the battery,
+  /// not to the board: the defaults are for the 24 V cart, 8S LiFePO4 at
+  /// 3.0 V per cell (docs/cart_mechanics_plan.md, section 7). The DC link is
+  /// low-pass filtered for this limit only. The charge current is not derated.
+  /// Register: `unimoc.battery.limits.drive_derate_voltage`
+  unit::Voltage dc_link_undervoltage_derate_start{24.0_V};
+
+  /// DC-link voltage at which no drive current is allowed [V] (8S LiFePO4:
+  /// 2.75 V per cell). Keep it above the drop-out of the logic and gate
+  /// supply (about 13 V on Jacobi) and the band above it wider than the
+  /// battery resistance times the summed drive current of all drives.
+  /// Register: `unimoc.battery.limits.cutoff_voltage`
+  unit::Voltage dc_link_cutoff{22.0_V};
+
   // =========================================================================
   // Thermal model of the motor (docs/motor_thermal_plan.md)
   //
@@ -690,7 +706,7 @@ struct NvmSettings {
   /// Register: `uavcan.sub.battery_status.id`
   uint16_t sub_battery_status_id{cyphal::kSubBatteryStatus};
 
-  /// Drive status publication (unimoc.cart.DriveStatus.0.2).
+  /// Drive status publication (unimoc.cart.DriveStatus.0.3).
   /// Register: `uavcan.pub.drive_status.id`
   uint16_t pub_drive_status_id{cyphal::kPubDriveStatus};
 
