@@ -228,6 +228,7 @@ enum class StateRegister : uint8_t {
   kRsTemperature,
   kThermalCurrent,
   kRsRejected,
+  kRole,
 };
 
 struct StateRegisterEntry {
@@ -236,7 +237,7 @@ struct StateRegisterEntry {
   const char* unit;
 };
 
-constexpr std::array<StateRegisterEntry, 12> kStateRegisters{{
+constexpr std::array<StateRegisterEntry, 13> kStateRegisters{{
     {cyphal::reg::kSettingsPending, "1 while written settings wait for the disengage", nullptr},
     {cyphal::reg::kCanBusOffCount, "CAN bus-off events since the start", nullptr},
     {cyphal::reg::kBoardPowerBoard,
@@ -260,6 +261,7 @@ constexpr std::array<StateRegisterEntry, 12> kStateRegisters{{
      "1: the last stator resistance estimate lay outside the plausibility gates (a wrong dead-time "
      "compensation) and was not used",
      nullptr},
+    {cyphal::reg::kDriveRole, "Role of the firmware build: drive, ebike (later generator)", nullptr},
 }};
 
 [[nodiscard]] float VoltageOrNaN(const std::optional<unit::Voltage>& voltage) noexcept {
@@ -326,6 +328,9 @@ cyphal::RegisterFlags DriveInfoRegisters::Read(const std::size_t index,
       case StateRegister::kRsRejected:
         cyphal::SetBit(value, OuterLoop::Instance().Status().rs_rejected);
         break;
+      case StateRegister::kRole:
+        cyphal::SetString(value, role_);
+        break;
       default:
         cyphal::SetEmpty(value);
         break;
@@ -380,7 +385,7 @@ DriveNode::DriveNode(cyphal::CyphalNode& node,
       motor_{&motor},
       hooks_{hooks},
       settings_registers_{store},
-      info_registers_{unique_id, settings_waiting_, bus_off_count_, board_},
+      info_registers_{unique_id, settings_waiting_, bus_off_count_, board_, hooks.role},
       startup_{CurrentControlIsr::Instance(), store.GetOperations()},
       identification_{CurrentControlIsr::Instance(), current_control::SlowUpdate::Instance()},
       commissioning_{startup_, identification_, engaged_, emergency_stop_},

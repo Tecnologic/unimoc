@@ -862,6 +862,11 @@ inline constexpr const char* kBoardBrake = "unimoc.board.brake";
 /// Type: bit[1] (read-only)
 inline constexpr const char* kBoardReady = "unimoc.board.ready";
 
+/// Role of the drive firmware, fixed by the build: "drive" (wheel or servo
+/// drive), "ebike" (CONFIG_UNIMOC_EBIKE); later "generator" (Gramme).
+/// Type: string (read-only)
+inline constexpr const char* kDriveRole = "unimoc.drive.role";
+
 /// Bus-off events of the CAN interfaces since start.
 /// Type: natural32[1] (read-only)
 inline constexpr const char* kCanBusOffCount = "unimoc.can.bus_off_count";

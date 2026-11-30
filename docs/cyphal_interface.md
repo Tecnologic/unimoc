@@ -43,8 +43,11 @@ The simulation starts with node-ID 10 (`--node-id=<n>` overrides it per
 process, `--cart-wheel=<n>` the cart wheel).  GetInfo reports the name from `uavcan.node.description`, the
 hardware version of the platform, the software version from `apps/drive/VERSION`, the
 git hash as `software_vcs_revision_id` and the hwinfo device ID as unique-ID
-(also the register `uavcan.node.unique_id`).  A changed node-ID or port-ID
-takes effect after a restart.
+(also the register `uavcan.node.unique_id`).  The read-only string
+`unimoc.drive.role` names the role the firmware was built for: `drive`
+(wheel or servo drive), `ebike` (`CONFIG_UNIMOC_EBIKE`), later `generator`
+(the pedal generator Gramme); a tool tells the nodes of one cart apart by it.
+A changed node-ID or port-ID takes effect after a restart.
 
 ## Settings via registers
 

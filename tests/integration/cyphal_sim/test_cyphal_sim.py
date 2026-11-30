@@ -129,6 +129,8 @@ def test_registers_list_read_write_and_validation(sim: SimClient):
     assert sim.write("unimoc.motor.pole_pairs", natural8(7)) == 7
     assert sim.write("unimoc.does_not_exist", real(1.0)) is None  # unknown register: empty value
     assert sim.write("uavcan.pub.telemetry.type", real(1.0)) == "unimoc.drive.Telemetry.0.1"
+    assert sim.read("unimoc.drive.role") == "drive"
+    assert sim.write("unimoc.drive.role", real(1.0)) == "drive"  # the build decides it
     # Two ports on one subject-ID are rejected; a free one is taken.
     assert sim.write("uavcan.sub.torque_setpoint.id", natural16(PORT_READINESS)) == 100  # readiness
     assert sim.write("uavcan.sub.torque_setpoint.id", natural16(READINESS_FOLLOWS_NODE_ID)) == 100

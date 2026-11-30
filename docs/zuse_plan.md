@@ -648,7 +648,7 @@ The applications keep their names; the board code names
 
 | Application | Node | Boards |
 |---|---|---|
-| `apps/drive/` | Wheel drive (and the pedal generator) | Jacobi (`unimoc_jacobi`), NUCLEO-H743ZI, `native_sim`; later Barlow, Dolivo |
+| `apps/drive/` | Wheel drive; the pedal generator Gramme and the e-bike as build variants | Jacobi (`unimoc_jacobi`), NUCLEO-H743ZI, `native_sim`; later Barlow, Dolivo |
 | `apps/vdc/` | VDC | Zuse (planned, STM32H743VIT6), NUCLEO-H743ZI, `native_sim` |
 | planned | Pedal unit | Drais (STM32G473CBT6) |
 | planned | Display | Gutenberg (WT32-SC01 Plus) |

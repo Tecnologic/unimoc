@@ -661,6 +661,11 @@ ZTEST(sim_cyphal_drive, test_registers_change_live_settings_within_limits) {
   value = rig.Access(reg::kNodeUniqueId, Empty());
   zexpect_true(uavcan_register_Value_1_0_is_unstructured_(&value));
   zexpect_equal(value.unstructured.value.elements[2], 3U);
+  // The role of the build is read-only.
+  value = rig.Access(reg::kDriveRole, Empty());
+  zexpect_equal(unimoc::cyphal::GetString(value).value_or(""), std::string_view{"drive"});
+  value = rig.Access(reg::kDriveRole, Real(1.0F));
+  zexpect_equal(unimoc::cyphal::GetString(value).value_or(""), std::string_view{"drive"});
 }
 
 ZTEST(sim_cyphal_drive, test_controller_restarts_with_new_settings_while_disengaged) {

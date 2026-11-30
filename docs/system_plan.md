@@ -98,7 +98,10 @@ Every hardware gets the name of a pioneer of electric drives or computing.
 The Zephyr board is `unimoc_<name>` in `boards/unimoc/<name>/`,
 the Cyphal node name `org.unimoc.<name>`; later board revisions use Zephyr
 board revisions (`unimoc_jacobi@B`). The ratings stay in the board's
-documentation, not in the name. Jacobi is laid out, Zuse and Drais are in design, the others are proposals.
+documentation, not in the name. A role that runs on the board of another
+name gets its own name too (Gramme: the pedal generator on a Jacobi); it is
+a build variant of an application, not a board. Jacobi is laid out, Zuse and
+Drais are in design, the others are proposals.
 
 | Name | Hardware | After |
 |---|---|---|
@@ -106,7 +109,8 @@ documentation, not in the name. Jacobi is laid out, Zuse and Drais are in design
 | Barlow | small drive (steering, pedal generator) | Peter Barlow, Barlow's wheel (1822) |
 | Dolivo | high-power drive | Michail Dolivo-Dobrowolsky, three-phase motor and system (1889) |
 | **Zuse** | VDC (`docs/zuse_plan.md`) | Konrad Zuse, first working programmable computer |
-| **Drais** | pedal unit (`docs/zuse_plan.md`); also the name of the pedal generator | Karl Drais, Laufmaschine (1817) |
+| **Drais** | pedal unit (`docs/zuse_plan.md`) | Karl Drais, Laufmaschine (1817) |
+| Gramme | pedal generator: a Jacobi (later Barlow) with the generator build of `apps/drive/`, no board of its own (section 7.2.3) | Zénobe Gramme, the first practical dynamo (1871); at Vienna in 1873 one Gramme machine drove another as a motor |
 | Mercator | steering | Gerardus Mercator, the map everyone navigates by |
 | Gutenberg | display (WT32-SC01 Plus) | Johannes Gutenberg |
 | Volta | BMS controller with brake chopper (Tecnologic/unimoc_volta, planning; section 5.5) | Alessandro Volta, the voltaic pile (1800) |
@@ -517,11 +521,15 @@ battery.
 - **Pedal generator:** charges the battery with what the rider delivers
   (7.2.3); the drives may take that power on top of the discharge limit.
 
-#### 7.2.3 Pedal generator (Drais)
+#### 7.2.3 Pedal generator (Gramme)
 
 A Jacobi (later Barlow) with a hoverboard motor behind a gearbox on the
-pedals. It is a drive in the cart, with one control law that covers both
-cases:
+pedals. It is a drive in the cart, so it is no application of its own but a
+build variant of `apps/drive/` (`CONFIG_UNIMOC_GENERATOR`, like the e-bike):
+the same hot path, power stage, Cyphal node, registers and firmware update,
+with a local control attached through `DriveNode::SetLocalControl()`. The
+read-only register `unimoc.drive.role` reports `generator`, so a tool and the
+VDC tell it from the wheel drives. One control law covers both cases:
 
 - **Self-start:** with no battery the switched-off bridge rectifies the
   back-EMF through the body diodes. From about 10 V on the DC link the
@@ -585,7 +593,7 @@ cases:
 | Item | Where | Why |
 |---|---|---|
 | Undervoltage derating of the drive current | Each drive (`DcLinkLimit`) | Milliseconds; must work without bus, VDC and BMS |
-| DC-link voltage loop and short-circuit clamp of the generator | Generator drive (Drais) | Same, and it must run before the VDC is up |
+| DC-link voltage loop and short-circuit clamp of the generator | Generator drive (Gramme) | Same, and it must run before the VDC is up |
 | Charge limit 0 without battery | Drives, from the generator status | Limp-home must be safe without the VDC |
 | Detect empty and no battery, power budget, speed limit, display | VDC (`lib/vehicle/`) | System state, not time-critical |
 | Discharge limit over state of charge, contactor kept closed when empty | BMS | Knows the cells |

@@ -65,8 +65,10 @@ In this order:
     7.2.4): the battery and generator status into the speed limit and the
     torque request, regen off without a battery, the drives' charge limit 0
     on "no battery"; then the no-battery scenario on the coordinator.
-11. **Pedal generator, single node** (system plan section 7.2.3): local
-    engage while the cranks turn, braking torque = min of the rider law and
+11. **Pedal generator Gramme, single node** (system plan section 7.2.3):
+    the build variant `CONFIG_UNIMOC_GENERATOR` of `apps/drive/` (role
+    `generator`, a twister scenario like the e-bike), local engage while the
+    cranks turn, braking torque = min of the rider law and
     a DC-link voltage loop, a low-side short above the clamp voltage instead
     of a trip, runs with the contactor open; `unimoc.cart.GeneratorStatus`
     (pedal power, cadence, DC-link voltage, "no battery"). Sim: a DC-link
