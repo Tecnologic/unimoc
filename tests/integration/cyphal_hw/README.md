@@ -1,7 +1,6 @@
 # Cyphal hardware tests (manual)
 
-pycyphal tests of a **real drive board** on a CAN FD bus: the NUCLEO-H743ZI with
-the drive application today, Jacobi later. They are **not run by CI**: there is no
+pycyphal tests of a **real drive board** (Jacobi) on a CAN FD bus. They are **not run by CI**: there is no
 `testcase.yaml`, twister never finds them, and without `--hardware` every test is
 skipped. They share one board and run in file order; the last ones change the
 board's state.
@@ -27,33 +26,14 @@ sudo ip link set can0 up type can bitrate 1000000 dbitrate 1000000 fd on
 The setting is gone after a replug of the adapter. If the adapter stops sending
 (`No buffer space available`), unplug and replug it and set it up again.
 
-**Transceiver on the Nucleo.** A TJA1051 module on FDCAN1 (overlay
-`apps/drive/boards/nucleo_h743zi.overlay`): module TXD to PD1 (CN9, D66), RXD to PD0
-(CN9, D67), 5 V and GND, 120 ohm termination at both ends of the bus. Crossed TXD
-and RXD give a controller that sits in "synchronizing" (`FDCAN_PSR.ACT`) and never
-sends.
-
-**Analog inputs.** The bare Nucleo has no current amplifiers: the three phase
-current inputs float and latch an overcurrent trip. The per-sample check trips when
-a raw count leaves the window around the zero count (2048) of the 60 A limit:
-1055 to 3041 counts, 0.85 V to 2.45 V. Feed the three inputs at mid scale, about
-1.65 V, for example from one 10 kohm potentiometer between 3V3 and GND:
-
-| Signal | MCU pin | Nucleo header |
-|---|---|---|
-| `ia` | PA6 | D12 |
-| `ib` | PB1 | A3 |
-| `ic` | PC2_C | A4 |
-| `vdc` | PC3_C | A2: leave open or tie to GND (a high level reads as a DC-link voltage) |
-
-The raw counts can be read from the ADC injected data registers over OpenOCD
-(`ADC1` `0x40022080`, `ADC2` `0x40022180`, `ADC3` `0x58026080`, JDR1 of each).
-
-**Break input.** PE15 is pulled down: without a jumper to 3V3 the power stage stays
-*blocked* (heartbeat status 3), and the settings cannot be saved (the save gate needs
-the state *disabled*, so `STORE_PERSISTENT_STATES` returns BAD_STATE and the
-allocated node-ID is not kept). Put the jumper only with **no power board attached**:
-with the break released, an engage enables the TIM1 outputs (PE8 to PE13).
+**Jacobi.** The TCAN334 on FDCAN1, 120 ohm termination at both ends of the bus.
+Supply the logic from the DC link through a current-limited 24 V supply, without a
+motor for the first run. `PWM_EN` (the external enable on the break input) must be
+fed: without it the power stage stays *blocked* (heartbeat status 3), and the
+settings cannot be saved (the save gate needs the state *disabled*, so
+`STORE_PERSISTENT_STATES` returns BAD_STATE and the allocated node-ID is not
+kept). The raw counts of every foc0 channel, the external enable and the Hall code
+are the `unimoc.h7.*` registers.
 
 `clean_drive` (the tests that save or engage) checks all of this and fails with the
 vendor status it saw.
@@ -85,27 +65,6 @@ A drive without a node-ID gets one from the centralized allocator of the test cl
 
 The tests restore the registers they change (`kp_d`, `pole_pairs`). The factory reset
 test leaves the board at factory settings with a freshly allocated node-ID.
-
-## Nucleo adapter
-
-`test_bench_inputs.py` checks the Nucleo adapter of the legacy 4850 power board
-(`docs/zephyr_workflow.md`, "Nucleo adapter bring-up"). It only reads: the raw ADC
-counts, the external enable and the Hall code (`unimoc.h7.*` registers). It runs only
-with `--adapter-stage`. `-s` prints a table of the readings. Run it alone, because
-the other tests expect the bare-Nucleo bench:
-
-```sh
-python -m pytest unimoc/tests/integration/cyphal_hw/test_bench_inputs.py --hardware --adapter-stage logic -v -s
-python -m pytest unimoc/tests/integration/cyphal_hw/test_bench_inputs.py --hardware --adapter-stage power \
-  --dc-link-volts 24.05 -v -s
-```
-
-| Option | Effect |
-|---|---|
-| `--adapter-stage logic` | the Nucleo on the adapter, no power board: Vdc zero, NTC inputs open, Hall code 7 |
-| `--adapter-stage power` | power board on a bench supply: INA240 offsets and noise, Vdc, bridge NTC, no trip, the limits of the bench build |
-| `--dc-link-volts V` | the meter reading of the DC link (stage `power`) |
-| `--halls` | Hall sensors on J503: expect a code from 1 to 6 |
 
 ## Not covered
 

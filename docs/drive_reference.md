@@ -114,7 +114,7 @@ releasing the outputs; the settings can only be stored without one.
 
 The drive reads the slow inputs of its board every spin
 (`hardware/board_inputs_interface.hpp`); a board without an input does not
-gate on it (the NUCLEO-H743ZI has none):
+gate on it:
 
 - Power board detect (Jacobi: `PWR_DET` on PE4, low while the power board is plugged in) and the
   gate driver supply +12P (Jacobi: PC5 through 10k / 2k2). Without the power board or below the engage
@@ -217,8 +217,8 @@ returns the home to the start position (IDLE).
 
 With `CONFIG_UNIMOC_HOT_PATH_TIMING=y` the platform measures every sample
 interrupt (including its control step), the control step alone
-(`.control_cycle`) and the observer in cycles of the DWT counter (400 MHz on the
-STM32H7; `hardware/hot_path_timing.hpp`).  Read-only registers:
+(`.control_cycle`) and the observer in cycles of the DWT counter (480 MHz on
+Jacobi, `unimoc.timing.clock_hz`; `hardware/hot_path_timing.hpp`).  Read-only registers:
 
 | Register | Type | Content |
 |---|---|---|

@@ -31,8 +31,8 @@ unimoc/scripts/twister_sca.sh       # all twister scenarios on native_sim, unimo
 ```
 
 `twister_sca.sh` builds every scenario under `unimoc/` (the application and
-all `tests/`), runs the ztest suites on `native_sim`, builds the `unimoc_jacobi` and
-`nucleo_h743zi` ones,
+all `tests/`), runs the ztest suites on `native_sim`, builds the `unimoc_jacobi`, `unimoc_zuse` and `nucleo_h743zi` ones (the
+NUCLEO-H743ZI runs the VDC only),
 and then runs clang-tidy (through CodeChecker) with the repository
 `.clang-tidy` on the repository sources of these builds: once per source
 file and platform, from the merged compile databases

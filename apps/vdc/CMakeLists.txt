@@ -3,7 +3,7 @@
 # The vehicle dynamics controller (VDC) of the cart (docs/system_plan.md,
 # section 5.3): a Cyphal node in a Zephyr thread, no hot path. The skeleton
 # arms the four wheel drives, splits a torque request onto them and collects
-# their drive status; on native_sim and the NUCLEO-H743ZI.
+# their drive status; on native_sim, the NUCLEO-H743ZI and Zuse.
 cmake_minimum_required(VERSION 3.20.0)
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})

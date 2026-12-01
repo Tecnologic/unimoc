@@ -28,10 +28,10 @@ a motor simulation.
 
 | Board | Node | Status | Repository |
 |---|---|---|---|
-| **Jacobi** | 36 V / 45 A wheel drive, STM32H743 | Laid out, not built | [unimoc_jacobi](https://github.com/Tecnologic/unimoc_jacobi) |
+| **Jacobi** | 36 V / 45 A wheel drive, STM32H743 | First boards on the bench | [unimoc_jacobi](https://github.com/Tecnologic/unimoc_jacobi) |
 | **Zuse** | Vehicle dynamics controller, STM32H743 | Pins defined, schematic next | [unimoc_zuse](https://github.com/Tecnologic/unimoc_zuse) |
-| **Drais** | Pedal unit, STM32G473 | Pins defined, schematic next | [unimoc_drais](https://github.com/Tecnologic/unimoc_drais) |
-| NUCLEO-H743ZI | Bring-up of the STM32H7 platform | Runs on the bench | — |
+| **Drais** | Pedal unit, STM32G473 | Schematic rev 0.1, layout next | [unimoc_drais](https://github.com/Tecnologic/unimoc_drais) |
+| NUCLEO-H743ZI | Bench board of the VDC until Zuse exists | Builds | — |
 
 The applications are `apps/drive/` (the wheel drive) and `apps/vdc/` (the
 VDC); each has a README with its boards and build commands.

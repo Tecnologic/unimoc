@@ -265,8 +265,7 @@ y cmd 42 514 motor-connected
 > over-current (OC) trip limit equal to `oc_fraction × max_phase_current_A`
 > (default 10 %) is active throughout.  The FSM transitions immediately to
 > FAULT if this limit is exceeded.  Independently, the fast ISR trips the power
-> stage at the hard limit `max_phase_current` (foc0 `max-phase-current-amps`: 120 A on Jacobi, 60 A
-> with the legacy 4850 power board on the NUCLEO-H743ZI) and latches a
+> stage at the hard limit `max_phase_current` (foc0 `max-phase-current-amps`: 120 A on Jacobi) and latches a
 > fault until it is cleared.
 
 

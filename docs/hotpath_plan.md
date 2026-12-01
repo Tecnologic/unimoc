@@ -12,10 +12,12 @@ every period. The observer runs after a power of two of steps (at most
 Hall sensors cover low speed.
 
 The times in section 4 are measured on the NUCLEO-H743ZI (400 MHz, power
-stage off, no motor), the rest are estimates.
+stage off, no motor), the rest are estimates. Jacobi runs its rev. V
+STM32H743 at 480 MHz: the same cycle counts take a sixth less time.
 
-Timing base at 32 kHz PWM and 400 MHz (STM32H743): one PWM period T is
-31.25 µs = 12500 cycles, half a period T_h 6250 cycles. The settings resolve
+Timing base at 32 kHz PWM and 480 MHz (Jacobi): one PWM period T is
+31.25 µs = 15000 cycles, half a period T_h 7500 cycles (12500 and 6250 at
+the 400 MHz of the measurements). The settings resolve
 the timing (`lib/settings/control_timing.hpp`, `settings::ResolveControlTiming()`):
 
 | Setting / board limit | Meaning |
@@ -477,7 +479,7 @@ hardware layer does not expose the Hall signals yet (M5).
 - **Integer arithmetic: no.** On Cortex-M4F float add and multiply cost one cycle; the time goes into
   function pointers, `sqrtf` (libm, errno) and divisions.
 - **STM32H7.** Advanced timer, TRGO, preload written by the control step (no DMA).
-  Budget per half period 6250 cycles at 400 MHz (rev. Y). The hot path runs from ITCM; DTCM and `-fsingle-precision-constant` are open options if the measurements
+  Budget per half period 7500 cycles at 480 MHz (Jacobi, rev. V; 6250 at the 400 MHz of rev. Y). The hot path runs from ITCM; DTCM and `-fsingle-precision-constant` are open options if the measurements
   need them.
 
 ## 7. Simulation (native_sim)

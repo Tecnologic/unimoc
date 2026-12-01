@@ -86,6 +86,8 @@ static_assert(kAdcClockHz <= 36'000'000U, "ADC clock above the rev. Y limit");
 
 // Silicon revisions (DBGMCU_IDCODE REV_ID).
 constexpr uint32_t kRevisionY = 0x1003U;
+// Highest core clock of a rev. Y part.
+constexpr uint32_t kRevisionYMaxCoreClockHz = 400'000'000U;
 
 // 12 bit resolution, the same code on rev. Y and rev. V (LL_ADC_RESOLUTION_12B).
 constexpr uint32_t kResolution12Bit = ADC_CFGR_RES_1;
@@ -124,8 +126,8 @@ constexpr bool kTiming = IS_ENABLED(CONFIG_UNIMOC_HOT_PATH_TIMING);
 // Break input (net PWM_BREAK): the external enable. High = released, low or open = break.
 const struct gpio_dt_spec kEnableInput = GPIO_DT_SPEC_GET_BY_IDX(DT_PATH(zephyr_user), break_gpios, 0);
 
-// BDTR: break input on, active low, 3 = 8 samples at f_DTS filter (about 40 ns
-// at 200 MHz); idle level (low) is driven while MOE = 0 (OSSI/OSSR), no
+// BDTR: break input on, active low, 3 = 8 samples at f_DTS filter (about 33 ns
+// at 240 MHz); idle level (low) is driven while MOE = 0 (OSSI/OSSR), no
 // automatic re-enable.
 constexpr uint32_t kBreakConfig = TIM_BDTR_BKE | (3U << TIM_BDTR_BKF_Pos) | TIM_BDTR_OSSI | TIM_BDTR_OSSR;
 
@@ -471,6 +473,9 @@ bool Initialize(const unit::Frequency pwm_frequency,
   const auto kPwmHz = static_cast<uint32_t>(pwm_frequency.Value());
   if (kPwmHz == 0U || (kLowSideCurrentSense && every_half_period)) {
     return false;  // low-side shunts: no valid sample at the peak
+  }
+  if (kCoreClockHz > kRevisionYMaxCoreClockHz && IsRevisionY()) {
+    return false;  // a rev. Y part runs above its rating: no power stage
   }
 
   // A restart (new settings): stop what the last Initialize() started, also

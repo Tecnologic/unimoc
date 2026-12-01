@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# A real drive board (NUCLEO-H743ZI with the drive application, later Jacobi)
+# A real drive board (Jacobi)
 # as a Cyphal node on a CAN FD bus, tested from pycyphal: plug-and-play,
 # node services, registers, subjects and their rates, traces (cymon), the
 # emergency stop, persistence across a restart, the firmware update refusal,

@@ -9,9 +9,8 @@
  *    @brief Read-only bench registers of the STM32H7 platform (`unimoc.h7.*`).
  *
  *    The raw ADC counts of every foc0 channel, the level of the external
- *    enable and the Hall code, for the bring-up of a board or the Nucleo
- *    adapter (tests/integration/cyphal_hw, test_bench_inputs.py). Thread
- *    context only.
+ *    enable and the Hall code, for the bring-up of a board
+ *    (tests/integration/cyphal_hw). Thread context only.
  *
  *    SPDX-License-Identifier: Apache-2.0
  *

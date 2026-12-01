@@ -1,8 +1,8 @@
 # System Plan: Manned Cart with Four Wheel Drives
 
-> **Status:** the plan of the cart. Built: the drive firmware (run on the
-> NUCLEO-H743ZI bench), the VDC firmware with the pedal control, the
-> board definitions of Jacobi, Zuse and Drais. The cart itself is not
+> **Status:** the plan of the cart. Built: the drive firmware (first Jacobi
+> boards on the bench), the VDC firmware with the pedal control, the
+> board definitions of Jacobi, Zuse and Drais, the Drais schematic. The cart itself is not
 > built. The board decisions of the VDC and its periphery are in
 > `docs/zuse_plan.md`, section 0; the mechanics in
 > `docs/cart_mechanics_plan.md`.
@@ -67,7 +67,7 @@ for 24 V and where the nodes sit) are in `docs/cart_mechanics_plan.md`.
 | 12 V supply | A bought DC/DC module, separate (XL7015 at hand; a potted 3 to 5 A vehicle converter proposed for the lights) | Supply of the VDC, the pedal unit, display, sensors and lights; no MCU, no bus node |
 | Steering assist | Later: UNIMOC | Out of scope until a steering concept exists |
 | EESM excitation | Later: own module (section 5.2.1) | Field current of an EESM drive, commanded by its drive over the bus |
-| NUCLEO-H743ZI (`apps/drive/boards/nucleo_h743zi.*`) | ST evaluation board | Bring-up of the STM32H7 platform before Jacobi exists; not part of the cart |
+| NUCLEO-H743ZI (`apps/vdc/boards/nucleo_h743zi.*`) | ST evaluation board | Bench board of the VDC until Zuse exists; not part of the cart |
 
 ## 4. Decisions
 
@@ -649,7 +649,7 @@ with the wheel drives needs the multi-node coordinator
 | Pedal application | planned (Drais, STM32G473CBT6) | Pedal sensors, range check, publishing; Cyphal update staged in RAM |
 | Display application | planned (Gutenberg, WT32-SC01 Plus, ESP32-S3) | LVGL screens, Cyphal/serial node on RS-485 to the VDC |
 | BMS application | planned (Volta) with `lib/battery/` | Cell monitoring, contactor and precharge, state of charge, current limits, brake chopper |
-| Platforms | `hardware/zephyr_stm32h7` (Jacobi, NUCLEO-H743ZI), `hardware/zephyr_sim` | Hot path per MCU, the rest shared through `hardware/zephyr_common` |
+| Platforms | `hardware/zephyr_stm32h7` (Jacobi), `hardware/zephyr_sim` | Hot path per MCU, the rest shared through `hardware/zephyr_common` |
 | Cyphal layer | `lib/cyphal` | `Transport` with a CAN-FD implementation (libcanard), register service on `SettingsStore`, heartbeat, GetInfo, file update; planned: a lean Cyphal/serial transport for the display |
 | Simulation | `native_sim` | Single-process deterministic tests (`tests/sim/`), plus multi-process runs: one `native_sim` per node on `vcan` (section 6.4) |
 | Vehicle model | `lib/sim`, planned (`docs/software_in_loop_plan.md`) | Four wheels, tyres, steering angle, shared battery; needed for VDC tests |
@@ -672,8 +672,9 @@ with the wheel drives needs the multi-node coordinator
 ## 10. Roadmap
 
 Each phase keeps `check_format.sh` and `twister_sca.sh` green. Done: the
-hot path, the Cyphal node, the STM32H7 platform on the NUCLEO-H743ZI, the
-cart messages in the drive, the VDC with the pedal control, Jacobi laid out.
+hot path, the Cyphal node, the STM32H7 platform (brought up on a
+NUCLEO-H743ZI), the cart messages in the drive, the VDC with the pedal
+control, Jacobi laid out and the first boards built.
 
 | Phase | Content | Hardware | Exit criterion |
 |---|---|---|---|

@@ -11,11 +11,11 @@ the STM32H7 boards (FDCAN1) and on `native_sim`; only the CAN interfaces and
 the simulation registers are platform specific. Every frame runs at
 1 Mbit/s in both phases for now.
 
-Where it runs: on `native_sim` (ztest, pytest with pycyphal, yakut) and on
-the NUCLEO-H743ZI with a transceiver module and a CAN FD adapter (manual
-pytest `tests/integration/cyphal_hw/`, [`zephyr_workflow.md`](zephyr_workflow.md),
-"Cyphal on the NUCLEO-H743ZI"). Jacobi builds with the node; it has not run
-on a board yet. The firmware update over Cyphal is in
+Where it runs: on `native_sim` (ztest, pytest with pycyphal, yakut); the
+drive ran on a NUCLEO-H743ZI with a transceiver module and a CAN FD adapter
+([`zephyr_workflow.md`](zephyr_workflow.md), "Cyphal on a NUCLEO-H743ZI").
+On Jacobi the manual pytest `tests/integration/cyphal_hw/` is the first
+check. The firmware update over Cyphal is in
 [`zephyr_workflow.md`](zephyr_workflow.md), "Bootloader and firmware update".
 
 ## Stack
@@ -142,9 +142,9 @@ the copper losses the drive limit also holds at standstill; the charge
 limit takes the mechanical power alone, so the losses only lower the real
 charge current.  The
 charge limit falls linearly from `unimoc.battery.limits.regen_derate_voltage`
-(factory values from the board: 45 V on Jacobi and the NUCLEO-H743ZI, 55 V in
-the simulation) to zero at `unimoc.battery.limits.trip_voltage` (48 V on the
-H7 boards, at most 50 V; 58 V in the simulation), where the control cycle trips the power stage.  The trip
+(factory values from the board: 45 V on Jacobi, 55 V in
+the simulation) to zero at `unimoc.battery.limits.trip_voltage` (48 V on
+Jacobi, at most 50 V; 58 V in the simulation), where the control cycle trips the power stage.  The trip
 switches all transistors off: above the line-to-line back-EMF peak the
 motor still feeds the DC link through the body diodes, so the trip level
 must stay above the battery voltage and a brake chopper has to hold the
@@ -234,8 +234,7 @@ cymon serve -i canable:/dev/ttyACM0 --dsdl unimoc/dsdl/unimoc --open # drive, CA
 
 ## Logging
 
-The bench log of Jacobi goes to SEGGER RTT (the NUCLEO-H743ZI: the ST-LINK
-virtual COM port); USB and the shell are not used.
+The bench log of Jacobi goes to SEGGER RTT; USB and the shell are not used.
 Every Zephyr log line up to `CONFIG_UNIMOC_CYPHAL_LOG_LEVEL` (info) and the
 drive events (engaged, disengaged and why) are also published as
 `uavcan.diagnostic.Record`.

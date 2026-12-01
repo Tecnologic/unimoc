@@ -14,8 +14,8 @@
  *
  * The slots have the same size, as the swap of MCUboot needs; with the swap
  * using move the image is at most one sector smaller than a slot (640 KB).
- * Included by the boards that run MCUboot (unimoc_jacobi, the overlay of the
- * NUCLEO-H743ZI) and by the MCUboot image of the sysbuild (sysbuild/mcuboot.overlay).
+ * Included by the STM32H743VI boards (unimoc_jacobi, unimoc_zuse) and by the MCUboot
+ * image of the sysbuild (sysbuild/mcuboot.overlay).
  */
 
 &flash0 {

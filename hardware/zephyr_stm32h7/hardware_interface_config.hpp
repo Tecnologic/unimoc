@@ -6,7 +6,7 @@
  *    \____/_/ |_/___/_/  /_/\____/\____/
  *
  *    @file hardware_interface_config.hpp
- *    @brief Static configuration of the STM32H7 platform (Jacobi, NUCLEO-H743ZI).
+ *    @brief Static configuration of the STM32H7 platform (Jacobi).
  *
  *    SPDX-License-Identifier: Apache-2.0
  *
@@ -51,8 +51,8 @@ inline constexpr bool kMotorTemperatureAvailable = true;
 //             cycle (every fourth sample). It is preempted by the sample interrupt.
 
 // Timestamps of the samples and the Hall edges: the DWT cycle
-// counter at the 400 MHz core clock (silicon rev. Y limit; the board overlay
-// sets the clock tree, hardware_interface.cpp checks it), wrapping every 10.7 s.
-inline constexpr uint32_t kTimestampFrequency = 400'000'000U;
+// counter at the 480 MHz core clock of Jacobi (silicon rev. V; the board
+// devicetree sets the clock tree, hardware_interface.cpp checks it), wrapping every 8.9 s.
+inline constexpr uint32_t kTimestampFrequency = 480'000'000U;
 
 }  // namespace unimoc::hardware

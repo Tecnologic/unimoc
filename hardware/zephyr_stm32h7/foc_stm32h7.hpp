@@ -167,7 +167,7 @@ struct SampleRaw {
 /**
  * @brief The timestamp clock of the drive: the DWT cycle counter.
  *
- * Counts core clock cycles (kTimestampFrequency) and wraps every 10.7 s at 400 MHz;
+ * Counts core clock cycles (kTimestampFrequency) and wraps every 8.9 s at 480 MHz;
  * Initialize() starts it. A plain register read, usable in every context.
  */
 [[nodiscard]] uint32_t Timestamp() noexcept;

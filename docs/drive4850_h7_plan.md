@@ -5,15 +5,15 @@ STM32H743VIT6 logic board and its own power board (NCEP6080AG 60 V FETs,
 two per switch, 0.5 mΩ shunts with INA240A1, ±160 A). The schematic and the
 layout (rev 0.3) are in
 [Tecnologic/unimoc_jacobi](https://github.com/Tecnologic/unimoc_jacobi)
-(`docs/h743_logic_board.md` there); the board is not built yet. This file
+(`docs/h743_logic_board.md` there); the first boards are on the bench. This file
 is the firmware side: the MCU, the pins, the board inputs, the platform
-`hardware/zephyr_stm32h7/` and its bring-up on a NUCLEO-H743ZI.
+`hardware/zephyr_stm32h7/` and its clock.
 
 ## 1. The MCU
 
 | Item | STM32H743VIT6 | Use |
 |---|---|---|
-| Core | Cortex-M7, 480 MHz (silicon rev. V; rev. Y 400 MHz), double-precision FPU, I/D cache, ITCM 64 KB, DTCM 128 KB | Hot path from ITCM; 400 MHz |
+| Core | Cortex-M7, 480 MHz (silicon rev. V; rev. Y 400 MHz), double-precision FPU, I/D cache, ITCM 64 KB, DTCM 128 KB | Hot path from ITCM; 480 MHz on rev. V |
 | Flash | 2 MB, two banks of 1 MB, 128 KB sectors, 256 bit write | MCUboot and the image in bank 1; the update slot and the settings in bank 2 (an erase in bank 2 does not stall the code in bank 1; `dts/unimoc/stm32h743_flash_layout.dtsi`) |
 | RAM | AXI SRAM 512 KB, SRAM1..3 288 KB (D2), SRAM4 64 KB (D3) | |
 | ADC | ADC1, ADC2 (D2), ADC3 (D3), 16 bit, injected group, JEXTSEL 8 = TIM1_TRGO2 | Three phase currents sampled at once, one per ADC |
@@ -89,60 +89,40 @@ Decisions:
   (`control_divider`, `docs/hotpath_plan.md`), a configuration of the
   platform, not a second hot path.
 
-## 5. Bring-up on a NUCLEO-H743ZI
+## 5. Clock and platform
 
-The platform runs on a first-revision NUCLEO-H743ZI (silicon rev. Y) until
-Jacobi is built. The board is Zephyr's
-`nucleo_h743zi`; `apps/drive/boards/nucleo_h743zi.overlay` and `.conf` add the
-UNIMOC parts. It runs with the outputs off (M0 timings in `docs/hotpath_plan.md`, section 4); the bench steps below are tracked in `TODO.md`.
+The platform `hardware/zephyr_stm32h7/` was brought up on a first-revision
+NUCLEO-H743ZI (silicon rev. Y, 400 MHz, outputs off: the M0 timings in
+`docs/hotpath_plan.md`, section 4, the Cyphal node, the settings, the
+firmware update). The drive runs on Jacobi only; the NUCLEO-H743ZI is the
+bench board of the VDC.
 
-- Clock: 400 MHz core (rev. Y limit), HCLK 200 MHz, TIM1 200 MHz; ADC
-  kernel clock PLL2 P 120 MHz / 4 = 30 MHz; FDCAN1 from PLL2 Q (80 MHz).
-- Platform `hardware/zephyr_stm32h7/` (binding `unimoc,foc-stm32h7`): the
-  H7 ADC driver (asynchronous clock, boost by silicon
-  revision, linearity calibration, channel preselection `PCSEL`, 12 bit),
-  one to four injected conversions per ADC (by signal name), the unlocked
-  M7 cycle counter. The control step writes the CCR preload in the sample
-  interrupt (no duty DMA); measured on the Nucleo in `docs/hotpath_plan.md`,
-  section 4. The hot path runs from ITCM (`hot_path_itcm.ld`, both H7 boards
-  choose `zephyr,itcm`); DTCM for its data is open.
-- Image: 191 KB flash, 77 KB RAM (bank 1); settings (ZMS, 2 x 128 KB) and
-  the DFU slot in bank 2.
-
-Nucleo pins (the Ethernet PHY, the LEDs and the ST-LINK UART take some of
-the 4850 proposal):
-
-| Signal | Pin | ADC input / function |
-|---|---|---|
-| PWM CH1..CH3, CH1N..CH3N | PE9, PE11, PE13, PE8, PE10, PE12 | TIM1 |
-| Break (external enable) | PE15 | TIM1_BKIN, pull-down: tie to 3V3 to release |
-| ia, va, bridge temperature | PA6, PF11, PF12 | ADC1 INP3, INP2, INP6 |
-| ib, vb, motor temperature | PB1, PF13, PF14 | ADC2 INP5, INP2, INP6 |
-| ic, vdc, vc | PC2_C, PC3_C, PF10 | ADC3 INP0, INP1, INP6 |
-| Hall A, B, C | PD12, PD13, PD14 | GPIO with interrupt |
-| CAN | PD0 (RX), PD1 (TX) | FDCAN1, to an external transceiver module |
-| Log | PD8, PD9 | USART3, ST-LINK virtual COM port |
-
-All analog inputs take 0 to 3.3 V only. Wired to the 4850 power board, the
-INA240 outputs and the dividers need a check of their range first.
-
-Steps on the board: (1) boot and log, settings saved and read back after a
-reset; (2) PWM and dead time on the scope with PE15 high, break by pulling
-PE15 low; (3) ADC samples with potentiometers, `unimoc.timing.*` with
-`CONFIG_UNIMOC_HOT_PATH_TIMING=y`; (4) Cyphal over a CAN transceiver
-module; (5) the 4850 power board through an adapter.
+- Clock: Jacobi carries rev. V parts: 20 MHz HSE / 5 x 240 / 2 = 480 MHz
+  core (VCO 960 MHz, VOS0 with the LDO), HCLK 240 MHz, APB 120 MHz, TIM1
+  240 MHz; ADC kernel clock PLL2 P 120 MHz / 4 = 30 MHz (rev. V halves it
+  internally once more: 15 MHz); FDCAN1 from PLL2 Q (80 MHz). A rev. Y part
+  is out of its rating at 480 MHz: the platform refuses to start the power
+  stage on one (`foc_stm32h7::Initialize()`).
+- Platform (binding `unimoc,foc-stm32h7`): the H7 ADC driver (asynchronous
+  clock, boost by silicon revision, linearity calibration, channel
+  preselection `PCSEL`, 12 bit), one to four injected conversions per ADC
+  (by signal name), the unlocked M7 cycle counter (the timestamps, wrapping
+  every 8.9 s at 480 MHz). The control step writes the CCR preload in the
+  sample interrupt (no duty DMA). The hot path runs from ITCM
+  (`hot_path_itcm.ld`, `zephyr,itcm`); DTCM for its data is open.
+- Image: about 200 KB flash, 77 KB RAM (bank 1); settings (ZMS, 2 x 128 KB)
+  and the DFU slot in bank 2.
 
 ## 6. Open points
 
-1. Silicon revision of the bought parts (rev. V for 480 MHz).
-2. Hardware overcurrent: the firmware checks every sample; a comparator
+1. Hardware overcurrent: the firmware checks every sample; a comparator
    path to BKIN needs one comparator per phase (only COMP1/2 on chip).
-3. Dead time: the Jacobi power stage is designed for 200 ns. The devicetree
+2. Dead time: the Jacobi power stage is designed for 200 ns. The devicetree
    keeps 1 µs until it is measured on the scope; 200 ns allows 64 kHz PWM
    (`docs/hotpath_plan.md`, section 3). The factory dead-time compensation
    takes `dead-time-ns`.
-4. The `PWM_EN` input is rated 12 to 40 V; the E-stop loop on the DC link
+3. The `PWM_EN` input is rated 12 to 40 V; the E-stop loop on the DC link
    can exceed that while braking near the overvoltage derating
    (`docs/zuse_plan.md`, section 2.1).
-5. Later: a 48 V variant with 80 to 100 V FETs on the power board
+4. Later: a 48 V variant with 80 to 100 V FETs on the power board
    (`docs/system_plan.md`, open question 9).

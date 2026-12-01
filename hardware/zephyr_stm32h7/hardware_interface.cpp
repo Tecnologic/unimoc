@@ -6,7 +6,7 @@
  *    \____/_/ |_/___/_/  /_/\____/\____/
  *
  *    @file hardware_interface.cpp
- *    @brief STM32H7 hardware interface (Jacobi, NUCLEO-H743ZI).
+ *    @brief STM32H7 hardware interface (Jacobi).
  *
  *    Glue between the portable HardwareInterface and the TIM1/TIM8 / ADC1..3
  *    driver (foc_stm32h7). Pins, timer and ADC channels come from the foc0
@@ -66,7 +66,7 @@ const settings::SettingsProfile kSettingsProfile = [] {
   // Hard trip limit and motor current limit of the power stage: foc0 of the board.
   profile.capabilities.max_phase_current = 1.0_A * static_cast<float>(foc_stm32h7::kMaxPhaseCurrentAmps);
   profile.capabilities.max_motor_current = 1.0_A * static_cast<float>(foc_stm32h7::kMaxMotorCurrentAmps);
-  // The factory motor current fits a board with a lower limit too (the bench profile of the Nucleo).
+  // The factory motor current fits a board with a lower limit too.
   profile.factory_settings.motor_i_max =
       std::min(profile.factory_settings.motor_i_max, profile.capabilities.max_motor_current);
   profile.capabilities.max_battery_drive_current = profile.factory_settings.battery_drive_current_max;
@@ -79,8 +79,8 @@ const settings::SettingsProfile kSettingsProfile = [] {
   profile.factory_settings.dc_link_trip = 1.0e-3_V * static_cast<float>(foc_stm32h7::kDcLinkTripMillivolts);
   profile.capabilities.max_dc_link_voltage = 1.0e-3_V * static_cast<float>(foc_stm32h7::kDcLinkMaxMillivolts);
   // Control steps up to 64 kHz: a step every half period at 32 kHz PWM, every
-  // period at 64 kHz; about 2070 cycles worst at 400 MHz from ITCM
-  // (docs/hotpath_plan.md, section 4).
+  // period at 64 kHz; about 2070 cycles worst from ITCM (measured at 400 MHz,
+  // docs/hotpath_plan.md, section 4; Jacobi runs 480 MHz).
   profile.capabilities.max_pwm_frequency = 64.0_kHz;
   profile.capabilities.max_control_frequency = 64.0_kHz;
   // foc0 current-sense. Low-side shunts: the control after the valleys only,

@@ -12,7 +12,8 @@ in a `prj.conf`, `zephyr/CMakeLists.txt` declares the library targets
 Platform selection is done by the build (board -> Kconfig `UNIMOC_PLATFORM_*` ->
 `apps/drive/CMakeLists.txt`), never by `#ifdef`. Pinout and mapping live in
 `boards/unimoc/jacobi/unimoc_jacobi.dts` (node `foc0`, binding
-`unimoc,foc-stm32h7`) and, for the NUCLEO-H743ZI, `apps/drive/boards/nucleo_h743zi.overlay`.
+`unimoc,foc-stm32h7`). The drive runs on Jacobi and `native_sim`; the
+NUCLEO-H743ZI is the bench board of the VDC (`apps/vdc/boards/nucleo_h743zi.*`).
 
 ## Decisions
 
@@ -49,28 +50,26 @@ CMake >= 3.28 (Zephyr's minimum since 4.5) and Ninja are required. The CI job
 
     west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/sim   # host simulation (Cyphal: docs/cyphal_interface.md)
     west build --sysbuild -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/build/jacobi  # Jacobi drive (STM32H743VI) with MCUboot
-    west build --sysbuild -b nucleo_h743zi unimoc/apps/drive -d unimoc/apps/drive/build/h743    # STM32H7 platform on a NUCLEO-H743ZI with MCUboot
     west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim       # VDC simulation (node-ID 1)
     west build -b nucleo_h743zi unimoc/apps/vdc -d unimoc/apps/vdc/build/h743             # VDC on a NUCLEO-H743ZI
 
 `apps/drive/` is the motor drive, `apps/vdc/` the vehicle dynamics controller
 of the cart (`docs/system_plan.md`, section 5.3; `docs/vdc_reference.md`). Both share `lib/`, `hardware/zephyr_common` and the platforms;
 twister builds both with `-T unimoc` (scenarios `unimoc.app.drive.*` and
-`unimoc.app.vdc.*`). The VDC on the Nucleo is flashed like the drive, with
-the OpenOCD configuration of `apps/drive/boards/`.
+`unimoc.app.vdc.*`).
 
 ### Bootloader and firmware update (STM32H7)
 
-The H7 boards run **MCUboot** (`zephyr/Kconfig.sysbuild` selects it for
-`unimoc_jacobi` and `nucleo_h743zi`): build them with `--sysbuild`, which builds
+Jacobi runs **MCUboot** (`zephyr/Kconfig.sysbuild` selects it for
+`unimoc_jacobi`): build it with `--sysbuild`, which builds
 MCUboot (`apps/drive/sysbuild/`, `apps/drive/sysbuild.conf`) next to the application and
 signs the image (`zephyr.signed.bin`, ECDSA P-256). `west flash` writes both. Without
 `--sysbuild` the application is linked into slot 0 without a header and the
 board runs without bootloader (it refuses `BEGIN_SOFTWARE_UPDATE`); twister builds that
 way, plus the scenario `unimoc.app.drive.build.mcuboot`.
 
-Flash layout (`dts/unimoc/stm32h743_flash_layout.dtsi`, shared by Jacobi, the Nucleo
-overlay and the MCUboot image; 128 KB sectors):
+Flash layout (`dts/unimoc/stm32h743_flash_layout.dtsi`, shared by Jacobi, Zuse
+and the MCUboot image; 128 KB sectors):
 
 | Address | Size | Partition | Bank |
 |---|---|---|---|
@@ -126,16 +125,17 @@ a key that was cut off. Pull request and `develop` builds are signed with the de
 There is no watchdog: an image that hangs before it confirms is not swapped back until
 something resets the board.
 
-The update image of a build: `scripts/make_firmware_image.py --board nucleo_h743zi --vcs <git hash>
-build/h743/drive/zephyr/zephyr.signed.bin image.bin` (the version comes from the MCUboot header).
+The update image of a build: `scripts/make_firmware_image.py --board unimoc_jacobi --vcs <git hash>
+build/jacobi/drive/zephyr/zephyr.signed.bin image.bin` (the version comes from the MCUboot header).
 yakut sends it like any file: serve it with `yakut file-server` and command the drive with
 `BEGIN_SOFTWARE_UPDATE`, or use the test below.
 
-The Nucleo's on-board ST-LINK (ST firmware) is flashed and debugged through
-OpenOCD's DAP interface (`apps/drive/boards/nucleo_h743zi_openocd.cfg`; the VS Code
-task `Zephyr: flash h743` and the launch configuration use it):
+The VDC on the NUCLEO-H743ZI is flashed and debugged through the on-board
+ST-LINK (ST firmware) with OpenOCD's DAP interface
+(`apps/vdc/boards/nucleo_h743zi_openocd.cfg`; the VS Code task `Zephyr: flash vdc h743`
+and the launch configuration use it):
 
-    west flash -d unimoc/apps/drive/build/h743 --runner openocd --config unimoc/apps/drive/boards/nucleo_h743zi_openocd.cfg
+    west flash -d unimoc/apps/vdc/build/h743 --runner openocd --config unimoc/apps/vdc/boards/nucleo_h743zi_openocd.cfg
 
 The board's default OpenOCD configuration uses the hla interface, which cannot
 drive the reset line or read the H7 debug registers with this probe. A plain
@@ -145,8 +145,8 @@ Jacobi is flashed with a J-Link over SWD (`west flash -d unimoc/apps/drive/build
 --runner openocd`, `boards/unimoc/jacobi/support/openocd.cfg`, or `--runner
 jlink`); its log is on SEGGER RTT.
 
-CI builds Jacobi, the NUCLEO-H743ZI and the simulation (workflow `build-firmware.yml`, one matrix row per target) and
-uploads them as the artifacts `unimoc-jacobi` and `unimoc-nucleo_h743zi` (`.elf`, `.hex`, `.bin`, `.map`) and `unimoc-native_sim` (the
+CI builds the drive for Jacobi and the simulation (workflow `build-firmware.yml`, one matrix row per target) and
+uploads them as the artifacts `unimoc-jacobi` (`.elf`, `.hex`, `.bin`, `.map`) and `unimoc-native_sim` (the
 executable in a `.tar.gz`, which keeps its executable bit) of the workflow run.
 A merged `develop` to `main` pull request attaches them to a GitHub release (see
 [release_plan.md](release_plan.md)).
@@ -237,7 +237,7 @@ calibration and `JSQR` writes of `Initialize()` meet the reference manual.
 | Extra registers | none | `unimoc.sim.*`, `uavcan.pub.sim_plant.*` |
 
 Kconfig: `CONFIG_UNIMOC_CYPHAL` (app `prj.conf`), `..._CAN_FD`, `..._CAN_BRS`
-(off on Jacobi and the Nucleo), `..._ARENA_SIZE` (libcanard heap, 24 KB), `..._LOG_BACKEND`
+(off on Jacobi), `..._ARENA_SIZE` (libcanard heap, 24 KB), `..._LOG_BACKEND`
 and `..._LOG_LEVEL` (log lines up to info as diagnostic records),
 `..._SLCAN` (native_sim); the traces have `CONFIG_UNIMOC_TRACE_BUFFER_BYTES`
 (8192), `..._VARS` (32) and `..._CHANNELS` (8). The simulation runs in real time
@@ -277,7 +277,7 @@ off after init (MOE = 0, idle level driven). The controller releases them with
 `Enable()`; `Disable()` and `Trip()` (overcurrent in the fast ISR, analog
 watchdog, runaway controller) switch them off, `Trip()` also latches a fault
 until `ClearFault()`. On the STM32H7 the external enable is the break input
-TIM1_BKIN (PE15 on Jacobi and the Nucleo, active low, internal pull-down):
+TIM1_BKIN (PE15 on Jacobi, active low, internal pull-down):
 open, it breaks in hardware, and `Enable()` fails while it is missing or a fault is latched.
 States: disabled, enabled, fault, blocked. The simulation mirrors this and
 offers `sim::SetExternalEnable()`.
@@ -285,11 +285,11 @@ offers `sim::SetExternalEnable()`.
 **Dead time.** `dead-time-ns` in the foc0 node (1 us on Jacobi, as in the
 legacy firmware of the 4850 power board: LM5109B gate drivers; to be tuned
 with the scope). Both power stages are designed for 200 ns: the Jacobi power
-stage, and the legacy 4850 power board is capable of it as well. The devicetree keeps 1 us until 200 ns is confirmed on the
+stage. The devicetree keeps 1 us until 200 ns is confirmed on the
 scope (shoot-through margin, switching edges at the full phase current).
 The factory `unimoc.control.dtc.dead_time` of the STM32H7 profile is
 `dead-time-ns`; identification M1 measures the effective value. The layer rounds it up to a DTG step
-(`hardware/stm32_dead_time.hpp`, 5 ns steps at 200 MHz up to 635 ns, coarser
+(`hardware/stm32_dead_time.hpp`, 4.2 ns steps at 240 MHz up to 529 ns, coarser
 above) and fails `Initialize()` if it is longer than the field can encode. Two parallel
 MOSFETs per switch would need roughly twice the value.
 
@@ -307,10 +307,11 @@ stays IDLE. While a run is active `RunOnce()` leaves for FAULT as soon as the
 stage is no longer enabled (trip, external break, e-stop), and
 `EnterFault()` calls `Disable()`. `tests/sim/overcurrent` covers these paths.
 
-## Cyphal on the NUCLEO-H743ZI (bench, 2026-11-09)
+## Cyphal on a NUCLEO-H743ZI (drive bench, 2026-11-09)
 
-First run of the drive application as a Cyphal node on a real board, with a
-TJA1051 module on FDCAN1 and a CAN FD USB adapter. The tests are
+First run of the drive application as a Cyphal node on a real board (a
+NUCLEO-H743ZI, which now runs the VDC only), with a TJA1051 module on FDCAN1
+and a CAN FD USB adapter. The tests are
 `tests/integration/cyphal_hw/` (manual, not in CI); its README has the bench
 setup, the wiring and the commands. What the bench showed:
 
@@ -361,40 +362,27 @@ setup, the wiring and the commands. What the bench showed:
 - **Seen once:** `can_mcan: Message lost on FIFO0` in the log on the classic-frame
   build right after boot; not seen with CAN FD.
 
-## Nucleo adapter bring-up (legacy 4850 power board)
+## Jacobi bring-up
 
-The Nucleo adapter (Tecnologic/unimoc_jacobi, branch `nucleo-adapter`,
-`nucleo_adapter/README.md`) puts the NUCLEO-H743ZI in place of the old
-STM32F730 logic board of the legacy 4850 power board. The pin map is the
-board overlay; the power board has three 2 mOhm shunts per phase (checked on
-the board 2026-11-10; the adapter README says two). Bring it up in stages and
-stop at the first one that fails:
+Bring Jacobi up in stages and stop at the first one that fails:
 
-1. **Adapter without the power board.** +3.3VA behind FB601 with a meter. CAN
-   over the TCAN334 of the adapter (JST GH, 120 ohm on JP501) instead of the
-   TJA1051 module: the hardware suite of `tests/integration/cyphal_hw` again,
-   then `test_bench_inputs.py --adapter-stage logic` (Vdc zero, NTC inputs open,
-   Hall code 7, J401 against the power stage state). The current inputs float
-   and latch a trip, as on the bare Nucleo.
-2. **PWM on the scope, still without the power board.** J401 closed, engage
-   with torque 0 (`--allow-engage`): the six outputs on J101, the 1 us dead
-   time, the centre alignment, the ADC trigger against the PWM centre; open
-   J401 while engaged: all outputs off at once. LM5109B VIH against the 3.3 V
-   levels (adapter README, point 1).
-3. **Power board on a bench supply, no motor.** Gate drivers on J601, the
-   DC link from a current-limited 24 V supply (the cart is a 24 V system,
-   nothing in it runs below). `test_bench_inputs.py --adapter-stage power --dc-link-volts
-   <meter>`: INA240 zero offsets within 25 counts of 2048, noise, Vdc against
-   the meter, the bridge NTC, no latched trip. Then the dead time at the
-   phase outputs.
+1. **Logic only, no motor.** The logic from a current-limited 24 V supply on
+   the DC link. CAN over the TCAN334 (120 ohm at both ends): the hardware
+   suite of `tests/integration/cyphal_hw`. The bench registers show what the
+   pins see: `unimoc.h7.adc.<signal>` (the raw 12-bit count of each foc0
+   channel, the last injected conversion), `unimoc.h7.external_enable` and
+   `unimoc.h7.hall_code` (`hardware/zephyr_stm32h7/bench_registers.cpp`);
+   the board inputs `unimoc.board.*` against a meter.
+2. **PWM on the scope, no motor.** `PWM_EN` fed, engage with torque 0
+   (`--allow-engage`): the six outputs, the dead time, the centre alignment,
+   the ADC trigger against the PWM centre (M8, `docs/hotpath_plan.md`);
+   `PWM_EN` removed while engaged: all outputs off at once.
+3. **Startup aid without the motor** (`docs/bring_up_guide.md`, phase 1):
+   the INA240 offsets and noise, Vdc against the meter, the gate supply.
 4. **Motor at 24 V.** Lower `unimoc.motor.limits.i_max` and the battery
-   currents first, then the startup aid and the identification (M1, M2),
-   then the closed loop; raise the limits only after that.
-
-The read-only bench registers of the STM32H7 platform show what the pins see:
-`unimoc.h7.adc.<signal>` (the raw 12-bit count of each foc0 channel, the last
-injected conversion), `unimoc.h7.external_enable` and `unimoc.h7.hall_code`
-(`hardware/zephyr_stm32h7/bench_registers.cpp`). Jacobi has them too.
+   currents first, then phase 2 of the startup aid and the identification
+   (M1, M2, M5, M4, M3), then the closed loop; raise the limits only after
+   that.
 
 ## Known issues
 
@@ -405,8 +393,8 @@ injected conversion), `unimoc.h7.external_enable` and `unimoc.h7.hall_code`
   of Jacobi are still to be checked on the board. A bus with classic-only
   adapters needs `CONFIG_UNIMOC_CYPHAL_CAN_FD=n`, which is not supported
   (plug-and-play never completed over classic frames).
-- The console and the log of Jacobi are on SEGGER RTT, those of the Nucleo on
-  the ST-LINK virtual COM port. USB and the shell are not used; USB returns
+- The console and the log of Jacobi are on SEGGER RTT, those of the VDC on the
+  NUCLEO-H743ZI on the ST-LINK virtual COM port. USB and the shell are not used; USB returns
   for DFU recovery.
 - The pytest scenario runs pytest with `-p no:platformdirs`
   (`apps/drive/testcase.yaml`): platformdirs 4.13 registers a pytest plugin, and on
@@ -416,29 +404,26 @@ injected conversion), `unimoc.h7.external_enable` and `unimoc.h7.hall_code`
   (`apps/drive/boards/native_sim_native_64.*`); the 32-bit `native_sim` build does
   not pick them up.
 - The Jacobi pins follow the drawn schematic (Tecnologic/unimoc_jacobi,
-  `docs/h743_logic_board.md`); the NUCLEO-H743ZI pins follow the
-  Nucleo adapter (branch `nucleo-adapter`). `PWM_EN` is the break input PE15
-  on both. Jacobi is not run on hardware yet.
-- Limits per board (foc0): `max-phase-current-amps` is the hard trip limit
-  (Jacobi 120 A of ±160 A sensing; the legacy 4850 board 60 A of about
-  ±124 A with an INA240A1), `max-motor-current-amps` the highest motor current
-  setting (100 A / 50 A), `dc-link-millivolts` the DC-link derate, trip and
-  maximum (45 / 48 / 50 V: both power stages have 60 V FETs). The analog
-  scaling takes `shunt-nano-ohm`, `current-amplifier-gain` and
-  `voltage-divider-ohms` (both boards INA240A1, gain 20), the battery current
-  limits `battery-current-amps` (drive, charge: Jacobi 45 / 20 A, the legacy
-  board 50 / 20 A).
+  `docs/h743_logic_board.md`). `PWM_EN` is the break input PE15. Jacobi is not
+  run on hardware yet.
+- Limits of Jacobi (foc0): `max-phase-current-amps` is the hard trip limit
+  (120 A of ±160 A sensing), `max-motor-current-amps` the highest motor
+  current setting (100 A), `dc-link-millivolts` the DC-link derate, trip and
+  maximum (45 / 48 / 50 V: 60 V FETs). The analog scaling takes
+  `shunt-nano-ohm`, `current-amplifier-gain` and `voltage-divider-ohms`
+  (INA240A1, gain 20), the battery current limits `battery-current-amps`
+  (drive, charge: 45 / 20 A).
 - Nothing watches the power stage after the startup run is DONE except the
   per-sample overcurrent trip; the hardware break still works. The board has no
   comparators on the current channels; the analog watchdog is not configured.
 - Settings persist through the Zephyr settings subsystem on ZMS
   (`hardware/zephyr_common/zephyr_settings_storage.cpp`): flash simulator on
   native_sim, the 256 KB `storage_partition` in flash bank 2 on the STM32H7.
-  Save, reload and factory reset run on the NUCLEO-H743ZI; the erase time, the
+  Save, reload and factory reset ran on the drive bench (NUCLEO-H743ZI); the erase time, the
   garbage collection and a power loss during a write are not checked.
 - The sim plant (`lib/sim`) has no ADC noise and no switching ripple; the sim
   checks logic and timing contract, not the time budget.
-- The control step runs on the Nucleo at 64 kHz without a late duty write
+- The control step ran on the drive bench (NUCLEO-H743ZI) at 64 kHz without a late duty write
   (outputs off); the PWM edges, the peak/valley detection and the
   ADC alignment are not checked on the scope yet.
 - The cymon traces sample at the end of the control cycle (`cymon::Device::Tick()`,

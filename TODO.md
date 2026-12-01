@@ -5,10 +5,10 @@ Only what is still to do. Decisions and how things work are in `docs/`
 `CHANGELOG.md`. Every section is in order of priority; the priority follows
 the path to the first drive of the cart on the 6S LiPo without a BMS.
 
-Hardware on the bench: a NUCLEO-H743ZI (timing, Cyphal, settings, firmware
-update; the 4850 power board through the Nucleo adapter in preparation).
-Jacobi is laid out (rev 0.3) but not built; Zuse and Drais are defined as
-devicetrees, their schematics are next.
+Hardware on the bench: the first Jacobi boards (rev 0.3, STM32H743 rev. V
+at 480 MHz) on a bench with two coupled hoverboard motors; a NUCLEO-H743ZI
+for the VDC until Zuse exists. Drais has its schematic (rev 0.1), Zuse its
+devicetree.
 
 ## Next, without hardware
 
@@ -79,40 +79,38 @@ In this order:
 
 In the order of the bench:
 
-1. **NUCLEO-H743ZI with the 4850 power board** through the Nucleo adapter
-   (`docs/zephyr_workflow.md`, "Nucleo adapter bring-up") on a
-   current-limited 24 V supply. The adapter README (unimoc_jacobi) still
-   says two shunts per phase: the power board has three.
+1. **Jacobi, logic and Cyphal** (`docs/zephyr_workflow.md`, "Jacobi
+   bring-up") on a current-limited 24 V supply: the 480 MHz clock tree
+   (the power stage refuses a rev. Y part), Cyphal (the TCAN334, the bit
+   timing), the board inputs (PWR_DET, +12P against a meter, the
+   accelerator and brake lever voltages, the 11k / 100n settling).
 2. **M8:** preload timing, start at ARR/2, peak/valley detection from `CNT`
    and the ADC alignment on the scope (outputs off), including a settings
-   restart; then M5 (Hall offset and map) and M4 (one revolution at the set
-   pole pairs, `docs/bring_up_guide.md`) and
-   the closed current loop.
-3. **Jacobi:** order and build it in parallel to the Nucleo bring-up (lead
-   time); Cyphal (the TCAN334, the bit timing), the board inputs (PWR_DET,
-   +12P against a meter, the accelerator and brake lever voltages, the
-   11k / 100n settling).
-4. **M0** with the flux observer and Hall fusion running.
-5. **Settings on the H7:** the flash stall during a save, the garbage
+   restart; the ADC sequences at the 15 MHz of rev. V (half the clock of
+   the Nucleo measurements) against the half period. Then M5 (Hall offset
+   and map) and M4 (one revolution at the set pole pairs,
+   `docs/bring_up_guide.md`) and the closed current loop.
+3. **M0** at 480 MHz with the flux observer and Hall fusion running.
+4. **Settings on the H7:** the flash stall during a save, the garbage
    collection and a power loss during a write (`docs/settings_plan.md`).
-6. **Trip while engaged** and the commissioning sequence in
+5. **Trip while engaged** and the commissioning sequence in
    `tests/integration/cyphal_hw/`.
-7. **Motor identification** on the board: the rotor alignment at each M1
+6. **Motor identification** on the board: the rotor alignment at each M1
    angle with a free shaft, the settle time, the M2 amplitude adaptation on a
    real winding; I7, the bench comparison (LCR meter, 4-wire R, a scope
    coast-down; the gate-driver idle levels for the coast).
-8. **Regenerative braking** on a dyno: the estimated speed in the limit (the
+7. **Regenerative braking** on a dyno: the estimated speed in the limit (the
    observer's torque model expects the shaft to slow; it settles within
    about 300 ms in the sim).
-9. **Bench with two coupled hoverboard motors**
+8. **Bench with two coupled hoverboard motors**
    (`docs/motor_thermal_plan.md` section 6): the R_s check, the heat run and
    the fit, the motor NTC of Jacobi.
-10. **CAN FD bus test** (system plan, phase C2): a cart-length harness, 1/4
+9. **CAN FD bus test** (system plan, phase C2): a cart-length harness, 1/4
     and 1/2 Mbit/s, bus load and latency at 250 and 500 Hz; choose the bit
     rate and the cycle rate.
-11. **Undervoltage derating on the real pack:** the 6S LiPo under load, the
+10. **Undervoltage derating on the real pack:** the 6S LiPo under load, the
     thresholds against the sag at full current.
-12. **No battery on the bench:** the logic start-up of Jacobi on a slowly
+11. **No battery on the bench:** the logic start-up of Jacobi on a slowly
     rising supply (restart loop, brown-out level), the generator with a
     hoverboard motor (short-circuit current, flying start).
 
@@ -207,9 +205,5 @@ In the order of the bench:
 - **Release v0.6.0** from `develop`: the pedal control with gears, the
   planned moves, the undervoltage derating and `DriveStatus.0.3` wait since
   v0.5.0; it also tests the release key in CI.
-- Add the check `firmware / firmware (nucleo_h743zi)` of
-  `build-firmware.yml` to the required checks of the `develop` ruleset (the
-  ruleset requires the `jacobi` and `sim` builds only), and the VDC builds
-  once they are in the workflow.
 - Lower the unit escapes of `src/drive/drive_node.cpp` (41) and
   `src/vdc/vdc_node.cpp` (35) with typed register and DSDL helpers.

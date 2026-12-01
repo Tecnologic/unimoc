@@ -39,8 +39,7 @@ tests and all firmware builds (`build-firmware.yml`, one matrix row per
 target) passed, its `release` job creates the tag `vX.Y.Z` on that commit
 and the GitHub release with:
 
-- every build, named `unimoc-<target>-<version>.<ext>`: Jacobi and the
-  NUCLEO-H743ZI with MCUboot (`.elf`, `.hex`, `.bin`, `.map`, the
+- every build, named `unimoc-<target>-<version>.<ext>`: Jacobi with MCUboot (`.elf`, `.hex`, `.bin`, `.map`, the
   bootloader, the signed image and the `-update.bin` that
   `BEGIN_SOFTWARE_UPDATE` downloads), the simulation as a `.tar.gz`; a new
   board is one more matrix row;
@@ -58,7 +57,6 @@ direct push to `main` only runs CI. Runs on `main` are never cancelled.
   update").
 - `develop`: squash only, linear history, bypass for the owner of
   `RELEASE_TOKEN`; required checks `twister`, `firmware / firmware (jacobi)`,
-  `firmware / firmware (nucleo_h743zi)`, `firmware / firmware (sim)` and
-  `conventional-title`.
+  `firmware / firmware (sim)` and `conventional-title`.
 - `main`: merge commits only (no linear-history rule), the same required
   checks except `conventional-title`.

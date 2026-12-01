@@ -36,8 +36,8 @@ using TrafficCounterCallback = uint32_t (*)() noexcept;
  *  - ERROR is on while a power stage fault is latched, and flashes at 5 Hz
  *    for two seconds after the overload counter has risen (high load warning).
  *  - CAN is lit for every 100 ms tick in which a Cyphal/CAN frame was received or sent. If the
- *    alias names the RUN pin (NUCLEO-H743ZI), the RUN LED blinks at 5 Hz for half a second after each frame
- * instead.
+ *    alias names the RUN pin (a board with one LED), the RUN LED blinks at 5 Hz for half a second
+ *    after each frame instead.
  *
  * @param overload_counter Counter polled for the high load warning.
  * @param traffic_counter Counter polled for the CAN traffic LED.
