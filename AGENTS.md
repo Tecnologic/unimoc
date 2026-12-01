@@ -87,7 +87,7 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
   all: `scripts/release_version.py` writes every `apps/*/VERSION`.
 - `boards/unimoc/jacobi/` is the Jacobi board definition (board
   `unimoc_jacobi`, STM32H743VIT6, the H7 redesign of the hardware_4850 logic
-  board, `docs/drive4850_h7_plan.md`). `unimoc_jacobi.dts` (node `foc0`)
+  board, `docs/jacobi_plan.md`). `unimoc_jacobi.dts` (node `foc0`)
   holds the pinout, timers, ADC trigger, dead time, and sample times.
   `boards/unimoc/zuse/` (`unimoc_zuse`, the VDC board, STM32H743VIT6) and
   `boards/unimoc/drais/` (`unimoc_drais`, the pedal unit, STM32G473CBT6) hold

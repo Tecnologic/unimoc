@@ -82,7 +82,7 @@ for 24 V and where the nodes sit) are in `docs/cart_mechanics_plan.md`.
 | Message size | Every message fits in **one CAN FD frame** (at most 63 bytes payload). | No multi-frame transfers in the control loop; a later move to UDP or SPE only swaps the transport. |
 | Single Pair Ethernet | Later option, not in the first cart (section 6.5). | The Zephyr drivers and the Cyphal/UDP library are young. |
 | Simulation and PC transport | Cyphal/CAN-FD as well: `native_sim` on SocketCAN `vcan` or slcan pseudo terminals, PC tools on a USB CAN FD adapter (section 6.4). | One transport everywhere; the simulation tests the transport of the cart. |
-| Drive MCU | **STM32H743VIT6** on Jacobi (`docs/drive4850_h7_plan.md`). | Three ADCs for simultaneous phase currents, FDCAN, TIM1/TIM8, 2 MB dual-bank flash for the firmware update, headroom for the control step on every sample. The 512 KB STM32G4 parts were not available, and 128 KB does not hold the drive firmware. |
+| Drive MCU | **STM32H743VIT6** on Jacobi (`docs/jacobi_plan.md`). | Three ADCs for simultaneous phase currents, FDCAN, TIM1/TIM8, 2 MB dual-bank flash for the firmware update, headroom for the control step on every sample. The 512 KB STM32G4 parts were not available, and 128 KB does not hold the drive firmware. |
 | VDC firmware | **In this repository**, as a second Zephyr application (`apps/vdc/`) with a portable `lib/vehicle/`. The MCU is an STM32H7 (section 5.3, board Zuse); a Raspberry Pi or an ESP32-P4 are out, they do not run this repository's Zephyr build. | One toolchain, one CI, shared libraries and DSDL, the whole cart in the simulation. |
 | Cyphal/serial | A lean own transport in `lib/cyphal` (single-frame transfers, COBS, CRC-32C) for the display on RS-485 (`docs/zuse_plan.md` section 4.2). | No maintained C implementation (libserard); the display (ESP32-S3) has no CAN FD. |
 | USB | Firmware update (DFU) recovery only. No console, no shell: the bench log is on RTT and goes out as `uavcan.diagnostic.Record`. | One operating interface; USB stays the recovery path. |
@@ -127,7 +127,7 @@ section 6).
 
 The 36 V / 45 A drive with its own logic and power board
 ([Tecnologic/unimoc_jacobi](https://github.com/Tecnologic/unimoc_jacobi);
-the firmware side in `docs/drive4850_h7_plan.md`): TIM1 for the phases with
+the firmware side in `docs/jacobi_plan.md`): TIM1 for the phases with
 the break input, one phase current per ADC for simultaneous sampling with
 INA240A1 inline amplifiers, phase voltage taps, FDCAN1 with a TCAN334, USB,
 SWD, Hall and temperature inputs, settings in the MCU flash. The board
@@ -710,7 +710,7 @@ Not a safety concept; a list of what one must cover.
 ## 12. Open Questions
 
 1. **Jacobi:** the silicon revision of the bought parts, the points of
-   `docs/drive4850_h7_plan.md` section 6.
+   `docs/jacobi_plan.md` section 6.
 2. **Bit rates and cycle rate:** 1/4 or 1/2 Mbit/s, 250 or 500 Hz; from the
    bus test C2.
 3. **BMS board (Volta):** planned in

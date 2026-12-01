@@ -33,5 +33,5 @@ scenarios are in `testcase.yaml` (`unimoc.app.drive.*`).
 - The drive's functions: [`docs/drive_reference.md`](../../docs/drive_reference.md).
 - The bus interface and the registers: [`docs/cyphal_interface.md`](../../docs/cyphal_interface.md).
 - Commissioning: [`docs/bring_up_guide.md`](../../docs/bring_up_guide.md).
-- Hot path: [`docs/hotpath_plan.md`](../../docs/hotpath_plan.md); Jacobi: [`docs/drive4850_h7_plan.md`](../../docs/drive4850_h7_plan.md).
+- Hot path: [`docs/hotpath_plan.md`](../../docs/hotpath_plan.md); Jacobi: [`docs/jacobi_plan.md`](../../docs/jacobi_plan.md).
 - Build, flash, bootloader and bench: [`docs/zephyr_workflow.md`](../../docs/zephyr_workflow.md).

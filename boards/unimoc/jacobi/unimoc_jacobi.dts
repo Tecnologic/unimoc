@@ -2,7 +2,7 @@
  * UNIMOC Jacobi: 36 V / 45 A drive, STM32H743VIT6 (LQFP100, 2 MB flash).
  *
  * The H7 redesign of the hardware_4850 logic board with its own power board
- * (docs/drive4850_h7_plan.md, schematic and layout in Tecnologic/unimoc_jacobi),
+ * (docs/jacobi_plan.md, schematic and layout in Tecnologic/unimoc_jacobi),
  * without the fourth half bridge. The pins follow the released schematic and
  * the PCB layout rev 0.3 (docs/h743_logic_board.md there, section 5).
  * Not run on hardware.

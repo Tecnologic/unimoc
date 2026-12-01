@@ -865,7 +865,7 @@ struct NvmSettings {
   /// Register: `unimoc.ebike.torque_offset`
   unit::Torque ebike_torque_offset;
 
-  // Accelerator and brake lever of the board (docs/drive4850_h7_plan.md, section 3): a local torque
+  // Accelerator and brake lever of the board (docs/jacobi_plan.md, section 3): a local torque
   // setpoint for drives without the e-bike.
 
   /// 0 off, 1 accelerator (throttle), 2 accelerator and brake lever. Ignored in the e-bike build and on a
