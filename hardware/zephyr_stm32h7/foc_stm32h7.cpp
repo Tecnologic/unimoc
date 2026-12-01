@@ -78,11 +78,14 @@ constexpr uint32_t kMasterMode2Oc4Oc6Rising = TIM_CR2_MMS2_3 | TIM_CR2_MMS2_2;
 constexpr uint32_t kRepetitionPeakOnly = 1U;
 constexpr uint32_t kRepetitionEveryBoundary = 0U;
 
-// ADC clock: asynchronous from the kernel clock (pll2_p_ck) with PRESC = /4.
-// Rev. Y allows 36 MHz; rev. V halves the clock internally once more.
-constexpr uint32_t kAdcPrescalerCode = 2U;  // PRESC = 0b0010: divided by 4
+// ADC clock: asynchronous from the kernel clock (pll2_p_ck). The conversion
+// clock is the kernel clock / 4 on both silicon revisions: PRESC = /4 on
+// rev. Y (36 MHz limit); rev. V halves its input once more, so PRESC = /2
+// there (50 MHz limit after its divider).
 constexpr uint32_t kAdcClockHz = kAdcKernelClockHz / 4U;
 static_assert(kAdcClockHz <= 36'000'000U, "ADC clock above the rev. Y limit");
+constexpr uint32_t kAdcPrescalerRevisionY = 2U;  // PRESC = 0b0010: divided by 4
+constexpr uint32_t kAdcPrescalerRevisionV = 1U;  // PRESC = 0b0001: divided by 2, then by 2 inside
 
 // Silicon revisions (DBGMCU_IDCODE REV_ID).
 constexpr uint32_t kRevisionY = 0x1003U;
@@ -188,7 +191,7 @@ uint32_t BoostBits() noexcept {
   if (IsRevisionY()) {
     return (kAdcClockHz > 20'000'000U) ? ADC_CR_BOOST_0 : 0U;
   }
-  constexpr uint32_t kHalf = kAdcClockHz / 2U;
+  constexpr uint32_t kHalf = kAdcClockHz;  // the clock after the internal divider
   if (kHalf <= 6'250'000U) {
     return 0U;
   }
@@ -226,8 +229,8 @@ bool InitAdcClocks() noexcept {
     }
   }
   for (ADC_Common_TypeDef* common : {ADC12_COMMON, ADC3_COMMON}) {
-    common->CCR =
-        (common->CCR & ~(ADC_CCR_CKMODE | ADC_CCR_PRESC)) | (kAdcPrescalerCode << ADC_CCR_PRESC_Pos);
+    common->CCR = (common->CCR & ~(ADC_CCR_CKMODE | ADC_CCR_PRESC)) |
+                  ((IsRevisionY() ? kAdcPrescalerRevisionY : kAdcPrescalerRevisionV) << ADC_CCR_PRESC_Pos);
   }
   return true;
 }
@@ -582,7 +585,7 @@ PowerStageState GetPowerStageState() noexcept {
 
 uint32_t TimerClockFrequency() noexcept { return kTimerClockHz; }
 
-uint32_t AdcClockFrequency() noexcept { return IsRevisionY() ? kAdcClockHz : kAdcClockHz / 2U; }
+uint32_t AdcClockFrequency() noexcept { return kAdcClockHz; }
 
 uint32_t TimerAutoReload() noexcept { return g_auto_reload; }
 

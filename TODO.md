@@ -86,8 +86,9 @@ In the order of the bench:
    accelerator and brake lever voltages, the 11k / 100n settling).
 2. **M8:** preload timing, start at ARR/2, peak/valley detection from `CNT`
    and the ADC alignment on the scope (outputs off), including a settings
-   restart; the ADC sequences at the 15 MHz of rev. V (half the clock of
-   the Nucleo measurements) against the half period. Then M5 (Hall offset
+   restart; the ADC at 30 MHz on rev. V (PRESC /2 and the internal /2, as
+   fast as on the Nucleo measurements) and its sequences against the half
+   period. Then M5 (Hall offset
    and map) and M4 (one revolution at the set pole pairs,
    `docs/bring_up_guide.md`) and the closed current loop.
 3. **M0** at 480 MHz with the flux observer and Hall fusion running.

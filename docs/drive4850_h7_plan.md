@@ -99,8 +99,9 @@ bench board of the VDC.
 
 - Clock: Jacobi carries rev. V parts: 20 MHz HSE / 5 x 240 / 2 = 480 MHz
   core (VCO 960 MHz, VOS0 with the LDO), HCLK 240 MHz, APB 120 MHz, TIM1
-  240 MHz; ADC kernel clock PLL2 P 120 MHz / 4 = 30 MHz (rev. V halves it
-  internally once more: 15 MHz); FDCAN1 from PLL2 Q (80 MHz). A rev. Y part
+  240 MHz; ADC conversion clock 30 MHz from PLL2 P 120 MHz (PRESC /2 and
+  the internal /2 of rev. V; PRESC /4 on rev. Y, as on the Nucleo
+  measurements); FDCAN1 from PLL2 Q (80 MHz). A rev. Y part
   is out of its rating at 480 MHz: the platform refuses to start the power
   stage on one (`foc_stm32h7::Initialize()`).
 - Platform (binding `unimoc,foc-stm32h7`): the H7 ADC driver (asynchronous

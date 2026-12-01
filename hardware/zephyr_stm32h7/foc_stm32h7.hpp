@@ -118,7 +118,7 @@ void PowerStageClearFault() noexcept;
 
 [[nodiscard]] uint32_t TimerClockFrequency() noexcept;
 
-/// Clock of the ADC conversions in Hz: the prescaled kernel clock, halved once more on rev. V.
+/// Clock of the ADC conversions in Hz: the kernel clock / 4 on both silicon revisions.
 [[nodiscard]] uint32_t AdcClockFrequency() noexcept;
 
 /// Auto-reload value of the running timer (full scale of the duty compare values).

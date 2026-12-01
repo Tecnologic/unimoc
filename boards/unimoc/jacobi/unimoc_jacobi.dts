@@ -137,7 +137,7 @@
 				   "ic", "vc", "vdc", "accelerator";
 
 		/*
-		 * ADC clock cycles at 30 MHz (pll2_p 120 MHz / 4). Currents and phase
+		 * ADC clock cycles at 30 MHz (pll2_p 120 MHz / 2, halved inside rev. V). Currents and phase
 		 * voltages behind their RC filters (above), Vdc and +12P through 4k7 / 10n, the
 		 * accelerator and brake through 11k / 100n: short, the filter capacitors
 		 * charge the sample capacitor. NTCs: longer. ADC1 stays the longest
