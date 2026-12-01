@@ -41,10 +41,10 @@ HallSweep Sweep(const Angle offset, const Angle lag, const bool swapped = false)
     if (!swapped) {
       return kCode;
     }
-    const auto kB = static_cast<uint8_t>((kCode >> 1U) & 1U);
-    const auto kC = static_cast<uint8_t>((kCode >> 2U) & 1U);
-    return static_cast<uint8_t>((kCode & 1U) | static_cast<uint8_t>(kC << 1U) |
-                                static_cast<uint8_t>(kB << 2U));
+    const auto kHallB = static_cast<uint8_t>((kCode >> 1U) & 1U);
+    const auto kHallC = static_cast<uint8_t>((kCode >> 2U) & 1U);
+    return static_cast<uint8_t>((kCode & 1U) | static_cast<uint8_t>(kHallC << 1U) |
+                                static_cast<uint8_t>(kHallB << 2U));
   };
   for (std::size_t edge = 1U; edge <= 12U; ++edge) {
     // The rotor reaches the boundary `edge` when the field is the lag ahead.

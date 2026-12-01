@@ -119,15 +119,15 @@ class HallSweep {
     result.reversed = wrong_order_ > edges_;
     std::array<unit::Angle, kDirections> mean{};
     bool complete = true;
-    for (std::size_t d = 0U; d < kDirections; ++d) {
+    for (std::size_t direction = 0U; direction < kDirections; ++direction) {
       unit::Ratio sin_sum{};
       unit::Ratio cos_sum{};
-      for (const Boundary& boundary : boundaries_[d]) {
+      for (const Boundary& boundary : boundaries_[direction]) {
         complete = complete && boundary.count > 0U;
         sin_sum = sin_sum + boundary.sin;
         cos_sum = cos_sum + boundary.cos;
       }
-      mean[d] = observer::Atan2(sin_sum, cos_sum);
+      mean[direction] = observer::Atan2(sin_sum, cos_sum);
     }
     if (!complete) {
       return result;
@@ -135,10 +135,10 @@ class HallSweep {
     const unit::Angle kHalfDifference = observer::WrapAngle(mean[0] - mean[1]) * 0.5F;
     result.offset = observer::WrapAngle(mean[1] + kHalfDifference);
     result.lag = kHalfDifference;
-    for (std::size_t d = 0U; d < kDirections; ++d) {
-      for (const Boundary& boundary : boundaries_[d]) {
+    for (std::size_t direction = 0U; direction < kDirections; ++direction) {
+      for (const Boundary& boundary : boundaries_[direction]) {
         const unit::Angle kDeviation =
-            unit::Abs(observer::WrapAngle(observer::Atan2(boundary.sin, boundary.cos) - mean[d]));
+            unit::Abs(observer::WrapAngle(observer::Atan2(boundary.sin, boundary.cos) - mean[direction]));
         result.deviation = unit::Max(result.deviation, kDeviation);
       }
     }

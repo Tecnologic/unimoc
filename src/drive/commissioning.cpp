@@ -212,6 +212,31 @@ uint8_t IdentificationStateOf(const identification::Status& status) noexcept {
   }
 }
 
+/// The result registers' values: the register boundary, real32 in base units, NaN until measured.
+std::array<float, kIdentifyRegisters.size()> ResultValues(const identification::Results& results) noexcept {
+  const float kNan = std::numeric_limits<float>::quiet_NaN();
+  const bool kResistance = results.resistance_valid;
+  const bool kInductance = results.inductance_valid;
+  const bool kFlux = results.flux_valid;
+  const bool kHall = results.hall_measured;
+  const float kReversed = results.hall_reversed ? 1.0F : 0.0F;
+  return {
+      kResistance ? results.resistance.Value() : kNan,
+      kResistance ? results.dead_time.Value() : kNan,
+      kResistance ? results.dead_time_voltage.Value() : kNan,
+      kInductance ? results.l_d.Value() : kNan,
+      kInductance ? results.l_q.Value() : kNan,
+      kInductance ? results.l_mean.Value() : kNan,
+      kInductance ? results.resistance_ac.Value() : kNan,
+      kFlux ? results.flux_pm.Value() : kNan,
+      kFlux ? results.flux_spread.Value() : kNan,
+      results.hall_valid ? results.hall_offset.Value() : kNan,
+      kHall ? results.hall_deviation.Value() : kNan,
+      kHall ? results.hall_lag.Value() : kNan,
+      kHall ? kReversed : kNan,
+  };
+}
+
 /// The measurements of a START_IDENTIFICATION parameter: "M1", "M2", "M3", "M5" or a list such as "M1,M2,M3";
 /// empty: the standstill measurements M1 and M2 (M3 spins the motor, so only on request).
 std::optional<uint8_t> Measurements(std::string_view text) noexcept {
@@ -449,29 +474,7 @@ cyphal::RegisterFlags Commissioning::Read(const std::size_t index,
     return {false, false};
   }
   if (index > 0U) {
-    // The register boundary of the results: real32 in base units, NaN until measured.
-    const identification::Results& results = identification_->GetResults();
-    const float kNan = std::numeric_limits<float>::quiet_NaN();
-    const bool kResistance = results.resistance_valid;
-    const bool kInductance = results.inductance_valid;
-    const bool kFlux = results.flux_valid;
-    const bool kHall = results.hall_measured;
-    const std::array<float, kIdentifyRegisters.size()> kValues{
-        kResistance ? results.resistance.Value() : kNan,
-        kResistance ? results.dead_time.Value() : kNan,
-        kResistance ? results.dead_time_voltage.Value() : kNan,
-        kInductance ? results.l_d.Value() : kNan,
-        kInductance ? results.l_q.Value() : kNan,
-        kInductance ? results.l_mean.Value() : kNan,
-        kInductance ? results.resistance_ac.Value() : kNan,
-        kFlux ? results.flux_pm.Value() : kNan,
-        kFlux ? results.flux_spread.Value() : kNan,
-        results.hall_valid ? results.hall_offset.Value() : kNan,
-        kHall ? results.hall_deviation.Value() : kNan,
-        kHall ? results.hall_lag.Value() : kNan,
-        kHall ? (results.hall_reversed ? 1.0F : 0.0F) : kNan,
-    };
-    cyphal::SetReal32(value, kValues[index - 1U]);
+    cyphal::SetReal32(value, ResultValues(identification_->GetResults())[index - 1U]);
     return {false, false};
   }
   uavcan_register_Value_1_0_select_natural8_(&value);
