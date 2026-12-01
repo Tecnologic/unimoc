@@ -6,7 +6,7 @@
  *    \____/_/ |_/___/_/  /_/\____/\____/
  *
  *    @file motor_identification.hpp
- *    @brief Motor identification FSM: stator resistance, dead time, L_d, L_q and psi_PM.
+ *    @brief Motor identification FSM: stator resistance, dead time, L_d, L_q, psi_PM and the Hall offset.
  *
  *    SPDX-License-Identifier: Apache-2.0
  *
@@ -35,6 +35,7 @@ enum class Step : uint8_t {
   kDone = 4,         ///< All requested measurements ended; the results are valid.
   kFault = 5,        ///< Ended early: aborted, an emergency stop, a trip or a lost enable.
   kFluxLinkage = 6,  ///< M3: psi_PM by a coast-down (shaft free; after DONE and FAULT, a later step).
+  kHall = 7,         ///< M5: Hall offset and order by a forced rotation (shaft free, before M3).
 };
 
 /// The measurements a run takes (bits of the START_IDENTIFICATION parameter).
@@ -42,6 +43,7 @@ enum Measurement : uint8_t {
   kMeasureResistance = 1U << 0U,   ///< "M1"
   kMeasureInductance = 1U << 1U,   ///< "M2"
   kMeasureFluxLinkage = 1U << 2U,  ///< "M3" (spins the motor: only on request)
+  kMeasureHall = 1U << 3U,         ///< "M5" (turns the motor slowly: only on request)
 };
 
 /// Why a run ended in Step::kFault (the fault of the commissioning status message).
@@ -85,6 +87,13 @@ struct Results {
   unit::Ratio flux_spread;          ///< Largest relative deviation of a period's psi from the mean.
   unit::AngularVelocity coast_speed;  ///< Electrical speed at the start of the coast.
   uint32_t flux_periods{0U};          ///< Electrical periods in the result.
+  bool hall_measured{false};          ///< M5 saw Hall edges.
+  bool hall_valid{false};             ///< M5 passed: the offset is usable.
+  bool hall_reversed{false};          ///< M5: the codes run against the field (swapped lines or phases).
+  unit::Angle hall_offset;  ///< Electrical angle at which Hall A rises (`unimoc.observer.hall.offset`).
+  unit::Angle hall_lag;     ///< Load angle of the rotor behind the field (half the directions' difference).
+  unit::Angle hall_deviation;  ///< Largest deviation of a sector boundary from the 60 degree grid.
+  uint32_t hall_edges{0U};     ///< Edges in the right order.
 };
 
 /// State of the run for the commissioning status message.
@@ -129,6 +138,17 @@ struct Status {
  *   the frequency from the zero crossings. It passes with at least three
  *   periods within 3 % of their mean. It needs a platform with a
  *   phase-voltage sense.
+ *
+ * - M5 (shaft free, only on request, before M3; one confirmation for both)
+ *   aligns the rotor with a d current of 30 % of the limit and turns the
+ *   field at two electrical revolutions per second, forward then backward,
+ *   two revolutions each, reached by a ramp of 0.5 s (a step of the speed
+ *   leaves the rotor swinging about the field) and 0.25 s to settle. The observer
+ *   records every Hall edge against the forced angle (HallSweep): the mean of
+ *   both directions is the offset (the rotor's lag cancels). It passes when
+ *   every boundary was seen both ways within 10 degrees of the 60 degree
+ *   grid; a code sequence against the field (swapped Hall lines or phases)
+ *   is reported and fails.
  *
  * The outputs are released by the run and never while the drive is engaged;
  * a trip, a lost enable, the abort command or the emergency stop end it with
@@ -181,6 +201,16 @@ class MotorIdentification {
   /// Fewest periods and their spread that pass M3.
   static constexpr uint32_t kMinFluxPeriods = 3U;
   static constexpr unit::Ratio kFluxSpreadTolerance = unit::operator""_ratio(0.03L);
+  /// d current of M5, as a fraction of the motor current limit.
+  static constexpr float kHallCurrent = 0.3F;
+  /// Speed of the M5 field [electrical revolutions per second].
+  static constexpr float kHallRevolutionsPerSecond = 2.0F;
+  /// Revolutions of M5 recorded per direction.
+  static constexpr float kHallRevolutions = 2.0F;
+  /// Time of the speed ramp of M5 (from standstill, and through zero to the other direction) [s],
+  /// and the time at the speed before the recording.
+  static constexpr float kHallRampSeconds = 0.5F;
+  static constexpr float kHallSettleSeconds = 0.25F;
 
   /**
    * @param isr Current-control ISR; must outlive the FSM.
@@ -232,14 +262,19 @@ class MotorIdentification {
  private:
   /// What the present measurement window is for.
   enum class Phase : uint8_t {
-    kBias,           ///< M2: the PI sets up the d bias; the result is ignored.
-    kSettle,         ///< Waits for the controller and the rotor; the result is ignored.
-    kMeasure,        ///< The window is the measurement of the operating point.
-    kWaitShaftFree,  ///< M3: outputs on at zero current until the operator confirms a free shaft.
-    kAlign,          ///< M3: the q current at a fixed angle aligns the rotor.
-    kRamp,           ///< M3: the forced angle ramps up at the q current.
-    kHold,           ///< M3: the spin-up speed holds.
-    kCoast,          ///< M3: the outputs are open, the coast-down meter runs.
+    kBias,               ///< M2: the PI sets up the d bias; the result is ignored.
+    kSettle,             ///< Waits for the controller and the rotor; the result is ignored.
+    kMeasure,            ///< The window is the measurement of the operating point.
+    kWaitShaftFree,      ///< M3: outputs on at zero current until the operator confirms a free shaft.
+    kAlign,              ///< M3: the q current at a fixed angle aligns the rotor.
+    kRamp,               ///< M3: the forced angle ramps up at the q current.
+    kHold,               ///< M3: the spin-up speed holds.
+    kCoast,              ///< M3: the outputs are open, the coast-down meter runs.
+    kHallAlign,          ///< M5: the d current at angle 0 aligns the rotor.
+    kHallForwardRunIn,   ///< M5: the field turns forward, the rotor settles.
+    kHallForward,        ///< M5: forward, the edges are recorded.
+    kHallBackwardRunIn,  ///< M5: the field turns backward, the rotor settles.
+    kHallBackward,       ///< M5: backward, the edges are recorded.
   };
 
   void Finish(Step step, Fault fault) noexcept;
@@ -249,7 +284,22 @@ class MotorIdentification {
   void OnInductanceWindow(const current_control::IdentificationWindowResult& window) noexcept;
   void FinishResistance() noexcept;
   void FinishInductance() noexcept;
-  void StartFluxLinkage() noexcept;
+  void StartShaftFree() noexcept;
+  void StartFluxSpin() noexcept;
+  void StartHall() noexcept;
+  void RunHall() noexcept;
+  void FinishHall() noexcept;
+  void DriveHall(unit::Angle angle,
+                 unit::AngularVelocity speed,
+                 unit::AngularAcceleration acceleration) noexcept;
+  /// Control cycles of @p duration.
+  [[nodiscard]] uint32_t HallCycles(unit::Time duration) const noexcept;
+  /// M5: after the speed ramp of a run-in, holds the speed and waits to settle; false once settled.
+  [[nodiscard]] bool SettleHallRamp() noexcept;
+  /// Electrical speed of the M5 field.
+  [[nodiscard]] static unit::AngularVelocity HallSpeed() noexcept;
+  /// Ends the run with the fault of a lost power stage (trip, overcurrent, enable).
+  void FinishLostEnable() noexcept;
   void RunFluxLinkage() noexcept;
   void OnSpinUpWindow(const current_control::IdentificationWindowResult& window) noexcept;
   void StartCoast() noexcept;
@@ -277,6 +327,7 @@ class MotorIdentification {
   unit::AngularVelocity speed_limit_;
   uint8_t spin_up_hits_{0U};       ///< M3: windows in a row at the back-EMF target.
   uint32_t coast_generation_{0U};  ///< M3: SlowUpdate::StartCoast() of the running coast.
+  uint32_t hall_generation_{0U};   ///< M5: SlowUpdate::StartHallSweep() of the running sweep.
   bool started_{false};
   Fault fault_{Fault::kNone};
   uint32_t passed_{0U};

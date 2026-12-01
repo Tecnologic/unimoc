@@ -200,7 +200,11 @@ Both end with p in the results; apply writes `unimoc.motor.pole_pairs`.
 ### 4.5 M5: Hall offset and order (shaft free)
 
 - A slow forced rotation (2 electrical revolutions per second), d current at
-  30 % of the limit, forward then backward, two revolutions each way.
+  30 % of the limit, forward then backward, two revolutions each way. The
+  speed is reached by a ramp (0.5 s) and held 0.25 s before the recording:
+  a step of the speed leaves the rotor swinging about the field (the d
+  current is a spring without damping), which scattered the edges by more
+  than 10 degrees in the simulation; with the ramp they stay within 3.
 - The Hall events with their timestamps against the forced angle: the six
   edge angles of each direction; the mean of both directions cancels the lag
   of the rotor behind the forced angle. `hall.offset` follows; the order of
@@ -423,7 +427,7 @@ status|apply]` is the same at the terminal.
 | I1 | M1 R_s and dead-time voltage; dead time in the sim inverter | I0 |
 | I2 | M2 L_d, L_q | I0 |
 | I3 | Phase voltages in the sample (`CurrentSample::phase_voltages`, STM32H7 and sim plant with open outputs) and M3 psi by coast-down; open: their calibration in the startup aid's DUTY_FORCE steps | I0 |
-| I4 | M4 pole pairs (measured, entered and checked); M5 Hall offset | I0 (the forced rotation) |
+| I4 | M4 pole pairs (measured, entered and checked); M5 Hall offset (built) | I0 (the forced rotation) |
 | I5 | M6 J and friction (the coast of M3, the torque steps) | I3 |
 | I6 | M7 derived gains; review, approval and apply in cypilot; profile | I1 .. I5 |
 | I7 | Bench: the hoverboard motor (data sheet values) and the 4850 motor; compare with an LCR meter (L), a 4-wire measurement (R), a coast-down on the scope (psi) | board access |
@@ -457,13 +461,22 @@ status|apply]` is the same at the terminal.
   t_dead = 3/4 U_dt / (V_dc f_pwm) (`unimoc.identify.result.dead_time`, the
   unit of `unimoc.control.dtc.dead_time`). The sim inverter has the dead time
   (`InverterParameters::dead_time`, d - sign(i) t_dead f_pwm per phase).
-- **Bus:** START_IDENTIFICATION with `M1`, `M2`, `M3` or a list; CONTINUE
-  `shaft-free` for M3; ABORT; the status message with procedure
+- **M5 (built ahead of M4):** step 7, after the standstill measurements and
+  before M3 (one confirmation "shaft-free" for both). `SlowUpdate` records
+  every Hall edge of the platform's queue against the forced angle of the
+  cycle while `StartHallSweep()` runs (`identification::HallSweep`,
+  `lib/motor_control/src/hall_sweep.hpp`: unit vectors per sector boundary
+  and direction); the FSM pauses the recording while the field turns
+  round. Results `unimoc.identify.result.hall_offset`, `.hall_deviation`,
+  `.hall_lag`, `.hall_reversed`. The simulation can swap Hall B and C
+  (`sim::SetHallLinesSwapped()`).
+- **Bus:** START_IDENTIFICATION with `M1`, `M2`, `M3`, `M5` or a list; CONTINUE
+  `shaft-free` for M5 and M3; ABORT; the status message with procedure
   IDENTIFICATION; the result registers `unimoc.identify.result.*`
   ([`bring_up_guide.md`](bring_up_guide.md)).
 - **Open:** the cypilot card and `cypilot-ctl identify` (cypilot repository),
   APPLY_IDENTIFICATION and the derived gains (I6), the saturation option of
-  M2, I4 and I5, and the board: the shaft moves when the rotor aligns at the
+  M2, M4 and I5, and the board: the shaft moves when the rotor aligns at the
   first level of each M1 angle (the sim test holds the shaft); the settle time
   is five L/R of the present settings, at least 20 ms.
 

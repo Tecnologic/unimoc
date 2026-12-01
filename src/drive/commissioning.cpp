@@ -117,7 +117,7 @@ struct IdentifyRegister {
   const char* name{nullptr};
   cyphal::RegisterDescription description;
 };
-constexpr std::array<IdentifyRegister, 9> kIdentifyRegisters{{
+constexpr std::array<IdentifyRegister, 13> kIdentifyRegisters{{
     {cyphal::reg::kIdentifyResultR,
      {"Ohm",
       -kInf,
@@ -168,6 +168,30 @@ constexpr std::array<IdentifyRegister, 9> kIdentifyRegisters{{
       kInf,
       cyphal::RegisterEffect::kImmediate,
       "Largest relative deviation of one M3 period from the mean (passes within 0.03)"}},
+    {cyphal::reg::kIdentifyResultHallOffset,
+     {"rad",
+      -kInf,
+      kInf,
+      cyphal::RegisterEffect::kImmediate,
+      "Measured Hall offset (M5), for unimoc.observer.hall.offset; NaN: not measured or failed"}},
+    {cyphal::reg::kIdentifyResultHallDeviation,
+     {"rad",
+      -kInf,
+      kInf,
+      cyphal::RegisterEffect::kImmediate,
+      "Largest deviation of a Hall sector boundary from the 60 degree grid (M5, passes within 10 degrees)"}},
+    {cyphal::reg::kIdentifyResultHallLag,
+     {"rad",
+      -kInf,
+      kInf,
+      cyphal::RegisterEffect::kImmediate,
+      "Load angle of the rotor behind the M5 field (half the difference of both directions)"}},
+    {cyphal::reg::kIdentifyResultHallReversed,
+     {"",
+      -kInf,
+      kInf,
+      cyphal::RegisterEffect::kImmediate,
+      "1: the Hall codes run against the field (swapped Hall lines or motor phases), 0: right (M5)"}},
 }};
 
 uint8_t IdentificationStateOf(const identification::Status& status) noexcept {
@@ -188,7 +212,7 @@ uint8_t IdentificationStateOf(const identification::Status& status) noexcept {
   }
 }
 
-/// The measurements of a START_IDENTIFICATION parameter: "M1", "M2", "M3" or a list such as "M1,M2,M3";
+/// The measurements of a START_IDENTIFICATION parameter: "M1", "M2", "M3", "M5" or a list such as "M1,M2,M3";
 /// empty: the standstill measurements M1 and M2 (M3 spins the motor, so only on request).
 std::optional<uint8_t> Measurements(std::string_view text) noexcept {
   if (text.empty()) {
@@ -204,6 +228,8 @@ std::optional<uint8_t> Measurements(std::string_view text) noexcept {
       measurements |= identification::kMeasureInductance;
     } else if (kToken == "M3") {
       measurements |= identification::kMeasureFluxLinkage;
+    } else if (kToken == "M5") {
+      measurements |= identification::kMeasureHall;
     } else {
       return std::nullopt;
     }
@@ -267,7 +293,7 @@ cyphal::CommandResult Commissioning::Start() noexcept {
 cyphal::CommandResult Commissioning::StartIdentification(const std::string_view measurements) noexcept {
   const std::optional<uint8_t> kMeasurements = Measurements(measurements);
   if (!kMeasurements.has_value()) {
-    return {cyphal::cmd::kStatusBadParameter, "expected M1, M2, M3 or a list such as M1,M2,M3"};
+    return {cyphal::cmd::kStatusBadParameter, "expected M1, M2, M3, M5 or a list like M1,M2"};
   }
   if (*engaged_) {
     return {cyphal::cmd::kStatusBadState, "engaged: disengage first"};
@@ -287,7 +313,7 @@ cyphal::CommandResult Commissioning::StartIdentification(const std::string_view 
     case identification::StartResult::kNotReleased:
       return {cyphal::cmd::kStatusFailure, "outputs not released: external enable missing"};
     case identification::StartResult::kNoMeasurement:
-      return {cyphal::cmd::kStatusBadParameter, "expected M1, M2, M3 or a list such as M1,M2,M3"};
+      return {cyphal::cmd::kStatusBadParameter, "expected M1, M2, M3, M5 or a list like M1,M2"};
   }
   return {cyphal::cmd::kStatusInternalError, ""};
 }
@@ -295,7 +321,7 @@ cyphal::CommandResult Commissioning::StartIdentification(const std::string_view 
 cyphal::CommandResult Commissioning::ContinueIdentification(const std::string_view confirmation) noexcept {
   switch (identification_->Confirm(confirmation == kShaftFree)) {
     case identification::ConfirmResult::kAccepted:
-      return {cyphal::cmd::kStatusSuccess, "the motor spins up"};
+      return {cyphal::cmd::kStatusSuccess, "the motor turns"};
     case identification::ConfirmResult::kNotWaiting:
       return {cyphal::cmd::kStatusBadState, "the step is still measuring"};
     case identification::ConfirmResult::kWrongConfirmation:
@@ -429,6 +455,7 @@ cyphal::RegisterFlags Commissioning::Read(const std::size_t index,
     const bool kResistance = results.resistance_valid;
     const bool kInductance = results.inductance_valid;
     const bool kFlux = results.flux_valid;
+    const bool kHall = results.hall_measured;
     const std::array<float, kIdentifyRegisters.size()> kValues{
         kResistance ? results.resistance.Value() : kNan,
         kResistance ? results.dead_time.Value() : kNan,
@@ -439,6 +466,10 @@ cyphal::RegisterFlags Commissioning::Read(const std::size_t index,
         kInductance ? results.resistance_ac.Value() : kNan,
         kFlux ? results.flux_pm.Value() : kNan,
         kFlux ? results.flux_spread.Value() : kNan,
+        results.hall_valid ? results.hall_offset.Value() : kNan,
+        kHall ? results.hall_deviation.Value() : kNan,
+        kHall ? results.hall_lag.Value() : kNan,
+        kHall ? (results.hall_reversed ? 1.0F : 0.0F) : kNan,
     };
     cyphal::SetReal32(value, kValues[index - 1U]);
     return {false, false};

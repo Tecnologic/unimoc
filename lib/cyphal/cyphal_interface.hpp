@@ -494,6 +494,10 @@ inline constexpr const char* kIdentifyResultL = "unimoc.identify.result.L";
 inline constexpr const char* kIdentifyResultRAc = "unimoc.identify.result.R_ac";
 inline constexpr const char* kIdentifyResultFluxPm = "unimoc.identify.result.flux_pm";
 inline constexpr const char* kIdentifyResultFluxPmSpread = "unimoc.identify.result.flux_pm_spread";
+inline constexpr const char* kIdentifyResultHallOffset = "unimoc.identify.result.hall_offset";
+inline constexpr const char* kIdentifyResultHallDeviation = "unimoc.identify.result.hall_deviation";
+inline constexpr const char* kIdentifyResultHallLag = "unimoc.identify.result.hall_lag";
+inline constexpr const char* kIdentifyResultHallReversed = "unimoc.identify.result.hall_reversed";
 
 /// Computed phase-A current-sense gain correction factor [dimensionless].
 /// Type: real32[1] (read-only after CURRENT_SENSE_CALIBRATION step)

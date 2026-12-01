@@ -408,19 +408,20 @@ beginning.
 
 ## Motor Identification
 
-The drive measures the electrical data of a PMSM at standstill and its flux
-linkage by a coast-down
+The drive measures the electrical data of a PMSM at standstill, its flux
+linkage by a coast-down and the Hall offset by a slow forced rotation
 ([`motor_identification_plan.md`](motor_identification_plan.md),
-milestones I0 to I3). Run it after the startup aid, disengaged, with the
+milestones I0 to I3 and M5 of I4). Run it after the startup aid, disengaged, with the
 nameplate current limit in `unimoc.motor.limits.i_max`; the motor may jerk
 once while it aligns, the shaft need not be locked for M1 and M2. M3 spins
-the motor: it runs only when requested and only once the operator confirmed
-the free shaft.
+the motor and M5 turns it slowly: they run only when requested and only once
+the operator confirmed the free shaft (one confirmation for both; M5 runs
+first).
 
 | Command | Code | Parameter | Effect |
 |---------|------|-----------|--------|
-| START_IDENTIFICATION | `0x0201` (513) | `M1`, `M2`, `M3` or a list such as `M1,M2,M3` (empty: `M1,M2`) | releases the outputs and runs the measurements; refused while engaged, while the startup aid runs or after an emergency stop |
-| CONTINUE | `0x0202` (514) | `shaft-free` | M3 waits for it (state WAITING, needs SHAFT_FREE), then spins the motor up |
+| START_IDENTIFICATION | `0x0201` (513) | `M1`, `M2`, `M3`, `M5` or a list such as `M1,M2,M5,M3` (empty: `M1,M2`) | releases the outputs and runs the measurements; refused while engaged, while the startup aid runs or after an emergency stop |
+| CONTINUE | `0x0202` (514) | `shaft-free` | M5 and M3 wait for it (state WAITING, needs SHAFT_FREE), then turn the motor |
 | ABORT | `0x0204` (516) | none | ends the run with the outputs off |
 
 - **M1, stator resistance and dead time:** a d current at five levels of each
@@ -448,15 +449,33 @@ the free shaft.
   three within 3 % of their mean. The run ends when the speed fell below
   10 % of the start, when the shaft turns the other way, at standstill or
   after 60 s; the outputs stay off.
+- **M5, Hall offset and order (shaft free):** after the confirmation a d
+  current of 30 % of the limit aligns the rotor at angle 0; the field ramps
+  in 0.5 s to two electrical revolutions per second, settles for 0.25 s and
+  turns two revolutions while the observer records every Hall edge against
+  the forced angle; then it ramps through zero to the other direction and
+  records two revolutions backward. Each edge is a sample of the offset
+  (the boundary of the decoder's sector at offset + 60 degrees times the
+  sector); the mean of both directions cancels the lag of the rotor behind
+  the field, half their difference is that lag. It passes when every sector
+  boundary was seen both ways within 10 degrees of the 60 degree grid. Codes
+  that run against the field are a swapped pair of Hall lines or of motor
+  phases: `hall_reversed` is 1 and the step fails (the code table is fixed;
+  swap two Hall lines or two phases and run it again). Without the Hall
+  enable (`unimoc.observer.hall.enable` 0) the edges are recorded all the
+  same, so M5 comes before the Hall fusion is switched on.
 
 The progress is the commissioning status message with procedure
-IDENTIFICATION (step 1 M1, 2 the d axis, 3 the q axis, 6 M3, 4 DONE, 5 FAULT),
+IDENTIFICATION (step 1 M1, 2 the d axis, 3 the q axis, 6 M3, 7 M5, 4 DONE, 5 FAULT;
+the counter of M5 is the number of edges recorded),
 the results are read-only registers, NaN until measured:
 `unimoc.identify.result.R`, `.dead_time`, `.dead_time_voltage`, `.L_d`,
 `.L_q`, `.L`, `.R_ac` (the M2 check), `.flux_pm` and `.flux_pm_spread` (the
-M3 check). The run writes no setting; apply the
+M3 check), `.hall_offset` [rad] (NaN unless M5 passed), `.hall_deviation`,
+`.hall_lag` [rad] and `.hall_reversed` (1: swapped lines). The run writes no setting; apply the
 reviewed values to `unimoc.motor.stator.R`, `unimoc.motor.pmsm.L_d`, `.L_q`,
-`unimoc.motor.stator.L`, `unimoc.motor.pmsm.flux_pm` and `unimoc.control.dtc.dead_time` (APPLY_IDENTIFICATION,
+`unimoc.motor.stator.L`, `unimoc.motor.pmsm.flux_pm`, `unimoc.control.dtc.dead_time`
+and `unimoc.observer.hall.offset` (then `unimoc.observer.hall.enable` 1) (APPLY_IDENTIFICATION,
 the gains and the cypilot card follow, milestone I6). Every wait of the run
 is counted in control cycles, so it takes the same virtual time in a paused
 simulation. M3 needs a bench check of the
@@ -468,5 +487,8 @@ y cmd 42 513 M1,M2                 # START_IDENTIFICATION
 y r 42 unimoc.identify.result.R
 y cmd 42 513 M3                    # coast-down: the motor spins
 y cmd 42 514 shaft-free            # CONTINUE once the shaft turns freely
+y cmd 42 513 M5                    # Hall offset: the motor turns slowly both ways
+y cmd 42 514 shaft-free
+y r 42 unimoc.identify.result.hall_offset   # then into unimoc.observer.hall.offset
 y r 42 unimoc.identify.result.flux_pm
 ```
