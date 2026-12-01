@@ -237,6 +237,11 @@ inline constexpr const char* kHallEnable = "unimoc.observer.hall.enable";
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kHallOffset = "unimoc.observer.hall.offset";
 
+/// Order of the Hall inputs (observer::MapHallCode()): 0 A B C as wired, 1 A C B,
+/// 2 B A C, 3 B C A, 4 C A B, 5 C B A. M5 measures it with the offset.
+/// Type: natural8[1] (read/write, persistent)
+inline constexpr const char* kHallMap = "unimoc.observer.hall.map";
+
 /// Measurement noise of a Hall edge [rad^2].
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kHallREdge = "unimoc.observer.hall.R_edge";
@@ -497,7 +502,8 @@ inline constexpr const char* kIdentifyResultFluxPmSpread = "unimoc.identify.resu
 inline constexpr const char* kIdentifyResultHallOffset = "unimoc.identify.result.hall_offset";
 inline constexpr const char* kIdentifyResultHallDeviation = "unimoc.identify.result.hall_deviation";
 inline constexpr const char* kIdentifyResultHallLag = "unimoc.identify.result.hall_lag";
-inline constexpr const char* kIdentifyResultHallReversed = "unimoc.identify.result.hall_reversed";
+inline constexpr const char* kIdentifyResultHallMap = "unimoc.identify.result.hall_map";
+inline constexpr const char* kIdentifyResultTurnPolePairs = "unimoc.identify.result.turn_pole_pairs";
 
 /// Computed phase-A current-sense gain correction factor [dimensionless].
 /// Type: real32[1] (read-only after CURRENT_SENSE_CALIBRATION step)

@@ -36,6 +36,7 @@ enum class Step : uint8_t {
   kFault = 5,        ///< Ended early: aborted, an emergency stop, a trip or a lost enable.
   kFluxLinkage = 6,  ///< M3: psi_PM by a coast-down (shaft free; after DONE and FAULT, a later step).
   kHall = 7,         ///< M5: Hall offset and order by a forced rotation (shaft free, before M3).
+  kTurn = 8,         ///< M4: one mechanical revolution at the set pole pairs (shaft free, after M5).
 };
 
 /// The measurements a run takes (bits of the START_IDENTIFICATION parameter).
@@ -44,6 +45,7 @@ enum Measurement : uint8_t {
   kMeasureInductance = 1U << 1U,   ///< "M2"
   kMeasureFluxLinkage = 1U << 2U,  ///< "M3" (spins the motor: only on request)
   kMeasureHall = 1U << 3U,         ///< "M5" (turns the motor slowly: only on request)
+  kMeasureTurn = 1U << 4U,         ///< "M4" (one mechanical revolution: only on request)
 };
 
 /// Why a run ended in Step::kFault (the fault of the commissioning status message).
@@ -89,11 +91,13 @@ struct Results {
   uint32_t flux_periods{0U};          ///< Electrical periods in the result.
   bool hall_measured{false};          ///< M5 saw Hall edges.
   bool hall_valid{false};             ///< M5 passed: the offset is usable.
-  bool hall_reversed{false};          ///< M5: the codes run against the field (swapped lines or phases).
-  unit::Angle hall_offset;  ///< Electrical angle at which Hall A rises (`unimoc.observer.hall.offset`).
+  uint8_t hall_map{0U};     ///< M5: the Hall map, 1 for swapped lines or phases (`unimoc.observer.hall.map`).
+  unit::Angle hall_offset;  ///< Electrical angle at which Hall A rises with hall_map.
   unit::Angle hall_lag;     ///< Load angle of the rotor behind the field (half the directions' difference).
-  unit::Angle hall_deviation;  ///< Largest deviation of a sector boundary from the 60 degree grid.
-  uint32_t hall_edges{0U};     ///< Edges in the right order.
+  unit::Angle hall_deviation;   ///< Largest deviation of a sector boundary from the 60 degree grid.
+  uint32_t hall_edges{0U};      ///< Edges in the right order.
+  bool turn_done{false};        ///< M4 turned the field by the pole pairs and stopped.
+  uint8_t turn_pole_pairs{0U};  ///< M4: the pole pairs of the turn (one revolution if they are right).
 };
 
 /// State of the run for the commissioning status message.
@@ -147,8 +151,15 @@ struct Status {
  *   records every Hall edge against the forced angle (HallSweep): the mean of
  *   both directions is the offset (the rotor's lag cancels). It passes when
  *   every boundary was seen both ways within 10 degrees of the 60 degree
- *   grid; a code sequence against the field (swapped Hall lines or phases)
- *   is reported and fails.
+ *   grid. Swapped Hall lines or phases reverse the code sequence: the map
+ *   of the inputs that follows the field is a result too (no rewiring).
+ *
+ * - M4 (shaft free, only on request, after M5) turns the field by exactly
+ *   `pole_pairs` electrical revolutions with the M5 current and speed (ramps
+ *   up and down) and holds the rotor 1 s at the end: with the right pole
+ *   pairs the shaft made one revolution and stands where it started. The
+ *   drive cannot see that without a mechanical sensor; the operator checks
+ *   a mark on the shaft (cypilot asks).
  *
  * The outputs are released by the run and never while the drive is engaged;
  * a trip, a lost enable, the abort command or the emergency stop end it with
@@ -211,6 +222,8 @@ class MotorIdentification {
   /// and the time at the speed before the recording.
   static constexpr float kHallRampSeconds = 0.5F;
   static constexpr float kHallSettleSeconds = 0.25F;
+  /// Hold of the rotor at the end of the M4 turn [control cycles] (1 s at 16 kHz).
+  static constexpr uint32_t kTurnHoldCycles = 16000U;
 
   /**
    * @param isr Current-control ISR; must outlive the FSM.
@@ -275,6 +288,11 @@ class MotorIdentification {
     kHallForward,        ///< M5: forward, the edges are recorded.
     kHallBackwardRunIn,  ///< M5: the field turns backward, the rotor settles.
     kHallBackward,       ///< M5: backward, the edges are recorded.
+    kTurnAlign,          ///< M4: the d current at angle 0 aligns the rotor.
+    kTurnRampUp,         ///< M4: the field accelerates.
+    kTurnRun,            ///< M4: the field turns at the M5 speed.
+    kTurnRampDown,       ///< M4: the field decelerates to standstill.
+    kTurnHold,           ///< M4: the rotor stands at the end for the operator.
   };
 
   void Finish(Step step, Fault fault) noexcept;
@@ -287,6 +305,11 @@ class MotorIdentification {
   void StartShaftFree() noexcept;
   void StartFluxSpin() noexcept;
   void StartHall() noexcept;
+  void StartTurn() noexcept;
+  void RunTurn() noexcept;
+  /// The first step that needs the free shaft, after @p done (kIdle: none done yet).
+  [[nodiscard]] Step NextShaftFreeStep(Step done) const noexcept;
+  void StartShaftFreeStep(Step step) noexcept;
   void RunHall() noexcept;
   void FinishHall() noexcept;
   void DriveHall(unit::Angle angle,
@@ -318,6 +341,7 @@ class MotorIdentification {
 
   // Configuration from the settings.
   unit::Current current_max_;
+  uint8_t pole_pairs_{1U};
   unit::Resistance resistance_prior_;
   unit::Inductance inductance_prior_;
 

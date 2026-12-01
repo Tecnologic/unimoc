@@ -85,7 +85,8 @@ In the order of the bench:
    says two shunts per phase: the power board has three.
 2. **M8:** preload timing, start at ARR/2, peak/valley detection from `CNT`
    and the ADC alignment on the scope (outputs off), including a settings
-   restart; then M5 (Hall offset and order, `docs/bring_up_guide.md`) and
+   restart; then M5 (Hall offset and map) and M4 (one revolution at the set
+   pole pairs, `docs/bring_up_guide.md`) and
    the closed current loop.
 3. **Jacobi:** order and build it in parallel to the Nucleo bring-up (lead
    time); Cyphal (the TCAN334, the bit timing), the board inputs (PWR_DET,
@@ -156,7 +157,7 @@ In the order of the bench:
   capture (target below 1 µs).
 - **Motor identification** (`docs/motor_identification_plan.md`): the
   phase-voltage gains in the startup aid's DUTY_FORCE steps; a damped I/f
-  for M3; M4 pole pairs; I5 inertia and friction; I6 derived
+  for M3; the cypilot card for the pole pairs (entered, checked by M4); I5 inertia and friction; I6 derived
   gains, review and apply in cypilot, motor profiles.
 - **64 kHz PWM on Jacobi:** the dead time down to 200 to 300 ns (measured on
   the scope, then `dead-time-ns` in the devicetree), the hot path at `-O2`,

@@ -219,6 +219,44 @@ ZTEST(hall_fusion, test_edge_noise_weights_the_edge) {
   zexpect_true(kPreciseStep > 10.0F * kNoisyStep);
 }
 
+ZTEST(hall_fusion, test_the_map_takes_swapped_hall_lines) {
+  // The sensors are wired with B and C swapped; map 1 swaps them back.
+  settings::NvmSettings settings{};
+  settings.motor_j = 1e-3_kg_m2;
+  settings.motor_omega_max = 10000.0_rad_per_s;
+  settings.motor_omega_min = -10000.0_rad_per_s;
+  settings.mech_obs_q = 1e-5F;
+  settings.hall_enable = 1U;
+  settings.hall_map = 1U;
+  MechanicalObserver<float> observer;
+  HallFusion<float> fusion;
+  observer.Init(settings);
+  fusion.Init(settings);
+  constexpr AngularVelocity kSpeed = 300.0_rad_per_s;
+  constexpr Time kSubStep{1e-6F};
+  const auto kWired = [](const Angle angle) { return MapHallCode(1U, CodeOf(angle)); };
+  Angle angle = 0.3_rad;
+  uint32_t now = kCycleTicks;
+  for (int i = 0; i < 3200; ++i) {
+    std::vector<HallEvent> events;
+    for (uint32_t tick = 1000U; tick <= kCycleTicks; tick += 1000U) {
+      const Angle kNext = angle + (kSpeed * kSubStep);
+      if (kWired(kNext) != kWired(angle)) {
+        events.push_back(HallEvent{kWired(kNext), now - kCycleTicks + tick});
+      }
+      angle = kNext;
+    }
+    observer.PredictCovariance(kDt);
+    fusion.Update(events, now, kTickPeriod, observer);
+    observer.Predict(kNoCurrent, kDt);
+    now += kCycleTicks;
+  }
+  zexpect_true(fusion.Edges() > 50U);
+  zexpect_equal(fusion.InvalidTransitions(), 0U);
+  UNIMOC_EXPECT_NEAR(observer.omega, kSpeed, 0.03F * kSpeed);
+  UNIMOC_EXPECT_NEAR(WrapAngle(observer.theta - (angle + (kSpeed * kDt))), 0.0_rad, 3.0F * kDegree);
+}
+
 ZTEST(hall_fusion, test_init_loads_the_hall_settings) {
   settings::NvmSettings settings{};
   HallFusion<float> fusion;

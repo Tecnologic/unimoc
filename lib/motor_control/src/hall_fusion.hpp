@@ -97,6 +97,7 @@ class HallFusion {
   constexpr void Init(const settings::NvmSettings& settings) noexcept {
     enabled_ = settings.hall_enable != 0U;
     decoder_ = HallDecoder{settings.hall_offset};
+    map_ = settings.hall_map;
     r_edge_ = settings.hall_r_edge;
     r_sector_ = settings.hall_r_sector;
     Reset();
@@ -132,13 +133,14 @@ class HallFusion {
                         MechanicalObserver<T>& mech_obs) noexcept {
     uint8_t code_at_reference = code_;
     for (const HallEvent& event : events) {
-      if (event.code == code_) {
+      const uint8_t kCode = MapHallCode(map_, event.code);  // the inputs in the order of the decoder
+      if (kCode == code_) {
         continue;
       }
       const auto kTicksAfterEvent = static_cast<int32_t>(reference - event.timestamp);
-      if (!HallDecoder::Sector(event.code).has_value()) {
+      if (!HallDecoder::Sector(kCode).has_value()) {
         ++invalid_codes_;
-      } else if (const std::optional<unit::Angle> kEdge = decoder_.EdgeAngle(code_, event.code)) {
+      } else if (const std::optional<unit::Angle> kEdge = decoder_.EdgeAngle(code_, kCode)) {
         const unit::Time kAge = tick_period * static_cast<float>(kTicksAfterEvent);
         const unit::Angle kMeasured = *kEdge + mech_obs.omega * kAge;
         mech_obs.UpdateAngle(WrapAngle(kMeasured - mech_obs.theta), r_edge_);
@@ -146,7 +148,7 @@ class HallFusion {
       } else if (HallDecoder::Sector(code_).has_value()) {
         ++invalid_transitions_;
       }
-      code_ = event.code;
+      code_ = kCode;
       last_change_ = event.timestamp;
       standing_ = false;
       if (kTicksAfterEvent >= 0) {
@@ -219,6 +221,7 @@ class HallFusion {
   bool started_{false};   ///< A valid code was fused since Reset().
   bool standing_{false};  ///< The standstill since the last change of the code was taken.
   uint8_t code_{0U};
+  uint8_t map_{0U};  ///< Order of the Hall inputs (MapHallCode()).
   uint32_t last_change_{0U};
   uint32_t edges_{0U};
   uint32_t invalid_codes_{0U};

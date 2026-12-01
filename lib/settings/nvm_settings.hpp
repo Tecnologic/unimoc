@@ -336,6 +336,10 @@ struct NvmSettings {
   /// Register: `unimoc.observer.hall.offset`
   unit::Angle hall_offset{0.0_rad};
 
+  /// Order of the Hall inputs (observer::MapHallCode()): 0 as wired, 1 B and C swapped, 2..5 the others.
+  /// Register: `unimoc.observer.hall.map`
+  uint8_t hall_map{0U};
+
   /// Measurement noise of a Hall edge [rad²] (alignment and capture jitter).
   /// Register: `unimoc.observer.hall.R_edge`
   unit::AngleVariance hall_r_edge{3e-3_rad2};

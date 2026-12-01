@@ -177,6 +177,7 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Setting(reg::kPmsmFluxObsRSpeed, "Speed weight k of the flux angle noise, R_flux = R + k / omega^2; 0: R at every speed", AtLeast(0.0F), "rad^4/s^2"), settings.pmsm_flux_obs_r_speed...);
   visit(Setting(reg::kHallEnable, "1 fuses the Hall sensors into the observer", Between(0.0F, 1.0F)), settings.hall_enable...);
   visit(Setting(reg::kHallOffset, "Electrical angle at which Hall A rises"), settings.hall_offset...);
+  visit(Setting(reg::kHallMap, "Order of the Hall inputs: 0 A B C as wired, 1 A C B, 2 B A C, 3 B C A, 4 C A B, 5 C B A", Between(0.0F, 5.0F)), settings.hall_map...);
   visit(Setting(reg::kHallREdge, "Measurement noise of a Hall edge", AtLeast(0.0F), "rad^2"), settings.hall_r_edge...);
   visit(Setting(reg::kHallRSector, "Measurement noise of the Hall sector bound", AtLeast(0.0F), "rad^2"), settings.hall_r_sector...);
   visit(Setting(reg::kAsmObsGI, "Stator current correction gain g_i of the ASM flux observer"), settings.asm_obs_g_i...);

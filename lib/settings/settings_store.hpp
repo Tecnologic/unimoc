@@ -170,8 +170,8 @@ template <unit::UnitLike U>
       std::find(kControlDividers.begin(), kControlDividers.end(), settings.control_divider) !=
           kControlDividers.end();
   return kValidMotorType && kValidDivider && kValidControlMode && kValidPwmFrequency &&
-         settings.excitation_mode <= 1U && settings.hall_enable <= 1U && settings.cart_wheel <= 3U &&
-         settings.cart_reversed <= 1U;
+         settings.excitation_mode <= 1U && settings.hall_enable <= 1U && settings.hall_map <= 5U &&
+         settings.cart_wheel <= 3U && settings.cart_reversed <= 1U;
 }
 
 [[nodiscard]] inline bool IsValidProfile(const SettingsProfile& profile) noexcept {

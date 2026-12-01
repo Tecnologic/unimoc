@@ -63,7 +63,7 @@ HallSweep Sweep(const Angle offset, const Angle lag, const bool swapped = false)
 ZTEST(hall_sweep, test_the_offset_is_the_mean_of_both_directions) {
   const HallSweep::Result kResult = Sweep(40.0F * kDegree, 7.0F * kDegree).GetResult();
   zassert_true(kResult.valid);
-  zexpect_false(kResult.reversed);
+  zexpect_equal(kResult.map, 0U, "as wired");
   UNIMOC_EXPECT_NEAR(kResult.offset, 40.0F * kDegree, 0.01F * kDegree, "the lag cancels");
   UNIMOC_EXPECT_NEAR(kResult.lag, 7.0F * kDegree, 0.01F * kDegree);
   UNIMOC_EXPECT_NEAR(kResult.deviation, Angle{}, 0.01F * kDegree);
@@ -76,11 +76,32 @@ ZTEST(hall_sweep, test_an_offset_near_half_a_turn_does_not_wrap) {
   UNIMOC_EXPECT_NEAR(observer::WrapAngle(kResult.offset + 178.0F * kDegree), Angle{}, 0.01F * kDegree);
 }
 
-ZTEST(hall_sweep, test_swapped_lines_are_reported_not_used) {
+ZTEST(hall_sweep, test_swapped_lines_give_the_map_that_swaps_them_back) {
   const HallSweep::Result kResult = Sweep(10.0F * kDegree, 5.0F * kDegree, true).GetResult();
-  zexpect_true(kResult.reversed);
-  zexpect_false(kResult.valid);
-  zexpect_equal(kResult.wrong_order, 24U);
+  zassert_true(kResult.valid, "no rewiring needed");
+  zexpect_equal(kResult.map, 1U, "B and C swapped");
+  UNIMOC_EXPECT_NEAR(kResult.offset, 10.0F * kDegree, 0.01F * kDegree);
+  zexpect_equal(kResult.edges, 24U);
+  zexpect_equal(kResult.wrong_order, 0U);
+}
+
+ZTEST(hall_sweep, test_the_maps_reorder_the_inputs) {
+  // Map 0 is the identity, 1 swaps B and C, every map is its own permutation of the bits.
+  for (uint8_t code = 0U; code < 8U; ++code) {
+    zexpect_equal(observer::MapHallCode(0U, code), code);
+    zexpect_equal(observer::MapHallCode(1U, observer::MapHallCode(1U, code)), code);
+    zexpect_equal(observer::MapHallCode(7U, code), code, "an unknown map leaves the code");
+  }
+  zexpect_equal(observer::MapHallCode(1U, 0b010U), 0b100U);
+  zexpect_equal(observer::MapHallCode(3U, 0b010U), 0b001U, "map 3: A takes input B");
+  // A rotation of the inputs keeps the direction of the sequence: forward stays forward.
+  for (uint8_t map = 0U; map < observer::kHallMaps; ++map) {
+    const bool kRotation = map == 0U || map == 3U || map == 4U;
+    const auto kFrom = observer::HallDecoder::Sector(observer::MapHallCode(map, kForwardCodes[0]));
+    const auto kTo = observer::HallDecoder::Sector(observer::MapHallCode(map, kForwardCodes[1]));
+    zassert_true(kFrom.has_value() && kTo.has_value());
+    zexpect_equal(*kTo == (*kFrom + 1U) % 6U, kRotation, "map %u", map);
+  }
 }
 
 ZTEST(hall_sweep, test_a_missing_boundary_or_one_off_the_grid_fails) {

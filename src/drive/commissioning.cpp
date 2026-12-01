@@ -117,7 +117,7 @@ struct IdentifyRegister {
   const char* name{nullptr};
   cyphal::RegisterDescription description;
 };
-constexpr std::array<IdentifyRegister, 13> kIdentifyRegisters{{
+constexpr std::array<IdentifyRegister, 14> kIdentifyRegisters{{
     {cyphal::reg::kIdentifyResultR,
      {"Ohm",
       -kInf,
@@ -186,12 +186,19 @@ constexpr std::array<IdentifyRegister, 13> kIdentifyRegisters{{
       kInf,
       cyphal::RegisterEffect::kImmediate,
       "Load angle of the rotor behind the M5 field (half the difference of both directions)"}},
-    {cyphal::reg::kIdentifyResultHallReversed,
+    {cyphal::reg::kIdentifyResultHallMap,
      {"",
       -kInf,
       kInf,
       cyphal::RegisterEffect::kImmediate,
-      "1: the Hall codes run against the field (swapped Hall lines or motor phases), 0: right (M5)"}},
+      "Measured Hall map (M5), for unimoc.observer.hall.map: 0 as wired, 1 B and C swapped; NaN: failed"}},
+    {cyphal::reg::kIdentifyResultTurnPolePairs,
+     {"",
+      -kInf,
+      kInf,
+      cyphal::RegisterEffect::kImmediate,
+      "Pole pairs of the M4 turn: the shaft made one revolution if they are right (check the mark); NaN: not "
+      "turned"}},
 }};
 
 uint8_t IdentificationStateOf(const identification::Status& status) noexcept {
@@ -219,7 +226,6 @@ std::array<float, kIdentifyRegisters.size()> ResultValues(const identification::
   const bool kInductance = results.inductance_valid;
   const bool kFlux = results.flux_valid;
   const bool kHall = results.hall_measured;
-  const float kReversed = results.hall_reversed ? 1.0F : 0.0F;
   return {
       kResistance ? results.resistance.Value() : kNan,
       kResistance ? results.dead_time.Value() : kNan,
@@ -233,11 +239,12 @@ std::array<float, kIdentifyRegisters.size()> ResultValues(const identification::
       results.hall_valid ? results.hall_offset.Value() : kNan,
       kHall ? results.hall_deviation.Value() : kNan,
       kHall ? results.hall_lag.Value() : kNan,
-      kHall ? kReversed : kNan,
+      results.hall_valid ? static_cast<float>(results.hall_map) : kNan,
+      results.turn_done ? static_cast<float>(results.turn_pole_pairs) : kNan,
   };
 }
 
-/// The measurements of a START_IDENTIFICATION parameter: "M1", "M2", "M3", "M5" or a list such as "M1,M2,M3";
+/// The measurements of a START_IDENTIFICATION parameter: "M1" to "M5" or a list such as "M1,M2,M5,M4,M3";
 /// empty: the standstill measurements M1 and M2 (M3 spins the motor, so only on request).
 std::optional<uint8_t> Measurements(std::string_view text) noexcept {
   if (text.empty()) {
@@ -253,6 +260,8 @@ std::optional<uint8_t> Measurements(std::string_view text) noexcept {
       measurements |= identification::kMeasureInductance;
     } else if (kToken == "M3") {
       measurements |= identification::kMeasureFluxLinkage;
+    } else if (kToken == "M4") {
+      measurements |= identification::kMeasureTurn;
     } else if (kToken == "M5") {
       measurements |= identification::kMeasureHall;
     } else {
@@ -318,7 +327,7 @@ cyphal::CommandResult Commissioning::Start() noexcept {
 cyphal::CommandResult Commissioning::StartIdentification(const std::string_view measurements) noexcept {
   const std::optional<uint8_t> kMeasurements = Measurements(measurements);
   if (!kMeasurements.has_value()) {
-    return {cyphal::cmd::kStatusBadParameter, "expected M1, M2, M3, M5 or a list like M1,M2"};
+    return {cyphal::cmd::kStatusBadParameter, "expected M1 to M5 or a list like M1,M2"};
   }
   if (*engaged_) {
     return {cyphal::cmd::kStatusBadState, "engaged: disengage first"};
@@ -338,7 +347,7 @@ cyphal::CommandResult Commissioning::StartIdentification(const std::string_view 
     case identification::StartResult::kNotReleased:
       return {cyphal::cmd::kStatusFailure, "outputs not released: external enable missing"};
     case identification::StartResult::kNoMeasurement:
-      return {cyphal::cmd::kStatusBadParameter, "expected M1, M2, M3, M5 or a list like M1,M2"};
+      return {cyphal::cmd::kStatusBadParameter, "expected M1 to M5 or a list like M1,M2"};
   }
   return {cyphal::cmd::kStatusInternalError, ""};
 }

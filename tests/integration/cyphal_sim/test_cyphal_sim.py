@@ -180,7 +180,7 @@ def test_registers_json_describes_every_register_on_the_bus(dut, sim: SimClient,
 
     # The persistent settings, among them the e-bike registers past the 128th.
     settings = [entry for entry in entries if entry["persistent"] and entry["mutable"]]
-    assert len(settings) == 159
+    assert len(settings) == 160
     assert "unimoc.ebike.display_timeout" in by_name
 
 
@@ -787,8 +787,8 @@ def test_identification_measures_the_simulated_motor(sim: SimClient):
     assert sim.write("unimoc.sim.shaft_mode", natural8(1)) == 1  # standstill on a held shaft
     assert sim.write("unimoc.sim.imposed_speed", real(0.0)) == 0
     sim.hold(0.2, SLEEP)
-    assert sim.command_output(status_type.COMMAND_START_IDENTIFICATION, "M4") == (
-        4, "expected M1, M2, M3, M5 or a list like M1,M2")
+    assert sim.command_output(status_type.COMMAND_START_IDENTIFICATION, "M6") == (
+        4, "expected M1 to M5 or a list like M1,M2")
     assert sim.command(status_type.COMMAND_START_IDENTIFICATION, "M1,M2") == 0
     try:
         # The first status of the run; the status of the startup aid before may still be on its way.
@@ -888,7 +888,7 @@ def test_identification_m5_measures_the_hall_offset(sim: SimClient):
         assert status.passed & (1 << 7)
         offset = sim.read("unimoc.identify.result.hall_offset")
         assert math.remainder(offset, 2.0 * math.pi) == pytest.approx(0.0, abs=0.03)
-        assert sim.read("unimoc.identify.result.hall_reversed") == 0.0
+        assert sim.read("unimoc.identify.result.hall_map") == 0.0  # as wired
         assert sim.read("unimoc.identify.result.hall_deviation") < math.radians(10.0)
     finally:
         assert sim.command(status_type.COMMAND_ABORT) == 0

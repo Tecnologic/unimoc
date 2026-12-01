@@ -191,11 +191,17 @@ Both ways (decision 3); the operator chooses in cypilot:
   mark is back (cypilot sends the confirmation, section 5.3), and p is the
   count rounded. With Hall sensors the drive also counts the Hall edges
   (6 p per mechanical revolution) and reports a mismatch.
-- **Entered and checked:** the operator enters p (data sheet, counted
-  magnets); the drive turns exactly p electrical revolutions and stops; the
-  operator confirms that the shaft turned exactly once (Yes, No, Repeat).
+- **Entered and checked (built):** the operator enters p in cypilot
+  (`unimoc.motor.pole_pairs`); "M4" turns exactly p electrical revolutions
+  with the current and speed of M5, ramped up and down, and holds the rotor
+  1 s; the operator confirms in cypilot that the shaft turned exactly once
+  (Yes, No and correct p, Repeat). The drive has no mechanical sensor, so
+  the confirmation stays with the operator; `.turn_pole_pairs` names the p
+  it turned with. Step 8, after M5 and before M3 (one shaft-free
+  confirmation for all three).
 
-Both end with p in the results; apply writes `unimoc.motor.pole_pairs`.
+The measured variant is not built: without a mechanical sensor it needs the
+operator's stop as well and adds nothing to the check.
 
 ### 4.5 M5: Hall offset and order (shaft free)
 
@@ -427,7 +433,7 @@ status|apply]` is the same at the terminal.
 | I1 | M1 R_s and dead-time voltage; dead time in the sim inverter | I0 |
 | I2 | M2 L_d, L_q | I0 |
 | I3 | Phase voltages in the sample (`CurrentSample::phase_voltages`, STM32H7 and sim plant with open outputs) and M3 psi by coast-down; open: their calibration in the startup aid's DUTY_FORCE steps | I0 |
-| I4 | M4 pole pairs (measured, entered and checked); M5 Hall offset (built) | I0 (the forced rotation) |
+| I4 | M4 pole pairs, entered and checked (built); M5 Hall offset and map (built) | I0 (the forced rotation) |
 | I5 | M6 J and friction (the coast of M3, the torque steps) | I3 |
 | I6 | M7 derived gains; review, approval and apply in cypilot; profile | I1 .. I5 |
 | I7 | Bench: the hoverboard motor (data sheet values) and the 4850 motor; compare with an LCR meter (L), a 4-wire measurement (R), a coast-down on the scope (psi) | board access |
@@ -461,14 +467,17 @@ status|apply]` is the same at the terminal.
   t_dead = 3/4 U_dt / (V_dc f_pwm) (`unimoc.identify.result.dead_time`, the
   unit of `unimoc.control.dtc.dead_time`). The sim inverter has the dead time
   (`InverterParameters::dead_time`, d - sign(i) t_dead f_pwm per phase).
-- **M5 (built ahead of M4):** step 7, after the standstill measurements and
-  before M3 (one confirmation "shaft-free" for both). `SlowUpdate` records
+- **M5:** step 7, after the standstill measurements and before M4 and M3
+  (one confirmation "shaft-free" for all). `SlowUpdate` records
   every Hall edge of the platform's queue against the forced angle of the
   cycle while `StartHallSweep()` runs (`identification::HallSweep`,
   `lib/motor_control/src/hall_sweep.hpp`: unit vectors per sector boundary
   and direction); the FSM pauses the recording while the field turns
   round. Results `unimoc.identify.result.hall_offset`, `.hall_deviation`,
-  `.hall_lag`, `.hall_reversed`. The simulation can swap Hall B and C
+  `.hall_lag`, `.hall_map`. The sweep evaluates every edge as wired and
+  with B and C swapped (`observer::MapHallCode()`); the map whose codes
+  follow the field and its offset are the result, so swapped lines need no
+  rewiring (`unimoc.observer.hall.map`, applied by `HallFusion`). The simulation can swap Hall B and C
   (`sim::SetHallLinesSwapped()`).
 - **Bus:** START_IDENTIFICATION with `M1`, `M2`, `M3`, `M5` or a list; CONTINUE
   `shaft-free` for M5 and M3; ABORT; the status message with procedure
@@ -476,7 +485,7 @@ status|apply]` is the same at the terminal.
   ([`bring_up_guide.md`](bring_up_guide.md)).
 - **Open:** the cypilot card and `cypilot-ctl identify` (cypilot repository),
   APPLY_IDENTIFICATION and the derived gains (I6), the saturation option of
-  M2, M4 and I5, and the board: the shaft moves when the rotor aligns at the
+  M2, I5, and the board: the shaft moves when the rotor aligns at the
   first level of each M1 angle (the sim test holds the shaft); the settle time
   is five L/R of the present settings, at least 20 ms.
 
@@ -485,7 +494,8 @@ status|apply]` is the same at the terminal.
 1. **Bus interface:** actions as ExecuteCommand with their status codes,
    progress and completion as the status message, values as registers
    (section 5.4).
-2. **Pole pairs:** both, measured or entered and checked (M4).
+2. **Pole pairs:** entered in cypilot and checked by one revolution (M4); a
+   measurement needs a mechanical sensor the drive does not have.
 3. **psi:** coast-down on the phase-voltage sense (M3); the fixed-angle
    estimate was inaccurate.
 4. **Apply:** reviewed, compared and approved by the cypilot operator
