@@ -228,7 +228,7 @@ of the cart where it sees the sky; so does any other UART or I2C sensor.
 the dashboard (`lib/vehicle/src/gear_buttons.hpp`,
 `hardware/zephyr_common/vdc_gear_io.cpp`; behaviour in
 [`vdc_reference.md`](vdc_reference.md)). A press requests its gear like the
-register `unimoc.vdc.gear`; two buttons at once select nothing, a button
+register `unimoc.vehicle.gear`; two buttons at once select nothing, a button
 held longer than 2 s counts as stuck (ignored, ADVISORY). The lamps show
 the state: lit = active gear, slow blinking = waiting (reverse while the
 cart rolls), fast blinking for a second = not released.
@@ -646,13 +646,13 @@ are on GitHub (CERN-OHL-P-2.0) with the README (board, connectors, pins),
 The applications keep their names; the board code names
 (`docs/system_plan.md`, section 5.0) are in their READMEs.
 
-| Application | Node | Boards |
+| Application | Node (registers) | Boards |
 |---|---|---|
-| `apps/drive/` | Wheel drive; the pedal generator Gramme and the e-bike as build variants | Jacobi (`unimoc_jacobi`), `native_sim`; later Barlow, Dolivo |
-| `apps/vdc/` | VDC | Zuse (planned, STM32H743VIT6), NUCLEO-H743ZI (bench board until Zuse exists), `native_sim` |
-| planned | Pedal unit | Drais (STM32G473CBT6) |
+| `apps/drive/` | drive: the wheels, the pedal generator Gramme and the motor of an e-bike, all run by the vehicle | Jacobi (`unimoc_jacobi`), `native_sim`; later Barlow, Dolivo |
+| `apps/vdc/` | vehicle (`unimoc.vehicle.*`): the VDC of the cart; the e-bike as a build variant | Zuse (planned, STM32H743VIT6), NUCLEO-H743ZI (bench board until Zuse exists), `native_sim` |
+| planned | throttle (`unimoc.throttle.*`): the pedal unit | Drais (STM32G473CBT6) |
 | planned | Display | Gutenberg (WT32-SC01 Plus) |
-| planned | BMS controller | Volta |
+| planned | battery (`unimoc.battery.*`): the BMS controller | Volta |
 
 ## 9. Open Points
 

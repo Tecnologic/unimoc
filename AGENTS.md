@@ -47,7 +47,7 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
   `unimoc_lib`.
 - `lib/ebike/` is the portable e-bike logic (pedal observer, assist law, Kunteng display codec, software UART
   receiver; docs/ebike_plan.md); its tests are in `tests/lib/ebike/`. `src/ebike/` is the e-bike control that
-  the drive attaches (`tests/ebike/`).
+  the VDC attaches in its e-bike build (`tests/ebike/`).
 - `lib/vehicle/` is the portable vehicle logic of the VDC (wheels, the drive
   monitor, the torque split without a yaw moment); its tests are in
   `tests/lib/vehicle/`.
@@ -127,12 +127,12 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
   holds the shared float checks and the in-memory CAN bus of the Cyphal
   tests. `tests/integration/cyphal_sim/` are pytest integration tests: twister
   starts the real application on `native_sim` (scenario
-  `unimoc.app.drive.cyphal_integration` in `apps/drive/testcase.yaml`, pytest harness; the
-  e-bike build in `unimoc.app.drive.cyphal_integration.ebike`, marker `ebike`) and
+  `unimoc.app.drive.cyphal_integration` in `apps/drive/testcase.yaml`, pytest harness) and
   a pycyphal node drives it over an slcan pseudo terminal;
   `tests/integration/cyphal_hw/` is a manual pytest of a real board on a CAN FD adapter (not
   twister, not CI; `--hardware`, README there); `tests/integration/vdc_sim/` does the same for the VDC (scenario
-  `unimoc.app.vdc.cyphal_integration` in `apps/vdc/testcase.yaml`, the client
+  `unimoc.app.vdc.cyphal_integration` in `apps/vdc/testcase.yaml`, the e-bike
+  build in `unimoc.app.vdc.cyphal_integration.ebike`, marker `ebike`; the client
   plays the wheel drives; the DSDL compile is shared in
   `tests/integration/unimoc_dsdl.py`). They are skipped
   without pycyphal (`scripts/requirements-cyphal-tools.txt`).

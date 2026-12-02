@@ -2,35 +2,41 @@
 
 > **Status:** implemented and tested under twister on `native_sim`
 > (`lib/ebike/`, `src/ebike/`, `tests/lib/ebike/`, `tests/ebike/`, the e-bike
-> tests of `tests/sim/cyphal_drive`, the pytest scenario
-> `unimoc.app.drive.cyphal_integration.ebike` with the simulated rider). No
+> tests of `tests/vdc/vdc_node`, the pytest scenario
+> `unimoc.app.vdc.cyphal_integration.ebike` with the simulated rider). No
 > board carries the e-bike inputs yet: `CONFIG_UNIMOC_EBIKE` depends on
-> `native_sim`, and a drive with a crank sensor and a display port adds an
-> `ebike_io.cpp` to its platform. Nothing is verified on hardware or on a
+> `native_sim`, and a VDC board with a crank sensor and a display port adds
+> an `ebike_io.cpp` to its platform. Nothing is verified on hardware or on a
 > real KT-LCD8.
 
 ## 1. Goal
 
-A drive runs a hub or mid-drive motor of an e-bike. Besides the motor, the
-drive reads an E-Rider T9N torque and cadence sensor in the bottom bracket
-and talks to a KT-LCD8 display. The assist is computed on the drive itself: pedal torque at low speed, pedal power at higher
-speed, with a gain that rises exponentially with the pedal power. The base
-assist level comes from the display.
+An e-bike is a vehicle like the cart: the vehicle node (the VDC, later on
+Zuse) reads an E-Rider T9N torque and cadence sensor in the bottom bracket,
+talks to a KT-LCD8 display and commands a drive (Jacobi) on the hub or
+mid-drive motor over the bus. The assist is computed in the vehicle: pedal
+torque at low speed, pedal power at higher speed, with a gain that rises
+exponentially with the pedal power. The base assist level comes from the
+display. With a pedal generator (Gramme, `system_plan.md` section 7.2.3) as
+a second drive the same vehicle builds a chainless bicycle.
 
 ## 2. Decisions
 
-- **One firmware, one extra layer.** The drive (FOC, startup, settings,
-  Cyphal) stays the motor node. The e-bike layer runs in Zephyr threads and
-  hands its torque setpoint to the outer loop in process, through the same
-  setpoint path the Cyphal setpoint uses. No Cyphal round trip to the own MCU.
-  Cyphal stays for telemetry, registers and cymon.
-- **Portable logic in `lib/ebike/`** (no Zephyr, ztest coverage), drivers in
-  the platform (`ebike_io.cpp`), fake pedal and display inputs for `native_sim`.
-  `lib/motor_control` is not changed.
-- **Nothing in the hot path.** The crank torque is read by the thread side
-  (on Jacobi a spare ADC input such as `AIN_ACC`, PC0, would take it); the
-  cadence pulse is captured by a normal-priority GPIO interrupt with a
-  timestamp, like the Hall edges.
+- **The vehicle decides, the drive drives.** The e-bike is a build variant
+  of the VDC application (`CONFIG_UNIMOC_EBIKE`, role `ebike`): its torque
+  is the torque request of the VDC, split onto the drives like the cart's
+  (one drive on a single-track axle takes it alone), and its engagement is
+  the readiness of the VDC. The drives run their normal firmware and know
+  nothing of the e-bike, so every drive feature (limits, derating, trips,
+  the wheel command timeout) holds for it, and the same drives serve the
+  cart, the e-bike and the pedal generator.
+- **Portable logic in `lib/ebike/`** (no Zephyr, ztest coverage), the
+  control in `src/ebike/` (no Zephyr), drivers in the platform
+  (`ebike_io.cpp`), fake pedal and display inputs for `native_sim`.
+- **Nothing in a zero-latency context.** The VDC has none; the crank torque
+  is read by its Cyphal thread, the cadence pulse is captured by a GPIO
+  interrupt with a timestamp. The bus adds a wheel command period (4 ms at
+  250 Hz) to the assist, far below its ramps (0.15 s down, 0.5 s up).
 - **The display stays a replaceable driver.** The KT-LCD8 (Kunteng UART
   protocol) first, behind an interface of telemetry out and user input in
   (assist level, light, wheel size, speed limit, current limit). The protocol
@@ -48,7 +54,7 @@ E-Rider T9N (ebikes.ca product page):
 | Direction | not available (single wire), so no back-pedal detection |
 
 Wiring: pin 1 +12 V (the sensor accepts 5 to 15 V), the cadence pulse (pull-up to 3V3), the torque (through a
-2/3 divider, so 3.5 V at the sensor is 2.3 V at the ADC), ground. `analog_scaling.hpp` undoes the divider and
+2/3 divider, so 3.5 V at the sensor is 2.3 V at the ADC), ground. The `ebike_io.cpp` of the board undoes the divider and
 converts to torque above the nominal 1.5 V rest voltage. The offset of the individual sensor is trimmed by the
 observer.
 
@@ -66,13 +72,12 @@ observer.
 - **Power:** mean torque times cadence.
 - **Offset:** follows the reading while the crank stands still, only within
   3 Nm of the current offset (a foot on a pedal is not a zero), time constant
-  30 s after 1 s of standstill. The setting `unimoc.ebike.torque_offset` is
-  the initial offset; the drive stores the learned one
-  (`EbikeControl::OffsetToStore()`): at standstill, while the drive is not
-  requested and the power stage is off, once it moved 0.1 N m from the stored
-  value and at most once a minute (flash wear). It saves to flash only when no
-  other register change is unsaved; otherwise the offset waits in RAM for the
-  next `STORE_PERSISTENT_STATES`.
+  30 s after 1 s of standstill. The register `unimoc.vehicle.ebike.torque_offset`
+  is the initial offset. `EbikeControl::OffsetToStore()` offers the learned
+  one for storing (at standstill, while the drives are not requested, once it
+  moved 0.1 N m from the stored value and at most once a minute, for flash
+  wear); the VDC keeps its registers in RAM so far, so the learned offset is
+  lost at a restart until the VDC stores its registers.
 
 ## 5. Assist law (`lib/ebike/src/assist_controller.hpp`)
 
@@ -93,10 +98,10 @@ With the pedal torque after a deadband, the cadence and the pedal power
 
 The defaults are a starting point (level gains 0, 0.3, 0.6, 1.0, 1.5, 2.0;
 `P_scale` 300 W; maximum ratio 4; torque ratio 0.5; deadband 2 Nm), none is
-tuned. They are the `unimoc.ebike.*` registers ([`drive_reference.md`](drive_reference.md), "E-bike"). The speed
-limit of the display (km/h) becomes a motor shaft speed with the wheel
+tuned. They are the `unimoc.vehicle.ebike.*` registers ([`vdc_reference.md`](vdc_reference.md), "E-bike"). The speed
+limit of the display (km/h) becomes a wheel speed of the drives with the wheel
 circumference and the gear ratio. The display's current limit code is not used
-yet: the torque limit is the drive's own window (motor and battery limits).
+yet: the torque limit is the drive torque limit of the drives' status (motor and battery limits).
 
 ## 6. Display protocol (`lib/ebike/src/kunteng_protocol.hpp`)
 
@@ -122,29 +127,30 @@ checksum constant of this display.
 
 ## 7. Integration
 
-**Engagement on demand** (`src/ebike/ebike_control.*`, `DriveNode::SetLocalControl()`): the e-bike asks for
-the drive while the crank turns at a display level above 0 and for the engage hold (2 s) afterwards. Its
-torque replaces the other setpoints while the drive is engaged (limited by `i_max` and the outer loop). The
-readiness `ENGAGED` of the bus is ignored; `SLEEP` or `STANDBY` release the drive and latch the e-bike off until
-the pedals stood still for the re-arm time (1 s). A trip, a power stage fault or a refused engage latch it the
-same way, so a persistent fault cannot re-engage the drive in a loop. A silent display (2 s) counts as level 0,
-so there is no assist without a display. The assist torque ramps up in 0.5 s and down in 0.15 s.
+**Engagement on demand** (`src/ebike/ebike_control.*`, `VdcNode::AttachEbike()`): the e-bike asks for the
+drives while the crank turns at a display level above 0 and for the engage hold (2 s) afterwards; the VDC then
+publishes their readiness `ENGAGED` (while `unimoc.vehicle.engage` is set, 1 by default in this build) and its
+torque as the wheel command. A trip or a power stage fault in a drive status latches the e-bike off until the
+pedals stood still for the re-arm time (1 s), so a persistent fault cannot re-engage the drives in a loop. A
+silent display (2 s) counts as level 0, so there is no assist without a display. The assist torque ramps up in
+0.5 s and down in 0.15 s. The status for the display comes from the drive status (DC-link voltage, wheel
+speed, battery current, motor temperature).
 
 **Hardware:** the display needs a UART (9600 8N1). Without a free UART receive pin, `EdgeUartDecoder`
 rebuilds the bytes from timestamped edges of a GPIO in a thread. Not verified: the logic levels of the display
 (5 V on the receive line?), the interrupt latencies.
 
-**Switch.** `CONFIG_UNIMOC_EBIKE` is off by default, because the assist parameters are untuned and the control
-engages the power stage by itself. The simulation app keeps it off, so that the pytest integration tests can
-still engage the drive over the bus; the e-bike tests of `sim_cyphal_drive` attach the control themselves, and
-the pytest scenario `unimoc.app.drive.cyphal_integration.ebike` builds the simulation with it: the simulated rider and
-display are the volatile registers `unimoc.sim.pedal_cadence`, `pedal_torque`, `display_on`, `display_level`,
-`display_max_speed`, `display_light` and `display_frames` ([`drive_reference.md`](drive_reference.md), "E-bike"), for pytest and yakut
-(`tests/integration/cyphal_sim/test_ebike_sim.py`, marker `ebike`).
+**Switch.** `CONFIG_UNIMOC_EBIKE` is off by default, because the assist parameters are untuned and the vehicle
+engages the drives by itself. The pytest scenario `unimoc.app.vdc.cyphal_integration.ebike` builds the simulated
+VDC with it: the simulated rider and display are the volatile registers `unimoc.sim.pedal_cadence`,
+`pedal_torque`, `display_on`, `display_level`, `display_max_speed`, `display_light` and `display_frames`
+([`vdc_reference.md`](vdc_reference.md), "E-bike"), for pytest and yakut; the client plays the rear-wheel
+drive (`tests/integration/vdc_sim/test_ebike_vdc.py`, marker `ebike`).
 
 ## 8. Open points
 
-Tuning on the bench and on the road; the display on a real KT-LCD8; a board
-with the e-bike inputs and its `ebike_io.cpp` (cadence capture, display
-line, UART); the logic levels; brake, light and throttle inputs; the
-display's current limit code.
+Tuning on the bench and on the road; the display on a real KT-LCD8; a VDC
+board with the e-bike inputs and its `ebike_io.cpp` (cadence capture,
+display line, UART); the logic levels; brake, light and throttle inputs;
+the display's current limit code; storing the learned torque offset once
+the VDC stores its registers.

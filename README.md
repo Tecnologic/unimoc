@@ -63,9 +63,9 @@ documentation.
 | The cart: nodes, bus messages, fault reactions | [`docs/system_plan.md`](docs/system_plan.md) |
 | The VDC board Zuse, display, pedal unit, 12 V supply | [`docs/zuse_plan.md`](docs/zuse_plan.md) |
 | The mechanics of the cart | [`docs/cart_mechanics_plan.md`](docs/cart_mechanics_plan.md) |
-| The drive's functions (motor types, limits, positioning, e-bike, settings) | [`docs/drive_reference.md`](docs/drive_reference.md) |
+| The drive's functions (motor types, limits, positioning, settings) | [`docs/drive_reference.md`](docs/drive_reference.md) |
 | The bus interface, registers, commands, traces, the simulation over Cyphal | [`docs/cyphal_interface.md`](docs/cyphal_interface.md) |
-| The VDC on the bus | [`docs/vdc_reference.md`](docs/vdc_reference.md) |
+| The VDC (vehicle node) on the bus, the e-bike | [`docs/vdc_reference.md`](docs/vdc_reference.md) |
 | Commissioning and motor identification | [`docs/bring_up_guide.md`](docs/bring_up_guide.md) |
 | Build, flash, bootloader, tests, interrupts | [`docs/zephyr_workflow.md`](docs/zephyr_workflow.md) |
 | The hot path | [`docs/hotpath_plan.md`](docs/hotpath_plan.md) |

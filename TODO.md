@@ -14,8 +14,9 @@ devicetree.
 
 In this order:
 
-1. **Pedal unit (Drais)** (`docs/zuse_plan.md` section 6): an application
-   on `unimoc_drais` (so twister builds the board), the pedal state from one
+1. **Pedal unit (Drais)**, the throttle node (`docs/zuse_plan.md` section
+   6): an application on `unimoc_drais` (so twister builds the board), its
+   registers under `unimoc.throttle.*`, the pedal state from one
    three-wire Hall sensor per pedal (range and supply check, both pressed
    counts as brake), the Cyphal update staged in RAM (a RAM `FirmwareBank`
    and the copy routine in RAM, first on `native_sim`), the jump to the ROM
@@ -33,8 +34,9 @@ In this order:
    plug-and-play), the firmware update over Cyphal, the VDC in
    `build-firmware.yml` (NUCLEO-H743ZI and `native_sim`) with a release
    artifact, the register description (`--describe-registers`) and a
-   `.type` register per port (`docs/gui_plan.md`, "Open" 4). Today the VDC
-   loses its settings at every restart.
+   `.type` register per port (`docs/gui_plan.md`, "Open" 4), storing the
+   learned torque offset of the e-bike (`EbikeControl::OffsetToStore()`).
+   Today the VDC loses its settings at every restart.
 4. **Current PI gains** per motor at the bandwidth of the running timing
    (kp = L · ω_c, ω_c = (π / 6) / T_d; `docs/hotpath_plan.md` section 3); the
    hoverboard default is still 2000 rad/s. Derive them from L, R and the
@@ -62,18 +64,21 @@ In this order:
    drive nodes, the pedal unit and the VDC in one process on one virtual
    clock, a barriered step, shared loads, reset; twister scenarios for it.
 10. **VDC: battery status and power budget** (system plan sections 7.2.2 and
-    7.2.4): the battery and generator status into the speed limit and the
-    torque request, regen off without a battery, the drives' charge limit 0
-    on "no battery"; then the no-battery scenario on the coordinator.
-11. **Pedal generator Gramme, single node** (system plan section 7.2.3):
-    the build variant `CONFIG_UNIMOC_GENERATOR` of `apps/drive/` (role
-    `generator`, a twister scenario like the e-bike), local engage while the
-    cranks turn, braking torque = min of the rider law and
-    a DC-link voltage loop, a low-side short above the clamp voltage instead
-    of a trip, runs with the contactor open; `unimoc.cart.GeneratorStatus`
-    (pedal power, cadence, DC-link voltage, "no battery"). Sim: a DC-link
-    load (`unimoc.sim.dc_link_load`), the pedals as
-    `unimoc.sim.imposed_speed`.
+    7.2.4): the battery status and the generator's drive status into the
+    speed limit and the torque request, regen off without a battery, the
+    drives' charge limit 0 on "no battery"; then the no-battery scenario on
+    the coordinator.
+11. **Pedal generator Gramme** (system plan section 7.2.3): a plain drive
+    that the VDC runs as a generator. In the VDC: the generator's node-ID,
+    its engagement while the cranks turn and its braking torque from the
+    rider law on its torque setpoint subject (`lib/vehicle/`), pedal power
+    and cadence from its drive status, "no battery" and the battery status
+    the VDC publishes without a BMS. In the drive: the low-side short above
+    the clamp voltage instead of a trip (a setting), charging with the
+    contactor open; the regenerative derating is the DC-link voltage loop.
+    Sim: a DC-link load (`unimoc.sim.dc_link_load`), the pedals as
+    `unimoc.sim.imposed_speed`; then the chainless bicycle (the e-bike build
+    with the generator) on the coordinator.
 
 ## On the board
 
@@ -141,7 +146,8 @@ In the order of the bench:
 - **Empty and no battery** (system plan section 7.2): the generator
   setpoint and clamp, the generator gearbox (at most 45 V at the highest
   cadence), the bulk capacitance and a clamp without the BMS.
-- **BMS controller (Volta)** as `apps/bms/` with `lib/battery/` (system plan
+- **BMS controller (Volta)**, the battery node (registers
+  `unimoc.battery.*`), as `apps/bms/` with `lib/battery/` (system plan
   section 5.5): board, cell monitoring front end, contactor and precharge,
   the battery status, the brake chopper.
 - **Excitation module** (system plan section 5.2.1): the board and its
@@ -186,7 +192,14 @@ In the order of the bench:
 - **pycyphal tests** for every new bus feature: the pedal unit and the VDC
   gear buttons once they are on the bus.
 - **cypilot** follows a UNIMOC release with the commissioning status, the
-  homing state, `DriveStatus.0.3` and the VDC gears (`DEFAULT_UNIMOC_REF`).
+  homing state, `DriveStatus.0.3`, the VDC gears, the vehicle registers
+  `unimoc.vehicle.*` with the e-bike under `unimoc.vehicle.ebike.*` and the
+  role `unimoc.vehicle.role` (the drive has no `unimoc.drive.role`)
+  (`DEFAULT_UNIMOC_REF`).
+- **Register namespaces** (`docs/cyphal_interface.md`, "Nodes and register
+  namespaces"): the drive's battery limits `unimoc.battery.limits.*` lie in
+  the namespace of the planned battery node (Volta); decide before Volta
+  whether they move (for example to `unimoc.drive.battery.*`).
 - **The compressed register description** in the flash of the boards
   (`docs/gui_plan.md`, section 4).
 
@@ -206,5 +219,6 @@ In the order of the bench:
 - **Release v0.6.0** from `develop`: the pedal control with gears, the
   planned moves, the undervoltage derating and `DriveStatus.0.3` wait since
   v0.5.0; it also tests the release key in CI.
-- Lower the unit escapes of `src/drive/drive_node.cpp` (41) and
-  `src/vdc/vdc_node.cpp` (35) with typed register and DSDL helpers.
+- Lower the unit escapes of `src/drive/drive_node.cpp` (41),
+  `src/vdc/vdc_node.cpp` (38) and `src/vdc/ebike_registers.cpp` (27) with
+  typed register and DSDL helpers.

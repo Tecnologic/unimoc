@@ -3,8 +3,8 @@
 How UNIMOC nodes are configured, commanded and traced over Cyphal/CAN FD:
 the stack, the registers, the ports of the drive, the commands, the traces
 and the simulation as a Cyphal node. The cart messages are in
-[`system_plan.md`](system_plan.md), section 6; the VDC in
-[`apps/vdc/README.md`](../apps/vdc/README.md).
+[`system_plan.md`](system_plan.md), section 6; the VDC and its registers
+(`unimoc.vehicle.*`) in [`vdc_reference.md`](vdc_reference.md).
 
 [Cyphal](https://opencyphal.org/) v1.0 on CAN FD. The same node code runs on
 the STM32H7 boards (FDCAN1) and on `native_sim`; only the CAN interfaces and
@@ -43,16 +43,30 @@ The simulation starts with node-ID 10 (`--node-id=<n>` overrides it per
 process, `--cart-wheel=<n>` the cart wheel).  GetInfo reports the name from `uavcan.node.description`, the
 hardware version of the platform, the software version from `apps/drive/VERSION`, the
 git hash as `software_vcs_revision_id` and the hwinfo device ID as unique-ID
-(also the register `uavcan.node.unique_id`).  The read-only string
-`unimoc.drive.role` names the role the firmware was built for: `drive`
-(wheel or servo drive), `ebike` (`CONFIG_UNIMOC_EBIKE`), later `generator`
-(the pedal generator Gramme); a tool tells the nodes of one cart apart by it.
+(also the register `uavcan.node.unique_id`).
 A changed node-ID or port-ID takes effect after a restart.
+
+## Nodes and register namespaces
+
+Each kind of node has its application registers under one namespace, so a
+tool tells the nodes of a vehicle apart by them:
+
+| Node | Hardware | Registers |
+|---|---|---|
+| drive | Jacobi (wheels, the pedal generator Gramme) | the settings of the motor and its control (`unimoc.motor.*`, `unimoc.control.*`, `unimoc.cart.*`, ...), `unimoc.drive.*` |
+| vehicle | Zuse (on the NUCLEO-H743ZI until it exists) | `unimoc.vehicle.*`; with the e-bike `unimoc.vehicle.ebike.*` ([`vdc_reference.md`](vdc_reference.md)) |
+| battery | Volta (planned) | `unimoc.battery.*` (planned) |
+| throttle | Drais, the pedal unit (planned) | `unimoc.throttle.*` (planned) |
+
+A drive is a drive whatever it moves: the vehicle decides whether it runs a
+wheel, the pedal generator or the motor of an e-bike, so the drive has no
+role register. The vehicle reports its role (`unimoc.vehicle.role`: `cart`,
+or `ebike` in the e-bike build).
 
 ## Settings via registers
 
 Every persistent setting (`ForEachRegister()` in
-`lib/settings/settings_registers.hpp`, 160 registers) is a Cyphal register
+`lib/settings/settings_registers.hpp`, 138 registers) is a Cyphal register
 under the same name; `yakut rl <node>` lists them.  Units and floats are
 `real32[1]`, counts and enums `natural8[1]`, `uavcan.node.id` and the port-IDs
 `natural16[1]`, the name a string; writes accept any numeric type.  A write is
@@ -185,7 +199,7 @@ without any other subscription (`cyphal::vendor_status`,
 | 4 | Trip latched (overcurrent or overvoltage); `STANDBY` acknowledges it |
 | 5 | Emergency stop latched until a restart (health CAUTION as well) |
 | 6 | Settings wait for the disengage (`unimoc.settings.pending`) |
-| 7 | Local control: the e-bike or the accelerator engages the drive, the bus readiness does not |
+| 7 | Local control: the accelerator engages the drive, the bus readiness does not |
 
 ## Commands (uavcan.node.ExecuteCommand)
 

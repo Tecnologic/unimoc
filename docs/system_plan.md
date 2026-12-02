@@ -100,7 +100,7 @@ the Cyphal node name `org.unimoc.<name>`; later board revisions use Zephyr
 board revisions (`unimoc_jacobi@B`). The ratings stay in the board's
 documentation, not in the name. A role that runs on the board of another
 name gets its own name too (Gramme: the pedal generator on a Jacobi); it is
-a build variant of an application, not a board. Jacobi is laid out, Zuse and
+a role on the bus, not a board. Jacobi is laid out, Zuse and
 Drais are in design, the others are proposals.
 
 | Name | Hardware | After |
@@ -110,7 +110,7 @@ Drais are in design, the others are proposals.
 | Dolivo | high-power drive | Michail Dolivo-Dobrowolsky, three-phase motor and system (1889) |
 | **Zuse** | VDC (`docs/zuse_plan.md`) | Konrad Zuse, first working programmable computer |
 | **Drais** | pedal unit (`docs/zuse_plan.md`) | Karl Drais, Laufmaschine (1817) |
-| Gramme | pedal generator: a Jacobi (later Barlow) with the generator build of `apps/drive/`, no board of its own (section 7.2.3) | Zénobe Gramme, the first practical dynamo (1871); at Vienna in 1873 one Gramme machine drove another as a motor |
+| Gramme | pedal generator: a Jacobi (later Barlow) run as a generator by the VDC, no board or firmware of its own (section 7.2.3) | Zénobe Gramme, the first practical dynamo (1871); at Vienna in 1873 one Gramme machine drove another as a motor |
 | Mercator | steering | Gerardus Mercator, the map everyone navigates by |
 | Gutenberg | display (WT32-SC01 Plus) | Johannes Gutenberg |
 | Volta | BMS controller with brake chopper (Tecnologic/unimoc_volta, planning; section 5.5) | Alessandro Volta, the voltaic pile (1800) |
@@ -478,7 +478,7 @@ at low voltage, so braking and the pedal generator keep charging an empty
 battery.
 
 - **Local, every control cycle, in every mode** (VDC, limp-home,
-  accelerator, e-bike), like the overvoltage derating. It does not need the
+  accelerator), like the overvoltage derating. It does not need the
   bus, the VDC or the BMS, so it also holds the DC link while those nodes
   boot or are lost.
 - **Values depend on the battery, not on the board:** settings registers
@@ -524,12 +524,12 @@ battery.
 #### 7.2.3 Pedal generator (Gramme)
 
 A Jacobi (later Barlow) with a hoverboard motor behind a gearbox on the
-pedals. It is a drive in the cart, so it is no application of its own but a
-build variant of `apps/drive/` (`CONFIG_UNIMOC_GENERATOR`, like the e-bike):
-the same hot path, power stage, Cyphal node, registers and firmware update,
-with a local control attached through `DriveNode::SetLocalControl()`. The
-read-only register `unimoc.drive.role` reports `generator`, so a tool and the
-VDC tell it from the wheel drives. One control law covers both cases:
+pedals. It is a plain drive on the bus, with the firmware of every other
+drive: the VDC (Zuse) runs it as a generator, as it runs the wheel drives
+as motors. The generator logic sits in the vehicle (`apps/vdc/`), the
+protections that must hold without the bus stay in the drive. The same
+split serves a chainless bicycle: a generator drive at the cranks, a wheel
+drive at the hub and the VDC between them.
 
 - **Self-start:** with no battery the switched-off bridge rectifies the
   back-EMF through the body diodes. From about 10 V on the DC link the
@@ -537,42 +537,52 @@ VDC tell it from the wheel drives. One control law covers both cases:
   pedals so the highest cadence of a rider stays below about 45 V
   (hoverboard motor about 36 V line-to-line peak at 350 rpm, so about 4 to
   5:1 for 60 to 90 rpm); firmware cannot stop the body diodes.
-- **Local engage**, like the e-bike control (engage on demand while the
-  cranks turn, `DriveNode::SetLocalControl()`), so it runs before the VDC
-  is up.
-- **Braking torque = the smaller of** the rider law (torque over cadence,
-  the pedal feel) and a **DC-link voltage loop** to a setpoint above the
-  derate band of 7.2.1 (proposal 38 V). With a battery connected the voltage
-  loop saturates and the rider law sets the power, so it charges the
-  battery. Without a battery the voltage loop sets the torque and the pedal
-  resistance follows the load of the cart. No mode switch is needed.
+- **Engage by the VDC:** the VDC engages the generator through its
+  readiness while the cranks turn (its wheel speed in the drive status)
+  and commands its braking torque on its torque setpoint subject; the
+  wheel command stays for the wheels. Until the VDC is up the generator
+  stays disengaged and the body diodes charge the DC link.
+- **Braking torque = the smaller of** the rider law of the VDC (torque over
+  cadence, the pedal feel) and the **DC-link limit of the drive**: its
+  regenerative derating (`unimoc.battery.limits.regen_derate_voltage` and
+  `trip_voltage`, `DcLinkLimit`) set above the derate band of 7.2.1
+  (proposal 38 V) acts as the voltage loop, every control cycle and
+  without the bus. With a battery connected the limit is not reached and
+  the rider law sets the power, so it charges the battery. Without a
+  battery the limit sets the torque and the pedal resistance follows the
+  load of the cart. No mode switch is needed.
 - **Overvoltage:** above the setpoint plus a margin (proposal 42 V) the
-  generator shorts the motor through the low-side switches (zero vector)
-  instead of tripping; a trip would leave the body diodes charging the
-  DC link. The short-circuit current of the motor (ψ / L) must stay below the
-  phase current limit; to check on the motor.
+  drive shorts the motor through the low-side switches (zero vector)
+  instead of tripping, a drive setting; a trip would leave the body diodes
+  charging the DC link. The short-circuit current of the motor (ψ / L) must
+  stay below the phase current limit; to check on the motor.
 - **Exception to "contactor open, no battery current":** the generator keeps
-  feeding the DC link with the contactor open, limited by its voltage loop.
-- **Status:** publishes a generator status (proposed
-  `unimoc.cart.GeneratorStatus`: pedal power, cadence, DC-link voltage, a
-  "no battery" flag set while the voltage loop is in control, i.e. not
-  saturated, or the BMS reports the contactor open).
+  feeding the DC link with the contactor open, limited by its DC-link
+  limit (its battery share of the BMS limits does not apply to charging
+  with the contactor open).
+- **Status:** the drive status of the generator (`unimoc.cart.DriveStatus`:
+  speed, torque estimate, DC-link voltage and current, `regen_derated`
+  while the DC-link limit cuts its torque). The VDC derives the pedal power
+  and cadence from it and sets "no battery" while the generator is derated
+  by its DC-link limit or the BMS reports the contactor open.
 
 #### 7.2.4 No battery
 
-- **Wheel drives:** while a fresh generator status says "no battery", the
-  charge limit is 0 (there is no sink; the generator cannot motor) and the
-  drive current is limited by the undervoltage derating of 7.2.1 only. The
-  generator's setpoint (38 V) sits above the derate band (33 to 30 V), so the
-  drives take full power while the generator keeps up and fade to zero
-  before the logic drops out. Without a generator status the existing rule
+- **Wheel drives:** while the VDC sees "no battery" (7.2.3) it publishes
+  the battery status in place of the missing BMS (proposal: the same
+  `unimoc.cart.BatteryStatus`, contactor closed, charge limit 0, the
+  discharge limit from the power budget), so the charge limit of the drives
+  is 0 (there is no sink; the generator cannot motor) and their drive
+  current is limited by the undervoltage derating of 7.2.1 and the budget.
+  The generator's setpoint (38 V) sits above the derate band (33 to 30 V),
+  so the drives take full power while the generator keeps up and fade to
+  zero before the logic drops out. Without that status the existing rule
   stays: contactor open, no battery current.
-- **Braking:** mechanical only. Should a drive brake anyway (a missing
-  generator status), the overvoltage derating (45 to 48 V on Jacobi) bounds
-  it; with the small bulk capacitance the DC link rises by about 20 V per
+- **Braking:** mechanical only. Should a drive brake anyway (no VDC), the
+  overvoltage derating (45 to 48 V on Jacobi) bounds it; with the small bulk capacitance the DC link rises by about 20 V per
   ms at 10 A, so this is a last line, not a brake.
-- **VDC:** the power budget is the pedal power of the generator status
-  minus a margin, split over the wheels as the torque split does today;
+- **VDC:** the power budget is the pedal power of the generator's drive
+  status minus a margin, split over the wheels as the torque split does today;
   regenerative braking off, speed limit low, "no battery" on the display.
   The VDC smooths the use of the power; the drives' local derating holds
   the DC link. The VDC is too slow for that itself (250 Hz wheel command
@@ -593,8 +603,9 @@ VDC tell it from the wheel drives. One control law covers both cases:
 | Item | Where | Why |
 |---|---|---|
 | Undervoltage derating of the drive current | Each drive (`DcLinkLimit`) | Milliseconds; must work without bus, VDC and BMS |
-| DC-link voltage loop and short-circuit clamp of the generator | Generator drive (Gramme) | Same, and it must run before the VDC is up |
-| Charge limit 0 without battery | Drives, from the generator status | Limp-home must be safe without the VDC |
+| DC-link limit (regenerative derating) and short-circuit clamp of the generator | Generator drive (Gramme) | Same, and it must hold before the VDC is up |
+| Rider law and engagement of the generator | VDC (`lib/vehicle/`) | The pedal feel is vehicle logic, as the e-bike assist |
+| Charge limit 0 without battery | Drives, from the battery status the VDC publishes without a BMS | The drives take their limits from one status |
 | Detect empty and no battery, power budget, speed limit, display | VDC (`lib/vehicle/`) | System state, not time-critical |
 | Discharge limit over state of charge, contactor kept closed when empty | BMS | Knows the cells |
 | Bulk capacitance, clamp without BMS, gearing for at most 45 V | Hardware | Firmware cannot stop the body diodes |
@@ -633,10 +644,11 @@ on the existing board; the additions sit outside it:
 **Tests in the simulation:** the DC-link model (`unimoc.sim.dc_link_*`,
 `battery_resistance`, `contactor_closed`) covers the empty battery (low
 open-circuit voltage, high resistance) and the open contactor for one
-drive now. A single generator node needs a load on the simulated DC link
+drive now. A single generator drive needs a load on the simulated DC link
 (proposed `unimoc.sim.dc_link_load`, a power or a resistance; the pedals are
-`unimoc.sim.imposed_speed` or `load_torque` on the shaft). The generator
-with the wheel drives needs the multi-node coordinator
+`unimoc.sim.imposed_speed` or `load_torque` on the shaft) and the VDC (or a
+pycyphal client in its place) that commands it. The generator with the
+wheel drives needs the multi-node coordinator
 (`docs/software_in_loop_plan.md`).
 
 ## 8. Software Architecture
@@ -644,8 +656,8 @@ with the wheel drives needs the multi-node coordinator
 | Part | Where | Content |
 |---|---|---|
 | FOC core | `lib/motor_control`, `src/current_control` | Unchanged, shared by all UNIMOC drives |
-| Drive application | `apps/drive/` (Jacobi) | Torque mode with regenerative braking, wheel speed, DC-link limits, limp-home mode, Cyphal node |
-| VDC application | `apps/vdc/` (Zuse) with `lib/vehicle/` | Torque distribution, vehicle state estimation, lights, display link, logging |
+| Drive application | `apps/drive/` (Jacobi; also the pedal generator Gramme) | Torque mode with regenerative braking, wheel speed, DC-link limits, limp-home mode, Cyphal node |
+| VDC application | `apps/vdc/` (Zuse) with `lib/vehicle/` | Torque distribution, vehicle state estimation, lights, display link, logging; the e-bike (assist, crank sensor, display) and the generator's rider law |
 | Pedal application | planned (Drais, STM32G473CBT6) | Pedal sensors, range check, publishing; Cyphal update staged in RAM |
 | Display application | planned (Gutenberg, WT32-SC01 Plus, ESP32-S3) | LVGL screens, Cyphal/serial node on RS-485 to the VDC |
 | BMS application | planned (Volta) with `lib/battery/` | Cell monitoring, contactor and precharge, state of charge, current limits, brake chopper |
@@ -727,8 +739,8 @@ Not a safety concept; a list of what one must cover.
    EESM (section 5.2.1).
 8. **Empty and no battery (section 7.2):** the undervoltage thresholds on
    the real pack, the generator setpoint and clamp, the gear ratio of the
-   pedal generator, the generator status message, the bulk capacitance and
-   the clamp without the BMS.
+   pedal generator, the battery status of the VDC without a BMS, the bulk
+   capacitance and the clamp without the BMS.
 9. **48 V (later):** a 48 V pack (13S, 54.6 V full plus the regenerative
    rise) needs a Jacobi power board variant with 80 to 100 V FETs and
    capacitors, and the thresholds of section 7.2 scaled to the pack. Zuse
