@@ -5,6 +5,12 @@ the commits (Conventional Commits); do not edit by hand.
 
 ## [0.5.1] - 2026-12-02
 
+### Fixes
+
+- **drive:** APPLY_IDENTIFICATION applies the identification results (#73)
+
+## [0.5.0] - 2026-12-02
+
 ### Features
 
 - Zephyr 4.5, per-sample DC-link trip, sim DC link and drive time, motor identification M1/M2 (#44)
@@ -28,7 +34,7 @@ the commits (Conventional Commits); do not edit by hand.
 
 - **jacobi:** Devicetree to the PCB layout rev 0.3, no CAN standby pin (#55)
 - Change log generation  (#60)
-- **drive:** APPLY_IDENTIFICATION applies the identification results (#73)
+- **ci:** Repair and check the release signing key before the build
 
 ## [0.4.0] - 2026-10-31
 
