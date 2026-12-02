@@ -588,7 +588,7 @@ struct Bicycle {
     zassert_equal(Write(cyphal::reg::kVehicleEbikeRearmTime, 0.5F), cyphal::RegisterWriteResult::kAccepted);
   }
 
-  cyphal::RegisterWriteResult Write(const std::string_view name, const float number) const {
+  [[nodiscard]] cyphal::RegisterWriteResult Write(const std::string_view name, const float number) const {
     EbikeRegisters& registers = *rig->vdc.EbikeRegisterProvider();
     for (std::size_t i = 0U; i < registers.Count(); ++i) {
       if (registers.Name(i) == name) {
