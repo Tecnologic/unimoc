@@ -388,7 +388,7 @@ DriveNode::DriveNode(cyphal::CyphalNode& node,
       info_registers_{unique_id, settings_waiting_, bus_off_count_, board_, hooks.role},
       startup_{CurrentControlIsr::Instance(), store.GetOperations()},
       identification_{CurrentControlIsr::Instance(), current_control::SlowUpdate::Instance()},
-      commissioning_{startup_, identification_, engaged_, emergency_stop_},
+      commissioning_{startup_, identification_, engaged_, emergency_stop_, settings_registers_},
       update_{(hooks.firmware_bank != nullptr) ? *hooks.firmware_bank : kNoFirmwareBank, hooks.board} {}
 
 bool DriveNode::Start(const uint64_t now_us) noexcept {

@@ -23,6 +23,7 @@
 #include "cyphal/node.hpp"
 #include "hw_startup.hpp"
 #include "motor_identification.hpp"
+#include "settings_register_provider.hpp"
 
 namespace unimoc::drive {
 
@@ -32,7 +33,9 @@ namespace unimoc::drive {
  * - **Actions** are ExecuteCommand codes (COMMAND_* of
  *   unimoc.drive.CommissioningStatus.0.1): start the startup aid (refused
  *   while engaged or after an emergency stop), continue with the confirmation
- *   the step waits for, a meter reading ("vdc=48.1", "current=0.85"), abort.
+ *   the step waits for, a meter reading ("vdc=48.1", "current=0.85"), abort,
+ *   and the apply of the identification's results to the settings (one
+ *   validated transaction, applied like a register write).
  *   The answer says at once whether the action was taken, with the reason in
  *   the output text.
  * - **Progress and completion** are the status message, published on every
@@ -60,12 +63,18 @@ class Commissioning final : public cyphal::RegisterProvider {
    * @param identification Motor identification; must outlive the provider.
    * @param engaged True while the drive is engaged; a start is refused then.
    * @param emergency_stop True while an emergency stop is latched; a start is refused then.
+   * @param settings The settings registers APPLY_IDENTIFICATION writes through; must outlive the provider.
    */
   Commissioning(startup::HwStartup& fsm,
                 identification::MotorIdentification& identification,
                 const bool& engaged,
-                const bool& emergency_stop) noexcept
-      : fsm_{&fsm}, identification_{&identification}, engaged_{&engaged}, emergency_stop_{&emergency_stop} {}
+                const bool& emergency_stop,
+                SettingsRegisterProvider& settings) noexcept
+      : fsm_{&fsm},
+        identification_{&identification},
+        engaged_{&engaged},
+        emergency_stop_{&emergency_stop},
+        settings_{&settings} {}
 
   /// True while the startup aid or the identification runs.
   [[nodiscard]] bool Active() const noexcept { return fsm_->IsActive() || identification_->IsActive(); }
@@ -103,12 +112,15 @@ class Commissioning final : public cyphal::RegisterProvider {
   [[nodiscard]] unimoc_drive_CommissioningStatus_0_1 IdentificationStatus() const noexcept;
   [[nodiscard]] cyphal::CommandResult Continue(std::string_view confirmation) noexcept;
   [[nodiscard]] cyphal::CommandResult SetReading(std::string_view reading) noexcept;
+  /// APPLY_IDENTIFICATION: the named results (empty: every passed one) into the settings.
+  [[nodiscard]] cyphal::CommandResult ApplyIdentification(std::string_view names) noexcept;
 
   startup::HwStartup* fsm_;
   identification::MotorIdentification* identification_;
   bool identification_last_{false};  ///< The last procedure started was the identification.
   const bool* engaged_;
   const bool* emergency_stop_;
+  SettingsRegisterProvider* settings_;
   unimoc_drive_CommissioningStatus_0_1 last_{};
   bool published_{false};
   uint64_t next_us_{0U};

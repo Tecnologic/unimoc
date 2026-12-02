@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <string_view>
+#include <utility>
 #include "cyphal/register_value.hpp"
 #include "settings_store.hpp"
 
@@ -52,6 +53,20 @@ class SettingsRegisterProvider final : public cyphal::RegisterProvider {
 
   /// Number of accepted writes since construction; tells the application to apply them.
   [[nodiscard]] uint32_t WriteCount() const noexcept { return write_count_; }
+
+  /**
+   * @brief Changes several settings in one validated transaction, applied like one register write.
+   * @param change Takes the candidate `settings::NvmSettings&`; the store validates and commits it.
+   * @return The status of the commit; nothing changes unless kSuccess.
+   */
+  template <typename Change>
+  [[nodiscard]] settings::SettingsStatus Update(Change&& change) noexcept {
+    const settings::SettingsStatus kStatus = store_->GetOperations().Update(std::forward<Change>(change));
+    if (kStatus == settings::SettingsStatus::kSuccess) {
+      ++write_count_;
+    }
+    return kStatus;
+  }
 
  private:
   settings::SettingsStore* store_;

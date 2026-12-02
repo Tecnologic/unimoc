@@ -1,5 +1,5 @@
 # State of the commissioning procedure of a drive: the hardware startup aid
-# and (later) the motor identification (docs/motor_identification_plan.md,
+# and the motor identification (docs/motor_identification_plan.md,
 # section 5.4). Published on every change and at 2 Hz while a procedure runs,
 # at 0.5 Hz otherwise, so a tool follows a run without polling and a tool that
 # joins late has the state within two seconds. The actions are ExecuteCommand
@@ -35,7 +35,16 @@ uint16 COMMAND_ABORT = 0x0204
 # Aborts the running procedure: FAULT, outputs off. SUCCESS also when nothing
 # runs (no change).
 uint16 COMMAND_APPLY_IDENTIFICATION = 0x0205
-# Reserved for the motor identification (not implemented: BAD_COMMAND).
+# Applies results of the last identification to the settings in one
+# validated transaction, like a register write (waits for the disengage where
+# a register write would; STORE keeps them). The parameter names the results:
+# "R" (unimoc.motor.stator.R), "dead_time" (unimoc.control.dtc.dead_time),
+# "L_d", "L_q" (unimoc.motor.pmsm.*), "L" (unimoc.motor.stator.L), "flux_pm"
+# (unimoc.motor.pmsm.flux_pm), "hall" (unimoc.observer.hall.offset and .map)
+# or a list such as "R,L_d,L_q,L,hall"; empty: every result whose measurement
+# passed. BAD_PARAMETER for an unknown name, BAD_STATE while a procedure runs
+# or when a named result has not passed (nothing is applied), FAILURE when
+# the settings validation rejects the values.
 
 uint8 procedure
 uint8 PROCEDURE_NONE = 0
