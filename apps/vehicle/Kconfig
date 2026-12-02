@@ -2,7 +2,7 @@
 #
 # Options of the vehicle dynamics controller (VDC) application.
 
-config UNIMOC_VDC_NODE_ID
+config UNIMOC_VEHICLE_NODE_ID
 	int "Node-ID of the VDC"
 	default 1
 	range 0 255

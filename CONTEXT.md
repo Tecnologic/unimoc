@@ -13,8 +13,8 @@ external API requires different wording.
 | **controller** | A software control algorithm or, when the context is explicit, the drive electronics. Prefer **drive** for the complete device. |
 | **motor** | The electromechanical machine being controlled. Do not use **motor** for the drive electronics. |
 | **portable library** | The HAL-free code in `lib/`, intended to work on the host and on embedded targets. |
-| **firmware** | A Zephyr application in `apps/` (`apps/drive/`, `apps/vdc/`) and the code it builds from `src/`, `hardware/`, and `boards/`. |
-| **VDC** | The vehicle dynamics controller: the **vehicle** node, the central node of the cart that arms the wheel drives and sends them the wheel command (`apps/vdc/`, `src/vdc/`, `lib/vehicle/`; `docs/system_plan.md`, section 5.3); in the e-bike build the controller of an e-bike. Its registers are `unimoc.vehicle.*`. Not a drive. |
+| **firmware** | A Zephyr application in `apps/` (`apps/drive/`, `apps/vehicle/`) and the code it builds from `src/`, `hardware/`, and `boards/`. |
+| **VDC** | The vehicle dynamics controller: the **vehicle** node, the central node of the cart that arms the wheel drives and sends them the wheel command (`apps/vehicle/`, `src/vdc/`, `lib/vehicle/`; `docs/system_plan.md`, section 5.3); in the e-bike build the controller of an e-bike. Its registers are `unimoc.vehicle.*`. Not a drive. |
 | **node kinds** | The kinds of nodes on the bus and the namespaces of their application registers: **drive** (Jacobi, also the pedal generator), **vehicle** (Zuse, `unimoc.vehicle.*`), **battery** (Volta, `unimoc.battery.*`, planned), **throttle** (Drais, `unimoc.throttle.*`, planned) (`docs/cyphal_interface.md`). |
 | **Zephyr** | The RTOS that runs the firmware. It is the primary OS for everything outside the hot path. |
 | **twister scenario** | One test application under `tests/` (or an application of `apps/`) with a `testcase.yaml`, built and run by Zephyr's twister (ztest on `native_sim`, build-only on `unimoc_jacobi`, `unimoc_zuse` and `nucleo_h743zi`). |

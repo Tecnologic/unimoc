@@ -13,7 +13,7 @@ Platform selection is done by the build (board -> Kconfig `UNIMOC_PLATFORM_*` ->
 `apps/drive/CMakeLists.txt`), never by `#ifdef`. Pinout and mapping live in
 `boards/unimoc/jacobi/unimoc_jacobi.dts` (node `foc0`, binding
 `unimoc,foc-stm32h7`). The drive runs on Jacobi and `native_sim`; the
-NUCLEO-H743ZI is the bench board of the VDC (`apps/vdc/boards/nucleo_h743zi.*`).
+NUCLEO-H743ZI is the bench board of the VDC (`apps/vehicle/boards/nucleo_h743zi.*`).
 
 ## Decisions
 
@@ -50,13 +50,13 @@ CMake >= 3.28 (Zephyr's minimum since 4.5) and Ninja are required. The CI job
 
     west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/sim   # host simulation (Cyphal: docs/cyphal_interface.md)
     west build --sysbuild -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/build/jacobi  # Jacobi drive (STM32H743VI) with MCUboot
-    west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim       # VDC simulation (node-ID 1)
-    west build -b nucleo_h743zi unimoc/apps/vdc -d unimoc/apps/vdc/build/h743             # VDC on a NUCLEO-H743ZI
+    west build -b native_sim/native/64 unimoc/apps/vehicle -d unimoc/apps/vehicle/build/sim       # VDC simulation (node-ID 1)
+    west build -b nucleo_h743zi unimoc/apps/vehicle -d unimoc/apps/vehicle/build/h743             # VDC on a NUCLEO-H743ZI
 
-`apps/drive/` is the motor drive, `apps/vdc/` the vehicle dynamics controller
+`apps/drive/` is the motor drive, `apps/vehicle/` the vehicle dynamics controller
 of the cart (`docs/system_plan.md`, section 5.3; `docs/vdc_reference.md`). Both share `lib/`, `hardware/zephyr_common` and the platforms;
 twister builds both with `-T unimoc` (scenarios `unimoc.app.drive.*` and
-`unimoc.app.vdc.*`).
+`unimoc.app.vehicle.*`).
 
 ### Bootloader and firmware update (STM32H7)
 
@@ -132,10 +132,10 @@ yakut sends it like any file: serve it with `yakut file-server` and command the 
 
 The VDC on the NUCLEO-H743ZI is flashed and debugged through the on-board
 ST-LINK (ST firmware) with OpenOCD's DAP interface
-(`apps/vdc/boards/nucleo_h743zi_openocd.cfg`; the VS Code task `Zephyr: flash vdc h743`
+(`apps/vehicle/boards/nucleo_h743zi_openocd.cfg`; the VS Code task `Zephyr: flash vdc h743`
 and the launch configuration use it):
 
-    west flash -d unimoc/apps/vdc/build/h743 --runner openocd --config unimoc/apps/vdc/boards/nucleo_h743zi_openocd.cfg
+    west flash -d unimoc/apps/vehicle/build/h743 --runner openocd --config unimoc/apps/vehicle/boards/nucleo_h743zi_openocd.cfg
 
 The board's default OpenOCD configuration uses the hla interface, which cannot
 drive the reset line or read the H7 debug registers with this probe. A plain
@@ -250,9 +250,9 @@ application, and pycyphal (`tests/integration/cyphal_sim/`) checks
 heartbeat, GetInfo, the port list, registers, arming, setpoints, telemetry,
 diagnostics, the simulation registers, trace captures (cymon) and a store
 across a restart over the
-first slcan pseudo terminal. `unimoc.app.vdc.cyphal_integration` does the
+first slcan pseudo terminal. `unimoc.app.vehicle.cyphal_integration` does the
 same for the VDC (`tests/integration/vdc_sim/`), and
-`unimoc.app.vdc.cyphal_integration.ebike` runs that harness on the e-bike
+`unimoc.app.vehicle.cyphal_integration.ebike` runs that harness on the e-bike
 build of the VDC (`CONFIG_UNIMOC_EBIKE`) with the tests of marker `ebike`
 only (`test_ebike_vdc.py`: the simulated rider and display over the
 `unimoc.sim.pedal_*` and `unimoc.sim.display_*` registers, the client as the

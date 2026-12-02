@@ -2,7 +2,7 @@
 
 > **Status:** draft. Nothing is drawn or built. Zuse is the
 > vehicle dynamics controller (VDC) board of the cart (`docs/system_plan.md`,
-> sections 3, 5.0 and 5.3). Its firmware is `apps/vdc/`, today on the
+> sections 3, 5.0 and 5.3). Its firmware is `apps/vehicle/`, today on the
 > NUCLEO-H743ZI and `native_sim`. This file also collects what was decided
 > on the same day for the nodes around it: the display (Gutenberg), the
 > pedal unit (Drais) and the 12 V supply.
@@ -21,7 +21,7 @@
 | IMU | **TDK ICM-42688-P**. | 2.4 |
 | Connectors | **JST PH** (2.0 mm) for signals as on Jacobi, **Molex Micro-Fit 3.0** for the supply and the lights. | 2.3 |
 | Enclosure | 3D printed in **ABS / ASA**. | 2.5 |
-| Names | The applications keep their names (`apps/drive/`, `apps/vdc/`); the board code names are in the documentation (`apps/*/README.md`). | 8 |
+| Names | The applications keep their names (`apps/drive/`, `apps/vehicle/`); the board code names are in the documentation (`apps/*/README.md`). | 8 |
 | MCU | Zuse gets the **STM32H743VIT6** of Jacobi (one part, one platform). | 2 |
 | Boards | Zuse is a **stack of two boards**: the logic board and a light board with the high-side switches. Made at **JLCPCB**, components on **one side, 0603** and larger; the boards are sized for that. | 2, 2.2 |
 | Mounting | **Zuse at the bottom, in the middle of the cart**; **Drais at the front between the pedals**. Both run from the **12 V aux net**. | 2.5, 6 |
@@ -44,7 +44,7 @@ SC01 Plus needs (section 4.4). No blocker, if the pedal G4 has 128 KB.
 
 ## 1. Function
 
-- Cyphal/CAN-FD node (node-ID 1), the VDC application `apps/vdc/`.
+- Cyphal/CAN-FD node (node-ID 1), the VDC application `apps/vehicle/`.
 - Driver inputs on Zuse: the gear buttons with their lamps, key switch,
   engage, light, indicators, the switch of the mechanical brake (section 2.7). The pedals come over the bus
   (`unimoc.cart.PedalState` from Drais).
@@ -262,7 +262,7 @@ protected 12 V inputs anyway. Zuse is an own board.
 
 The devicetree `boards/unimoc/zuse/unimoc_zuse.dts` holds the pin
 assignment (before the schematic). Twister builds it with the
-VDC application (`apps/vdc/testcase.yaml`), and a build of every driver
+VDC application (`apps/vehicle/testcase.yaml`), and a build of every driver
 (CAN FD, SPI with the ICM-42688-P, ADC, PWM, PWM capture, UARTs with DE,
 I2C, SDMMC) passed; no pin is used twice.
 
@@ -601,7 +601,7 @@ Code and schematic run side by side; the layout waits for the bench.
    ztests, the RAM-staged update (section 6.2) on `native_sim`.
 2. **Bench on the NUCLEO-H743ZI with breakouts:** IMU (MPU-9250 first,
    ICM-42688-P later), AS5048A (PWM on a timer capture), RS-485 to the
-   SC01 Plus, CAN FD transceiver (`apps/vdc/boards/nucleo_h743zi.overlay`).
+   SC01 Plus, CAN FD transceiver (`apps/vehicle/boards/nucleo_h743zi.overlay`).
    This proves the Zephyr drivers and the pin functions before they are
    frozen in copper.
 3. **Pin assignment as a devicetree:** the Zuse and Drais board
@@ -649,7 +649,7 @@ The applications keep their names; the board code names
 | Application | Node (registers) | Boards |
 |---|---|---|
 | `apps/drive/` | drive: the wheels, the pedal generator Gramme and the motor of an e-bike, all run by the vehicle | Jacobi (`unimoc_jacobi`), `native_sim`; later Barlow, Dolivo |
-| `apps/vdc/` | vehicle (`unimoc.vehicle.*`): the VDC of the cart; the e-bike as a build variant | Zuse (planned, STM32H743VIT6), NUCLEO-H743ZI (bench board until Zuse exists), `native_sim` |
+| `apps/vehicle/` | vehicle (`unimoc.vehicle.*`): the VDC of the cart; the e-bike as a build variant | Zuse (planned, STM32H743VIT6), NUCLEO-H743ZI (bench board until Zuse exists), `native_sim` |
 | planned | throttle (`unimoc.throttle.*`): the pedal unit | Drais (STM32G473CBT6) |
 | planned | Display | Gutenberg (WT32-SC01 Plus) |
 | planned | battery (`unimoc.battery.*`): the BMS controller | Volta |

@@ -1,6 +1,6 @@
 # VDC Reference
 
-What the VDC application (`apps/vdc/`) does on the bus: the vehicle node,
+What the VDC application (`apps/vehicle/`) does on the bus: the vehicle node,
 the central node of the cart ([`system_plan.md`](system_plan.md), section
 5.3) and, in the e-bike build, the controller of an e-bike. Its registers
 are `unimoc.vehicle.*`. It has no hot
@@ -123,12 +123,12 @@ rear wheel is `unimoc.vehicle.drive_node_ids` 255, 255, its node-ID, 255.
   `unimoc.sim.display_level` (0 to 7), `unimoc.sim.display_max_speed`
   [km/h, 10 to 63], `unimoc.sim.display_light` and the read-only
   `unimoc.sim.display_frames` (status frames the VDC answered). The pytest
-  scenario `unimoc.app.vdc.cyphal_integration.ebike` builds it and plays the
+  scenario `unimoc.app.vehicle.cyphal_integration.ebike` builds it and plays the
   rear-wheel drive.
 
 ## Storage and node-ID
 
 The registers live in RAM: every start begins with the defaults; the
-node-ID is `CONFIG_UNIMOC_VDC_NODE_ID` (1; `--node-id=<n>` in the
+node-ID is `CONFIG_UNIMOC_VEHICLE_NODE_ID` (1; `--node-id=<n>` in the
 simulation). The port-IDs are the ones of the drives (wheel command 110,
 drive status 214, pedal state 111) and read-only.

@@ -22,8 +22,6 @@ void VdcPlatformInit() noexcept { InitCanTransceiver(); }
 
 std::span<cyphal::CanMedia* const> VdcPlatformInterfaces() noexcept { return {}; }
 
-void VdcPlatformStart(cyphal::CyphalNode& /*node*/) noexcept {}
-
 uint8_t VdcPlatformNodeId(const uint8_t configured) noexcept { return configured; }
 
 }  // namespace unimoc::hardware

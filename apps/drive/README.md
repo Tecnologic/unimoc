@@ -2,7 +2,7 @@
 
 The motor drive of UNIMOC: field-oriented control in the zero-latency hot
 path, everything else (Cyphal node, settings, startup aid, identification,
-traces) in Zephyr threads. The vehicle (`apps/vdc/`) decides what it drives:
+traces) in Zephyr threads. The vehicle (`apps/vehicle/`) decides what it drives:
 a wheel of the cart, later the pedal generator, or the motor of an e-bike;
 on its own it runs from the bus or the accelerator input.
 

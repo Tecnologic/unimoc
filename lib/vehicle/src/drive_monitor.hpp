@@ -36,12 +36,6 @@ struct DriveReport {
   unit::Torque drive_torque_limit;
   /// Largest torque against the direction of motion (at standstill: backward), >= 0.
   unit::Torque brake_torque_limit;
-  /// Measured DC-link voltage.
-  unit::Voltage dc_link_voltage;
-  /// Estimated battery current of the drive, positive while motoring.
-  unit::Current dc_link_current;
-  /// Motor temperature: its sensor, else the estimated winding temperature.
-  unit::Temperature motor_temperature;
   /// The drive is ENGAGED and follows the torque command.
   bool engaged{false};
   /// The power stage outputs are enabled (POWER_STAGE_ENABLED).
@@ -50,8 +44,6 @@ struct DriveReport {
   bool limp_home{false};
   /// An overcurrent or overvoltage trip opened the power stage.
   bool tripped{false};
-  /// The power stage reports a fault (POWER_STAGE_FAULT).
-  bool power_stage_fault{false};
 };
 
 /// Torque a wheel can take now, in the cart frame.

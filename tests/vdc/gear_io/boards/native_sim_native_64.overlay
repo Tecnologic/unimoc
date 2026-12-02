@@ -1,7 +1,7 @@
 /*
  * SPDX-License-Identifier: Apache-2.0
  *
- * The gear pins of the simulated VDC (apps/vdc/boards/native_sim_native_64.overlay).
+ * The gear pins of the simulated VDC (apps/vehicle/boards/native_sim_native_64.overlay).
  */
 
 #include <zephyr/dt-bindings/gpio/gpio.h>

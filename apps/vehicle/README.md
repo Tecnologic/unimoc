@@ -28,12 +28,12 @@ lights and the E-stop loop sense.
 From the west workspace root:
 
 ```sh
-west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim   # node-ID 1
-west build -b nucleo_h743zi unimoc/apps/vdc -d unimoc/apps/vdc/build/h743
-west build -b unimoc_zuse unimoc/apps/vdc -d unimoc/apps/vdc/build/zuse
+west build -b native_sim/native/64 unimoc/apps/vehicle -d unimoc/apps/vehicle/build/sim   # node-ID 1
+west build -b nucleo_h743zi unimoc/apps/vehicle -d unimoc/apps/vehicle/build/h743
+west build -b unimoc_zuse unimoc/apps/vehicle -d unimoc/apps/vehicle/build/zuse
 ```
 
-The twister scenarios are in `testcase.yaml` (`unimoc.app.vdc.*`).
+The twister scenarios are in `testcase.yaml` (`unimoc.app.vehicle.*`).
 
 ## More
 

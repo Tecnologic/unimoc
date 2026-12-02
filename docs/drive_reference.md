@@ -92,7 +92,7 @@ The cart messages (`dsdl/unimoc/cart/`, section 6.2 of
   is done and the torque is zero, then disengages.  A stop torque of 0 lets
   the cart coast: the torque ramps to zero and the drive disengages.
 - **Battery limits.** A fresh battery status replaces
-  `unimoc.battery.limits.drive_current` and `.charge_current` by the BMS
+  `unimoc.drive.battery.drive_current` and `.charge_current` by the BMS
   limits times `unimoc.cart.battery_share` (the drives of one battery share
   them); with the contactor open or precharging the drive takes no battery
   current.  Without the BMS the registers apply again.

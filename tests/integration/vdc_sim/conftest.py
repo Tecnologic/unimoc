@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # pycyphal integration tests of the native_sim VDC (scenario
-# unimoc.app.vdc.cyphal_integration in apps/vdc/testcase.yaml). Twister builds
+# unimoc.app.vehicle.cyphal_integration in apps/vehicle/testcase.yaml). Twister builds
 # the VDC and starts it (fixture `dut`); a pycyphal node on the first slcan
 # pseudo terminal plays the four wheel drives. Skipped when pycyphal,
 # python-can or pyserial are not installed (scripts/requirements-cyphal-tools.txt).
@@ -44,11 +44,6 @@ def wait_for_pty(dut) -> str:
         if match:
             return match.group(1)
     raise AssertionError("the simulation did not report its slcan pseudo terminal")
-
-
-def pytest_configure(config):
-    config.addinivalue_line(
-        "markers", "ebike: needs the e-bike build (CONFIG_UNIMOC_EBIKE, scenario unimoc.app.vdc.cyphal_integration.ebike)")
 
 
 @pytest.fixture(scope="session")

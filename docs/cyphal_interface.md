@@ -120,7 +120,7 @@ validation decides, also on limits between registers or of the hardware
 | `uavcan.pub.telemetry.id` | 212 | `unimoc.drive.Telemetry.0.1` | Current controller trace at `unimoc.telemetry.rate` (20 Hz) |
 | `uavcan.sub.wheel_command.id` | 110 | `unimoc.cart.WheelCommand.0.1` | Cart: torque per wheel from the VDC; the drive takes `unimoc.cart.wheel` |
 | `uavcan.sub.pedal_state.id` | 111 | `unimoc.cart.PedalState.0.1` | Cart: pedals for limp-home mode |
-| `uavcan.sub.battery_status.id` | 112 | `unimoc.cart.BatteryStatus.0.1` | Cart: current limits of the BMS, replace `unimoc.battery.limits.*` while fresh |
+| `uavcan.sub.battery_status.id` | 112 | `unimoc.cart.BatteryStatus.0.1` | Cart: current limits of the BMS, replace `unimoc.drive.battery.*` while fresh |
 | `uavcan.pub.drive_status.id` | 214 | `unimoc.cart.DriveStatus.0.3` | Cart: wheel speed, torque, drive and brake torque limits, DC link, flags at `unimoc.cart.status_rate` (50 Hz) |
 | `uavcan.pub.commissioning.id` | 215 | `unimoc.drive.CommissioningStatus.0.1` | Commissioning (startup aid, motor identification): step, state, needs, progress, passed and failed steps; on every change, 2 Hz in a run, 0.5 Hz otherwise ([Commands and Status](bring_up_guide.md#commands-and-status)) |
 | `uavcan.pub.homing_state.id` | 204 | `uavcan.primitive.scalar.Natural8.1.0` | Homing: 0 IDLE, 1 SEARCHING, 3 DONE, 4 FAULT; on every change, 2 Hz while searching, 0.5 Hz otherwise ([Homing](drive_reference.md#homing)) |
@@ -150,14 +150,14 @@ The battery current is limited as well, in every mode: the drive estimates
 it from the mechanical power of the q current and the copper losses at the
 estimated winding temperature ((k_t i_q ω + 3/2 R_s(T) |i|²) / V_dc,
 inverter losses ignored) and limits i_q, every step of the control thread
-at the present speed, to `unimoc.battery.limits.drive_current` when
-motoring and to `unimoc.battery.limits.charge_current` when braking. With
+at the present speed, to `unimoc.drive.battery.drive_current` when
+motoring and to `unimoc.drive.battery.charge_current` when braking. With
 the copper losses the drive limit also holds at standstill; the charge
 limit takes the mechanical power alone, so the losses only lower the real
 charge current.  The
-charge limit falls linearly from `unimoc.battery.limits.regen_derate_voltage`
+charge limit falls linearly from `unimoc.drive.battery.regen_derate_voltage`
 (factory values from the board: 45 V on Jacobi, 55 V in
-the simulation) to zero at `unimoc.battery.limits.trip_voltage` (48 V on
+the simulation) to zero at `unimoc.drive.battery.trip_voltage` (48 V on
 Jacobi, at most 50 V; 58 V in the simulation), where the control cycle trips the power stage.  The trip
 switches all transistors off: above the line-to-line back-EMF peak the
 motor still feeds the DC link through the body diodes, so the trip level
@@ -167,8 +167,8 @@ chopper sits in the BMS controller, not in the drive.
 
 The drive limit falls the same way at low voltage (section 7.2.1 of
 [`system_plan.md`](system_plan.md)): linearly from
-`unimoc.battery.limits.drive_derate_voltage` to zero at
-`unimoc.battery.limits.cutoff_voltage` (factory 24 V and 22 V for the 24 V
+`unimoc.drive.battery.drive_derate_voltage` to zero at
+`unimoc.drive.battery.cutoff_voltage` (factory 24 V and 22 V for the 24 V
 cart, 8S LiFePO4), on a DC-link
 reading low-pass filtered with 5 ms, in every mode and without the BMS or
 the bus. It also caps a drive limit of the BMS. The charge limit is not

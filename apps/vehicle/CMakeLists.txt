@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The vehicle dynamics controller (VDC) of the cart (docs/system_plan.md,
-# section 5.3): a Cyphal node in a Zephyr thread, no hot path. It arms the
-# wheel drives, splits a torque request (registers, pedals with gears, or the
-# e-bike with CONFIG_UNIMOC_EBIKE) onto them and collects their drive status;
-# on native_sim, the NUCLEO-H743ZI and Zuse.
+# section 5.3), the vehicle node: a Cyphal node in a Zephyr thread, no hot
+# path. It arms the wheel drives and the pedal generator, splits a torque
+# request (registers, pedals with gears, generator assist) onto the drives
+# and collects their drive status; on native_sim, the NUCLEO-H743ZI and Zuse.
 cmake_minimum_required(VERSION 3.20.0)
 
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
-project(unimoc_vdc)
+project(unimoc_vehicle)
 
 # The UNIMOC module (CONFIG_UNIMOC) declares the library targets.
 set(UNIMOC_ROOT ${ZEPHYR_UNIMOC_MODULE_DIR})
@@ -16,24 +16,19 @@ set(UNIMOC_ROOT ${ZEPHYR_UNIMOC_MODULE_DIR})
 # --- Platform selection (Kconfig symbol chosen by the board) ----------------
 if(CONFIG_UNIMOC_PLATFORM_SIM)
   set(UNIMOC_PLATFORM_DIR ${UNIMOC_ROOT}/hardware/zephyr_sim)
-  set(UNIMOC_PLATFORM_EXTRA_SOURCES slcan_media.cpp slcan_ports.cpp sim_cmdline.c ebike_io.cpp)
+  set(UNIMOC_PLATFORM_EXTRA_SOURCES slcan_media.cpp slcan_ports.cpp sim_cmdline.c)
 elseif(CONFIG_UNIMOC_PLATFORM_STM32H7)
   set(UNIMOC_PLATFORM_DIR ${UNIMOC_ROOT}/hardware/zephyr_stm32h7)
-  set(UNIMOC_PLATFORM_EXTRA_SOURCES can_transceiver.cpp ebike_io.cpp)
+  set(UNIMOC_PLATFORM_EXTRA_SOURCES can_transceiver.cpp)
 else()
   message(FATAL_ERROR "No UNIMOC platform for board '${BOARD}'.")
 endif()
 
 # --- Application core: strict warnings, no Zephyr headers ------------------
-add_library(unimoc_vdc_core STATIC)
-target_sources(unimoc_vdc_core PRIVATE
-  ${UNIMOC_ROOT}/src/vdc/vdc_node.cpp
-  ${UNIMOC_ROOT}/src/vdc/ebike_registers.cpp
-  ${UNIMOC_ROOT}/src/ebike/ebike_control.cpp)
-target_include_directories(unimoc_vdc_core PUBLIC
-  ${UNIMOC_ROOT}/src/vdc
-  ${UNIMOC_ROOT}/src/ebike)
-target_link_libraries(unimoc_vdc_core PRIVATE
+add_library(unimoc_vehicle_core STATIC)
+target_sources(unimoc_vehicle_core PRIVATE ${UNIMOC_ROOT}/src/vdc/vdc_node.cpp)
+target_include_directories(unimoc_vehicle_core PUBLIC ${UNIMOC_ROOT}/src/vdc)
+target_link_libraries(unimoc_vehicle_core PRIVATE
   zephyr_interface
   unimoc_lib
   unimoc_strict_warnings)
@@ -54,7 +49,7 @@ endforeach()
 target_include_directories(app PRIVATE
   ${UNIMOC_ROOT}/hardware/zephyr_common
   ${UNIMOC_PLATFORM_DIR})
-target_link_libraries(app PRIVATE unimoc_vdc_core unimoc_lib)
+target_link_libraries(app PRIVATE unimoc_vehicle_core unimoc_lib)
 
 # GetInfo software_vcs_revision_id: the first 16 hex digits of the git hash.
 execute_process(COMMAND git -C ${UNIMOC_ROOT} rev-parse --short=16 HEAD

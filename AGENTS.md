@@ -20,7 +20,7 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
   settings storage, startup sequencing, and all other high-level code run in
   Zephyr threads. USB and the shell are not used (USB returns for DFU).
   The same drive application runs on the Jacobi drive and on `native_sim`
-  for host simulation; the VDC application (`apps/vdc/`) runs on the
+  for host simulation; the VDC application (`apps/vehicle/`) runs on the
   NUCLEO-H743ZI (the bench board of Zuse) and on `native_sim` and has no
   zero-latency context.
 - **Only the FOC hot path runs in zero-latency IRQs.** The hot path is the
@@ -77,7 +77,7 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
 - `apps/` holds the Zephyr applications, one per bus node
   (`docs/system_plan.md`, section 5.3): `apps/drive/` is the motor drive
   (`CMakeLists.txt`, `prj.conf`, `VERSION`, the board configurations in
-  `boards/`), `apps/vdc/` the vehicle dynamics controller (on `native_sim`
+  `boards/`), `apps/vehicle/` the vehicle dynamics controller (on `native_sim`
   and the NUCLEO-H743ZI, later its board Zuse; registers in RAM, no hot
   path). The pedal unit (Drais, STM32G473CBT6), the display (Gutenberg,
   ESP32-S3) and the BMS (Volta) are planned, not built. Platform sources are
@@ -131,8 +131,8 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
   a pycyphal node drives it over an slcan pseudo terminal;
   `tests/integration/cyphal_hw/` is a manual pytest of a real board on a CAN FD adapter (not
   twister, not CI; `--hardware`, README there); `tests/integration/vdc_sim/` does the same for the VDC (scenario
-  `unimoc.app.vdc.cyphal_integration` in `apps/vdc/testcase.yaml`, the e-bike
-  build in `unimoc.app.vdc.cyphal_integration.ebike`, marker `ebike`; the client
+  `unimoc.app.vehicle.cyphal_integration` in `apps/vehicle/testcase.yaml`, the e-bike
+  build in `unimoc.app.vehicle.cyphal_integration.ebike`, marker `ebike`; the client
   plays the wheel drives; the DSDL compile is shared in
   `tests/integration/unimoc_dsdl.py`). They are skipped
   without pycyphal (`scripts/requirements-cyphal-tools.txt`).
@@ -171,8 +171,8 @@ These two are the standard validation and exactly what CI
 west twister -T unimoc/tests/lib/motor_control -p native_sim/native/64
 west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/sim   # host simulation
 west build -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/build/jacobi         # Jacobi drive
-west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim       # VDC simulation
-west build -b nucleo_h743zi unimoc/apps/vdc -d unimoc/apps/vdc/build/h743             # VDC on the NUCLEO-H743ZI
+west build -b native_sim/native/64 unimoc/apps/vehicle -d unimoc/apps/vehicle/build/sim       # VDC simulation
+west build -b nucleo_h743zi unimoc/apps/vehicle -d unimoc/apps/vehicle/build/h743             # VDC on the NUCLEO-H743ZI
 ```
 
 ### Getting it right in a new session

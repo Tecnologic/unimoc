@@ -6,7 +6,7 @@
  *    \____/_/ |_/___/_/  /_/\____/\____/
  *
  *    @file main.cpp
- *    @brief ztest coverage of the VDC node: readiness, wheel command, drive status, registers and the e-bike.
+ *    @brief ztest coverage of the VDC node: readiness, wheel command, drive status, registers, generator.
  *
  *    SPDX-License-Identifier: Apache-2.0
  *
@@ -14,6 +14,7 @@
  *    See the repository LICENSE file for details.
  */
 #include <reg/udral/service/common/Readiness_0_1.h>
+#include <uavcan/si/unit/torque/Scalar_1_0.h>
 #include <unimoc/cart/DriveStatus_0_3.h>
 #include <unimoc/cart/PedalState_0_1.h>
 #include <unimoc/cart/WheelCommand_0_1.h>
@@ -29,8 +30,6 @@
 #include "cyphal/canard_transport.hpp"
 #include "cyphal/cyphal_interface.hpp"
 #include "cyphal/node.hpp"
-#include "ebike_interface.hpp"
-#include "sim_ebike.hpp"
 #include "unimoc_test.hpp"
 #include "vdc_node.hpp"
 
@@ -110,7 +109,6 @@ struct Rig {
   void Run(const unsigned steps) {
     for (unsigned i = 0U; i < steps; ++i) {
       now += kStepUs;
-      hardware::sim::SetTime(now);  // the simulated rider and display follow the virtual time
       vdc.Spin(now);
       drives.Spin(now);
     }
@@ -150,8 +148,7 @@ struct Rig {
   void PublishStatus(const Wheel wheel,
                      const bool engaged = true,
                      const float drive_limit = 50.0F,
-                     const float wheel_speed = 2.0F,
-                     const bool tripped = false) {
+                     const float wheel_speed = 2.0F) {
     unimoc_cart_DriveStatus_0_3 status{};
     status.wheel = static_cast<uint8_t>(Index(wheel));
     status.wheel_speed = wheel_speed;
@@ -159,7 +156,6 @@ struct Rig {
     status.drive_torque_limit = drive_limit;
     status.brake_torque_limit = 50.0F;
     status.engaged = engaged;
-    status.overcurrent_tripped = tripped;
     status.power_stage = engaged ? unimoc_cart_DriveStatus_0_3_POWER_STAGE_ENABLED
                                  : unimoc_cart_DriveStatus_0_3_POWER_STAGE_DISABLED;
     std::array<std::byte, unimoc_cart_DriveStatus_0_3_SERIALIZATION_BUFFER_SIZE_BYTES_> buffer{};
@@ -264,9 +260,6 @@ struct Rig {
 };
 
 Rig& MakeRig() {
-  hardware::sim::UseManualTime(true);
-  hardware::sim::SetPedal(AngularVelocity{}, Torque{});
-  hardware::sim::SilenceDisplay();
   alignas(Rig) static std::array<std::byte, sizeof(Rig)> storage;
   static Rig* rig = nullptr;
   if (rig != nullptr) {
@@ -563,172 +556,150 @@ ZTEST(vdc_node, test_gear_buttons_request_gears_and_light_their_lamps) {
   zexpect_true(rig.LampBlinks(vehicle::kReverse));
 }
 
-// ----- E-bike ---------------------------------------------------------------------------------------
+// ----- Pedal generator ----------------------------------------------------------------------------
 
 namespace {
 
-constexpr uint8_t kNoDriveId = kNoDrive;
-constexpr AngularVelocity kCadence = 6.0_rad_per_s;
+constexpr uint8_t kGeneratorId = 30U;
 
-/// The VDC of a bicycle: the e-bike attached, the test node as the drive of the rear wheel (rear left).
-struct Bicycle {
-  Bicycle() : rig{&MakeRig()} {
-    rig->vdc.AttachEbike(ebike);
-    rig->Start();
-    zassert_equal(rig->WriteNodeIds({kNoDriveId, kNoDriveId, kDrivesId, kNoDriveId}),
-                  cyphal::RegisterWriteResult::kAccepted);
-    // No exponential and no deadband: level 3 asks for 1.0 * 20 N m * 0.1 = 2 N m of pedal torque.
-    zassert_equal(Write(cyphal::reg::kVehicleEbikePowerScale, 1.0e9F),
-                  cyphal::RegisterWriteResult::kAccepted);
-    zassert_equal(Write(cyphal::reg::kVehicleEbikeTorqueDeadband, 0.0F),
-                  cyphal::RegisterWriteResult::kAccepted);
-    zassert_equal(Write(cyphal::reg::kVehicleEbikeTorqueRatio, 0.1F), cyphal::RegisterWriteResult::kAccepted);
-    zassert_equal(Write(cyphal::reg::kVehicleEbikeRiseTime, 0.1F), cyphal::RegisterWriteResult::kAccepted);
-    zassert_equal(Write(cyphal::reg::kVehicleEbikeEngageHold, 0.5F), cyphal::RegisterWriteResult::kAccepted);
-    zassert_equal(Write(cyphal::reg::kVehicleEbikeRearmTime, 0.5F), cyphal::RegisterWriteResult::kAccepted);
+/// A pedal generator on the bus of a rig: its own node, its drive status, the torque command it receives.
+class Generator final : public cyphal::MessageListener {
+ public:
+  explicit Generator(Rig& rig)
+      : media_{rig.bus, cyphal::kCanFdMtu},
+        interfaces_{&media_},
+        transport_{arena_.bytes, interfaces_},
+        node_{transport_} {
+    zassert_true(
+        node_.Subscribe(cyphal::kPubGeneratorTorque, uavcan_si_unit_torque_Scalar_1_0_EXTENT_BYTES_, *this));
+    zassert_true(node_.Subscribe(cyphal::EffectiveReadinessId(cyphal::kReadinessFollowsNodeId, kGeneratorId),
+                                 reg_udral_service_common_Readiness_0_1_EXTENT_BYTES_,
+                                 *this));
+    zassert_true(node_.Start(kGeneratorId, rig.now));
   }
 
-  [[nodiscard]] cyphal::RegisterWriteResult Write(const std::string_view name, const float number) const {
-    EbikeRegisters& registers = *rig->vdc.EbikeRegisterProvider();
-    for (std::size_t i = 0U; i < registers.Count(); ++i) {
-      if (registers.Name(i) == name) {
-        cyphal::RegisterValue value{};
-        cyphal::SetReal32(value, number);
-        return registers.Write(i, value);
+  void OnMessage(const cyphal::Transfer& transfer, uint64_t /*now_us*/) noexcept override {
+    const auto* const kBytes = reinterpret_cast<const uint8_t*>(transfer.payload.data());
+    std::size_t size = transfer.payload.size();
+    if (transfer.port_id == cyphal::kPubGeneratorTorque) {
+      uavcan_si_unit_torque_Scalar_1_0 command{};
+      if (uavcan_si_unit_torque_Scalar_1_0_deserialize_(&command, kBytes, &size) >= 0) {
+        torque = Torque{command.newton_meter};
+        ++commands;
+      }
+    } else {
+      reg_udral_service_common_Readiness_0_1 readiness{};
+      if (reg_udral_service_common_Readiness_0_1_deserialize_(&readiness, kBytes, &size) >= 0) {
+        engaged = readiness.value == reg_udral_service_common_Readiness_0_1_ENGAGED;
       }
     }
-    return cyphal::RegisterWriteResult::kReadOnly;
   }
 
-  /// The rear drive reports every 10 ms and follows its readiness, @p milliseconds long.
-  void Ride(const unsigned milliseconds, const bool tripped = false) const {
-    for (unsigned i = 0U; i < milliseconds / 10U; ++i) {
-      const bool kEngaged = Engaged() && !tripped;
-      rig->PublishStatus(Wheel::kRearLeft, kEngaged, 50.0F, 2.0F, tripped);
-      rig->Run(10U);
+  /// Publishes the drive status of the generator: its speed and torque estimate.
+  void Report(const float speed, const float torque_estimate) {
+    unimoc_cart_DriveStatus_0_3 status{};
+    status.wheel_speed = speed;
+    status.estimated_torque = torque_estimate;
+    status.engaged = engaged;
+    status.power_stage = engaged ? unimoc_cart_DriveStatus_0_3_POWER_STAGE_ENABLED
+                                 : unimoc_cart_DriveStatus_0_3_POWER_STAGE_DISABLED;
+    std::array<std::byte, unimoc_cart_DriveStatus_0_3_SERIALIZATION_BUFFER_SIZE_BYTES_> buffer{};
+    std::size_t size = buffer.size();
+    zassert_true(unimoc_cart_DriveStatus_0_3_serialize_(&status,
+                                                        reinterpret_cast<uint8_t*>(buffer.data()),
+                                                        &size) >= 0);
+    zassert_true(node_.Publish(status_publisher_, std::span<const std::byte>{buffer.data(), size}));
+  }
+
+  void Spin(const uint64_t now_us) { node_.Spin(now_us); }
+
+  Torque torque;
+  std::size_t commands{0U};
+  bool engaged{false};
+
+ private:
+  cyphal::CanardArena<32768> arena_;
+  CanTestMedia media_;
+  std::array<cyphal::CanMedia*, 1> interfaces_;
+  cyphal::CanardTransport transport_;
+  cyphal::CyphalNode node_;
+  cyphal::Publisher status_publisher_{cyphal::kPubDriveStatus, cyphal::Priority::kFast, 0U};
+};
+
+/// The rear drive and the generator report every 10 ms for @p milliseconds; the generator turns at
+/// @p speed with the torque it was commanded.
+void Pedal(Rig& rig, Generator& generator, const float speed, const unsigned milliseconds) {
+  for (unsigned i = 0U; i < milliseconds / 10U; ++i) {
+    rig.PublishStatus(Wheel::kRearLeft);
+    generator.Report(speed, generator.torque.Value());
+    for (unsigned step = 0U; step < 10U; ++step) {
+      rig.Run(1U);
+      generator.Spin(rig.now);
     }
   }
-
-  [[nodiscard]] bool Engaged() const {
-    return rig->side.readiness_count > 0U &&
-           rig->side.readiness_value == reg_udral_service_common_Readiness_0_1_ENGAGED;
-  }
-
-  [[nodiscard]] Torque RearTorque() const { return rig->side.torques[Index(Wheel::kRearLeft)]; }
-
-  Rig* rig;
-  ebike::EbikeControl ebike{hardware::GetEbikeIo()};
-};
+}
 
 }  // namespace
 
-ZTEST(vdc_node, test_ebike_engages_on_demand_and_commands_the_assist) {
-  Bicycle bike;
-  Rig& rig = *bike.rig;
-  zexpect_true(cyphal::GetString(rig.Read(cyphal::reg::kVehicleRole)).value_or("") == "ebike");
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleEngage)).value_or(-1), 1);
-
-  // A display at level 3 alone does not engage the drive, but it is answered.
-  hardware::sim::SetDisplay(3U, 50U);
-  bike.Ride(300U);
-  zexpect_false(bike.Engaged());
-  zexpect_true(hardware::sim::DisplayStatusCount() > 0U, "the display is answered");
-
-  // The rider pedals: the drive engages and the rear wheel gets the assist, the wheels without a drive none.
-  hardware::sim::SetPedal(kCadence, 20.0_Nm);
-  bike.Ride(2500U);
-  zassert_true(bike.Engaged());
-  UNIMOC_EXPECT_NEAR(bike.RearTorque(), 2.0_Nm, 0.1_Nm);
-  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kFrontLeft)], 0.0_Nm, kTolerance);
-  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kRearRight)], 0.0_Nm, kTolerance);
-  zexpect_equal(hardware::sim::LastDisplayStatus()[5], 0U, "no error");
-
-  // The pedals stop: the torque is gone at once, the drive is released after the engage hold.
-  hardware::sim::SetPedal(AngularVelocity{}, Torque{});
-  bike.Ride(300U);
-  UNIMOC_EXPECT_NEAR(bike.RearTorque(), 0.0_Nm, kTolerance);
-  zexpect_true(bike.Engaged(), "held");
-  bike.Ride(1000U);
-  zexpect_false(bike.Engaged());
-}
-
-ZTEST(vdc_node, test_ebike_without_a_display_gives_no_assist) {
-  Bicycle bike;
-  hardware::sim::SetPedal(kCadence, 20.0_Nm);
-  bike.Ride(3000U);
-  zexpect_false(bike.Engaged());
-  zexpect_equal(hardware::sim::DisplayStatusCount(), 0U);
-}
-
-ZTEST(vdc_node, test_ebike_engage_register_holds_the_drive_in_standby) {
-  Bicycle bike;
-  zassert_equal(bike.rig->WriteBit(cyphal::reg::kVehicleEngage, false),
-                cyphal::RegisterWriteResult::kAccepted);
-  hardware::sim::SetDisplay(3U, 50U);
-  hardware::sim::SetPedal(kCadence, 20.0_Nm);
-  bike.Ride(2500U);
-  zexpect_false(bike.Engaged());
-  UNIMOC_EXPECT_NEAR(bike.RearTorque(), 0.0_Nm, kTolerance);
-  zassert_equal(bike.rig->WriteBit(cyphal::reg::kVehicleEngage, true),
-                cyphal::RegisterWriteResult::kAccepted);
-  bike.Ride(500U);
-  zexpect_true(bike.Engaged());
-}
-
-ZTEST(vdc_node, test_ebike_drive_fault_latches_until_the_pedals_stood_still) {
-  Bicycle bike;
-  hardware::sim::SetDisplay(3U, 50U);
-  hardware::sim::SetPedal(kCadence, 20.0_Nm);
-  bike.Ride(2500U);
-  zassert_true(bike.Engaged());
-
-  bike.Ride(100U, true);  // the drive trips
-  zexpect_false(bike.Engaged());
-  // The rider keeps pedaling: the drive stays released, it does not engage in a loop.
-  bike.Ride(3000U);
-  zexpect_false(bike.Engaged());
-  zexpect_equal(hardware::sim::LastDisplayStatus()[5], 1U, "the display shows the fault");
-
-  // The pedals stand still for the re-arm time, then the rider starts again.
-  hardware::sim::SetPedal(AngularVelocity{}, Torque{});
-  bike.Ride(1500U);
-  hardware::sim::SetPedal(kCadence, 20.0_Nm);
-  bike.Ride(2500U);
-  zexpect_true(bike.Engaged());
-}
-
-ZTEST(vdc_node, test_ebike_registers_are_checked) {
-  Bicycle bike;
-  const ebike::EbikeParameters& parameters = bike.rig->vdc.EbikeRegisterProvider()->Parameters();
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikePulsesPerRev, 18.0F),
-                cyphal::RegisterWriteResult::kAccepted);
-  zexpect_equal(parameters.pedal.pulses_per_rev, 18U);
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikePulsesPerRev, 18.5F),
-                cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikePulsesPerRev, 1.0F),
-                cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikeWheelCircumference, 5.0F),
-                cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikePowerScale, 0.0F),
-                cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikeRiseTime, 0.0F),
-                cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikeTorqueOffset, 20.0F),
-                cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikeTorqueOffset, 0.5F),
-                cyphal::RegisterWriteResult::kAccepted);
-  UNIMOC_EXPECT_FLOAT_EQ(parameters.pedal.zero_offset, 0.5_Nm);
-  // Levels 5 to 7 share the last gain.
-  zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikeGain5, 3.0F), cyphal::RegisterWriteResult::kAccepted);
-  UNIMOC_EXPECT_FLOAT_EQ(parameters.assist.level_gain[7], 3.0_ratio);
-  UNIMOC_EXPECT_FLOAT_EQ(parameters.assist.level_gain[4], 1.5_ratio);
-}
-
-ZTEST(vdc_node, test_a_cart_vdc_has_no_ebike_registers) {
+ZTEST(vdc_node, test_a_bicycle_with_a_pedal_generator_assists_with_the_pedal_power) {
   Rig& rig = MakeRig();
   rig.Start();
-  zexpect_true(cyphal::GetString(rig.Read(cyphal::reg::kVehicleRole)).value_or("") == "cart");
-  zexpect_is_null(rig.vdc.EbikeRegisterProvider());
+  // A chainless bicycle: one drive on the rear wheel, the generator at the cranks.
+  zassert_equal(rig.WriteNodeIds({kNoDrive, kNoDrive, kDrivesId, kNoDrive}),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorNodeId, kGeneratorId),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorResistance, 0.1F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorAssistRatio, 1.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, true), cyphal::RegisterWriteResult::kAccepted);
+  Generator generator{rig};
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kPubReadinessGeneratorId)).value_or(-1),
+                1024 + kGeneratorId);
+
+  // The cranks turn the generator at 40 rad/s: it brakes with 0.1 * 40 = 4 N m, 160 W of pedal power.
+  Pedal(rig, generator, 40.0F, 500U);
+  zexpect_true(generator.engaged);
+  zexpect_true(generator.commands > 0U);
+  UNIMOC_EXPECT_NEAR(generator.torque, -4.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVehicleGeneratorPedalPower)).value_or(0.0F) *
+                         1.0_W,
+                     160.0_W,
+                     1.0_W);
+  // The rear wheel at 2 rad/s gets the pedal power: 160 W / 2 rad/s = 80 N m, limited to the drive torque.
+  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kRearLeft)], 30.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kFrontLeft)], 0.0_Nm, kTolerance);
+  // Half the ratio: 80 W at 2 rad/s, 40 N m, still above the limit; a tenth: 8 N m.
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorAssistRatio, 0.1F),
+                cyphal::RegisterWriteResult::kAccepted);
+  Pedal(rig, generator, 40.0F, 100U);
+  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kRearLeft)], 8.0_Nm, 0.05_Nm);
+
+  // The cranks stand still: no braking torque, no pedal power, no assist.
+  Pedal(rig, generator, 0.0F, 100U);
+  UNIMOC_EXPECT_NEAR(generator.torque, 0.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kRearLeft)], 0.0_Nm, kTolerance);
+
+  // Disengaged: the generator gets STANDBY and no braking torque.
+  zassert_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, false), cyphal::RegisterWriteResult::kAccepted);
+  Pedal(rig, generator, 40.0F, 300U);
+  zexpect_false(generator.engaged);
+  UNIMOC_EXPECT_NEAR(generator.torque, 0.0_Nm, kTolerance);
+}
+
+ZTEST(vdc_node, test_a_silent_generator_gets_no_braking_torque_and_gives_no_assist) {
+  Rig& rig = MakeRig();
+  rig.Start();
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleGeneratorNodeId)).value_or(-1), kNoDrive);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorNodeId, 128.0F),
+                cyphal::RegisterWriteResult::kOutOfRange);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorNodeId, kGeneratorId),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, true), cyphal::RegisterWriteResult::kAccepted);
+  rig.ReportAll(200U);
+  UNIMOC_EXPECT_NEAR(rig.vdc.PedalPower(rig.now), 0.0_W, 1e-3_W);
+  UNIMOC_EXPECT_NEAR(rig.vdc.GeneratorTorqueCommand(), 0.0_Nm, kTolerance);
 }
 
 ZTEST_SUITE(vdc_node, nullptr, nullptr, nullptr, nullptr, nullptr);

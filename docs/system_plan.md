@@ -67,7 +67,7 @@ for 24 V and where the nodes sit) are in `docs/cart_mechanics_plan.md`.
 | 12 V supply | A bought DC/DC module, separate (XL7015 at hand; a potted 3 to 5 A vehicle converter proposed for the lights) | Supply of the VDC, the pedal unit, display, sensors and lights; no MCU, no bus node |
 | Steering assist | Later: UNIMOC | Out of scope until a steering concept exists |
 | EESM excitation | Later: own module (section 5.2.1) | Field current of an EESM drive, commanded by its drive over the bus |
-| NUCLEO-H743ZI (`apps/vdc/boards/nucleo_h743zi.*`) | ST evaluation board | Bench board of the VDC until Zuse exists; not part of the cart |
+| NUCLEO-H743ZI (`apps/vehicle/boards/nucleo_h743zi.*`) | ST evaluation board | Bench board of the VDC until Zuse exists; not part of the cart |
 
 ## 4. Decisions
 
@@ -83,7 +83,7 @@ for 24 V and where the nodes sit) are in `docs/cart_mechanics_plan.md`.
 | Single Pair Ethernet | Later option, not in the first cart (section 6.5). | The Zephyr drivers and the Cyphal/UDP library are young. |
 | Simulation and PC transport | Cyphal/CAN-FD as well: `native_sim` on SocketCAN `vcan` or slcan pseudo terminals, PC tools on a USB CAN FD adapter (section 6.4). | One transport everywhere; the simulation tests the transport of the cart. |
 | Drive MCU | **STM32H743VIT6** on Jacobi (`docs/jacobi_plan.md`). | Three ADCs for simultaneous phase currents, FDCAN, TIM1/TIM8, 2 MB dual-bank flash for the firmware update, headroom for the control step on every sample. The 512 KB STM32G4 parts were not available, and 128 KB does not hold the drive firmware. |
-| VDC firmware | **In this repository**, as a second Zephyr application (`apps/vdc/`) with a portable `lib/vehicle/`. The MCU is an STM32H7 (section 5.3, board Zuse); a Raspberry Pi or an ESP32-P4 are out, they do not run this repository's Zephyr build. | One toolchain, one CI, shared libraries and DSDL, the whole cart in the simulation. |
+| VDC firmware | **In this repository**, as a second Zephyr application (`apps/vehicle/`) with a portable `lib/vehicle/`. The MCU is an STM32H7 (section 5.3, board Zuse); a Raspberry Pi or an ESP32-P4 are out, they do not run this repository's Zephyr build. | One toolchain, one CI, shared libraries and DSDL, the whole cart in the simulation. |
 | Cyphal/serial | A lean own transport in `lib/cyphal` (single-frame transfers, COBS, CRC-32C) for the display on RS-485 (`docs/zuse_plan.md` section 4.2). | No maintained C implementation (libserard); the display (ESP32-S3) has no CAN FD. |
 | USB | Firmware update (DFU) recovery only. No console, no shell: the bench log is on RTT and goes out as `uavcan.diagnostic.Record`. | One operating interface; USB stays the recovery path. |
 | Settings | Cyphal registers on the existing `SettingsStore` (`docs/settings_plan.md`). | Already designed that way. |
@@ -169,7 +169,7 @@ yet):
 ### 5.3 VDC
 
 The VDC has no zero-latency hot path: a 250 to 500 Hz control loop, sensor
-drivers, the display link and logging. Its firmware is `apps/vdc/` with the
+drivers, the display link and logging. Its firmware is `apps/vehicle/` with the
 portable `lib/vehicle/`; its board is Zuse (STM32H743VIT6,
 `docs/zuse_plan.md`); until then it runs on `native_sim` and the
 NUCLEO-H743ZI (`hardware/vdc_platform.hpp`, a `vdc_platform.cpp` per
@@ -465,15 +465,15 @@ buffer and no sink.
 
 Implemented 2026-11-29 (`DcLinkLimit::WithUndervoltageDerating()`, the
 outer loop with a 5 ms filter, registers
-`unimoc.battery.limits.drive_derate_voltage` and `.cutoff_voltage`,
+`unimoc.drive.battery.drive_derate_voltage` and `.cutoff_voltage`,
 factory 24 / 22 V for the 24 V cart), tested in the simulation, not on
 hardware; the flag is in `unimoc.cart.DriveStatus.0.3`.
 
 The drive gets the mirror image of the regenerative derating of
 `DcLinkLimit` (`lib/motor_control/src/dc_link_limit.hpp`): the **drive
 (discharge) current** falls linearly from its full value at
-`unimoc.battery.limits.drive_derate_voltage` to zero at
-`unimoc.battery.limits.cutoff_voltage`. The charge current is not derated
+`unimoc.drive.battery.drive_derate_voltage` to zero at
+`unimoc.drive.battery.cutoff_voltage`. The charge current is not derated
 at low voltage, so braking and the pedal generator keep charging an empty
 battery.
 
@@ -526,7 +526,7 @@ battery.
 A Jacobi (later Barlow) with a hoverboard motor behind a gearbox on the
 pedals. It is a plain drive on the bus, with the firmware of every other
 drive: the VDC (Zuse) runs it as a generator, as it runs the wheel drives
-as motors. The generator logic sits in the vehicle (`apps/vdc/`), the
+as motors. The generator logic sits in the vehicle (`apps/vehicle/`), the
 protections that must hold without the bus stay in the drive. The same
 split serves a chainless bicycle: a generator drive at the cranks, a wheel
 drive at the hub and the VDC between them.
@@ -544,7 +544,7 @@ drive at the hub and the VDC between them.
   stays disengaged and the body diodes charge the DC link.
 - **Braking torque = the smaller of** the rider law of the VDC (torque over
   cadence, the pedal feel) and the **DC-link limit of the drive**: its
-  regenerative derating (`unimoc.battery.limits.regen_derate_voltage` and
+  regenerative derating (`unimoc.drive.battery.regen_derate_voltage` and
   `trip_voltage`, `DcLinkLimit`) set above the derate band of 7.2.1
   (proposal 38 V) acts as the voltage loop, every control cycle and
   without the bus. With a battery connected the limit is not reached and
@@ -657,7 +657,7 @@ wheel drives needs the multi-node coordinator
 |---|---|---|
 | FOC core | `lib/motor_control`, `src/current_control` | Unchanged, shared by all UNIMOC drives |
 | Drive application | `apps/drive/` (Jacobi; also the pedal generator Gramme) | Torque mode with regenerative braking, wheel speed, DC-link limits, limp-home mode, Cyphal node |
-| VDC application | `apps/vdc/` (Zuse) with `lib/vehicle/` | Torque distribution, vehicle state estimation, lights, display link, logging; the e-bike (assist, crank sensor, display) and the generator's rider law |
+| VDC application | `apps/vehicle/` (Zuse) with `lib/vehicle/` | Torque distribution, vehicle state estimation, lights, display link, logging; the e-bike (assist, crank sensor, display) and the generator's rider law |
 | Pedal application | planned (Drais, STM32G473CBT6) | Pedal sensors, range check, publishing; Cyphal update staged in RAM |
 | Display application | planned (Gutenberg, WT32-SC01 Plus, ESP32-S3) | LVGL screens, Cyphal/serial node on RS-485 to the VDC |
 | BMS application | planned (Volta) with `lib/battery/` | Cell monitoring, contactor and precharge, state of charge, current limits, brake chopper |

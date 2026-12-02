@@ -33,7 +33,7 @@ a motor simulation.
 | **Drais** | Pedal unit, STM32G473 | Schematic rev 0.1, layout next | [unimoc_drais](https://github.com/Tecnologic/unimoc_drais) |
 | NUCLEO-H743ZI | Bench board of the VDC until Zuse exists | Builds | — |
 
-The applications are `apps/drive/` (the wheel drive) and `apps/vdc/` (the
+The applications are `apps/drive/` (the wheel drive) and `apps/vehicle/` (the
 VDC); each has a README with its boards and build commands.
 
 ## Getting Started
@@ -46,7 +46,7 @@ workspace root, which contains `unimoc/` and `zephyr/`:
 ```sh
 west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/sim   # drive simulation
 west build -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/build/jacobi       # Jacobi
-west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim       # VDC simulation
+west build -b native_sim/native/64 unimoc/apps/vehicle -d unimoc/apps/vehicle/build/sim       # VDC simulation
 
 unimoc/scripts/check_format.sh     # clang-format and the unit-escape ratchet
 unimoc/scripts/twister_sca.sh      # all tests on all platforms, with clang-tidy (as CI)

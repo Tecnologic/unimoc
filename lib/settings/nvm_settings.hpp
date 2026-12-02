@@ -152,23 +152,23 @@ struct NvmSettings {
 
   /// Maximum battery discharge (drive) current [A].
   /// Hard upper bound: hardware profile's maximum drive current.
-  /// Register: `unimoc.battery.limits.drive_current`
+  /// Register: `unimoc.drive.battery.drive_current`
   unit::Current battery_drive_current_max{15.0_A};
 
   /// Maximum battery charge (regenerative braking) current [A].
   /// Hard upper bound: hardware profile's maximum charge current.
-  /// Register: `unimoc.battery.limits.charge_current`
+  /// Register: `unimoc.drive.battery.charge_current`
   unit::Current battery_charge_current_max{5.0_A};
 
   /// DC-link voltage above which regenerative braking is derated [V]; the
   /// charge limit falls linearly to zero at `dc_link_trip`. Above the voltage
   /// of a full battery (13s: 54.6 V).
-  /// Register: `unimoc.battery.limits.regen_derate_voltage`
+  /// Register: `unimoc.drive.battery.regen_derate_voltage`
   unit::Voltage dc_link_regen_derate_start{55.0_V};
 
   /// DC-link voltage at which the control cycle trips the power stage [V].
   /// Hard upper bound: hardware profile's maximum DC-link voltage.
-  /// Register: `unimoc.battery.limits.trip_voltage`
+  /// Register: `unimoc.drive.battery.trip_voltage`
   unit::Voltage dc_link_trip{58.0_V};
 
   /// DC-link voltage below which the drive (discharge) current is derated
@@ -177,14 +177,14 @@ struct NvmSettings {
   /// not to the board: the defaults are for the 24 V cart, 8S LiFePO4 at
   /// 3.0 V per cell (docs/cart_mechanics_plan.md, section 7). The DC link is
   /// low-pass filtered for this limit only. The charge current is not derated.
-  /// Register: `unimoc.battery.limits.drive_derate_voltage`
+  /// Register: `unimoc.drive.battery.drive_derate_voltage`
   unit::Voltage dc_link_undervoltage_derate_start{24.0_V};
 
   /// DC-link voltage at which no drive current is allowed [V] (8S LiFePO4:
   /// 2.75 V per cell). Keep it above the drop-out of the logic and gate
   /// supply (about 13 V on Jacobi) and the band above it wider than the
   /// battery resistance times the summed drive current of all drives.
-  /// Register: `unimoc.battery.limits.cutoff_voltage`
+  /// Register: `unimoc.drive.battery.cutoff_voltage`
   unit::Voltage dc_link_cutoff{22.0_V};
 
   // =========================================================================

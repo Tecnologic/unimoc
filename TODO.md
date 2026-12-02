@@ -196,10 +196,6 @@ In the order of the bench:
   `unimoc.vehicle.*` with the e-bike under `unimoc.vehicle.ebike.*` and the
   role `unimoc.vehicle.role` (the drive has no `unimoc.drive.role`)
   (`DEFAULT_UNIMOC_REF`).
-- **Register namespaces** (`docs/cyphal_interface.md`, "Nodes and register
-  namespaces"): the drive's battery limits `unimoc.battery.limits.*` lie in
-  the namespace of the planned battery node (Volta); decide before Volta
-  whether they move (for example to `unimoc.drive.battery.*`).
 - **The compressed register description** in the flash of the boards
   (`docs/gui_plan.md`, section 4).
 

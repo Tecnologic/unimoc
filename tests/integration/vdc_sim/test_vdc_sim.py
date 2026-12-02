@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Black-box tests of the simulated VDC over Cyphal (scenario
-# unimoc.app.vdc.cyphal_integration): the node, its registers, the readiness
+# unimoc.app.vehicle.cyphal_integration): the node, its registers, the readiness
 # of the drives, the wheel command from the torque request and the drive
 # status collected. The client plays the four wheel drives.
 
@@ -35,7 +35,7 @@ def drives(vdc: VdcClient):
 
 def test_node_info_and_heartbeat(vdc: VdcClient):
     info = vdc.get_info()
-    assert info.name.tobytes().decode() == "org.unimoc.vdc"
+    assert info.name.tobytes().decode() == "org.unimoc.vehicle"
     heartbeat = vdc.next_heartbeat()
     assert heartbeat.mode.value == 0  # OPERATIONAL
 
@@ -92,3 +92,15 @@ def test_a_lost_drive_takes_its_axle_out(vdc: VdcClient):
     assert abs(command.wheel_torque[1] - 20.0) < TORQUE_TOLERANCE
     heartbeat = vdc.next_heartbeat()
     assert heartbeat.health.value == 1  # ADVISORY: a configured drive is missing
+
+
+def test_the_pedal_generator_registers(vdc: VdcClient):
+    assert vdc.read("unimoc.vehicle.generator_node_id") == 255  # no generator
+    assert vdc.read("uavcan.pub.generator_torque.id") == 114
+    assert vdc.read("uavcan.pub.generator_torque.type") == "uavcan.si.unit.torque.Scalar.1.0"
+    assert vdc.read("uavcan.pub.readiness_generator.id") == 65535
+    assert vdc.read("unimoc.vehicle.generator.pedal_power") == pytest.approx(0.0)
+    assert vdc.write("unimoc.vehicle.generator.assist_ratio", real(0.5)) == pytest.approx(0.5)
+    assert vdc.write("unimoc.vehicle.generator.assist_ratio", real(30.0)) == pytest.approx(0.5)  # at most 20
+    vdc.write("unimoc.vehicle.generator.assist_ratio", real(1.0))
+    assert "unimoc.vehicle.role" not in vdc.register_names()
