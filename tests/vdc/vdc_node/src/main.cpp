@@ -565,16 +565,16 @@ constexpr uint8_t kGeneratorId = 30U;
 /// A pedal generator on the bus of a rig: its own node, its drive status, the torque command it receives.
 struct Generator final : public cyphal::MessageListener {
   explicit Generator(Rig& rig)
-      : media_{rig.bus, cyphal::kCanFdMtu},
-        interfaces_{&media_},
-        transport_{arena_.bytes, interfaces_},
-        node_{transport_} {
+      : media{rig.bus, cyphal::kCanFdMtu},
+        interfaces{&media},
+        transport{arena.bytes, interfaces},
+        node{transport} {
     zassert_true(
-        node_.Subscribe(cyphal::kPubGeneratorTorque, uavcan_si_unit_torque_Scalar_1_0_EXTENT_BYTES_, *this));
-    zassert_true(node_.Subscribe(cyphal::EffectiveReadinessId(cyphal::kReadinessFollowsNodeId, kGeneratorId),
-                                 reg_udral_service_common_Readiness_0_1_EXTENT_BYTES_,
-                                 *this));
-    zassert_true(node_.Start(kGeneratorId, rig.now));
+        node.Subscribe(cyphal::kPubGeneratorTorque, uavcan_si_unit_torque_Scalar_1_0_EXTENT_BYTES_, *this));
+    zassert_true(node.Subscribe(cyphal::EffectiveReadinessId(cyphal::kReadinessFollowsNodeId, kGeneratorId),
+                                reg_udral_service_common_Readiness_0_1_EXTENT_BYTES_,
+                                *this));
+    zassert_true(node.Start(kGeneratorId, rig.now));
   }
 
   void OnMessage(const cyphal::Transfer& transfer, uint64_t /*now_us*/) noexcept override {
@@ -607,20 +607,20 @@ struct Generator final : public cyphal::MessageListener {
     zassert_true(unimoc_cart_DriveStatus_0_3_serialize_(&status,
                                                         reinterpret_cast<uint8_t*>(buffer.data()),
                                                         &size) >= 0);
-    zassert_true(node_.Publish(status_publisher_, std::span<const std::byte>{buffer.data(), size}));
+    zassert_true(node.Publish(status_publisher, std::span<const std::byte>{buffer.data(), size}));
   }
 
-  void Spin(const uint64_t now_us) { node_.Spin(now_us); }
+  void Spin(const uint64_t now_us) { node.Spin(now_us); }
 
   Torque torque;
   std::size_t commands{0U};
   bool engaged{false};
-  cyphal::CanardArena<32768> arena_;
-  CanTestMedia media_;
-  std::array<cyphal::CanMedia*, 1> interfaces_;
-  cyphal::CanardTransport transport_;
-  cyphal::CyphalNode node_;
-  cyphal::Publisher status_publisher_{cyphal::kPubDriveStatus, cyphal::Priority::kFast, 0U};
+  cyphal::CanardArena<32768> arena;
+  CanTestMedia media;
+  std::array<cyphal::CanMedia*, 1> interfaces;
+  cyphal::CanardTransport transport;
+  cyphal::CyphalNode node;
+  cyphal::Publisher status_publisher{cyphal::kPubDriveStatus, cyphal::Priority::kFast, 0U};
 };
 
 /// The rear drive and the generator report every 10 ms for @p milliseconds; the generator turns at
