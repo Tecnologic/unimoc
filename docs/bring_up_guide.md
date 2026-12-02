@@ -483,12 +483,22 @@ the results are read-only registers, NaN until measured:
 `unimoc.identify.result.R`, `.dead_time`, `.dead_time_voltage`, `.L_d`,
 `.L_q`, `.L`, `.R_ac` (the M2 check), `.flux_pm` and `.flux_pm_spread` (the
 M3 check), `.hall_offset` [rad] (NaN unless M5 passed), `.hall_deviation`,
-`.hall_lag` [rad], `.hall_map` (NaN unless M5 passed) and `.turn_pole_pairs` (M4). The run writes no setting; apply the
-reviewed values to `unimoc.motor.stator.R`, `unimoc.motor.pmsm.L_d`, `.L_q`,
-`unimoc.motor.stator.L`, `unimoc.motor.pmsm.flux_pm`, `unimoc.control.dtc.dead_time`
-`unimoc.observer.hall.offset` and `unimoc.observer.hall.map` (then
-`unimoc.observer.hall.enable` 1) (APPLY_IDENTIFICATION,
-the gains and the cypilot card follow, milestone I6). Every wait of the run
+`.hall_lag` [rad], `.hall_map` (NaN unless M5 passed) and `.turn_pole_pairs` (M4). The run writes no setting.
+After the review, APPLY_IDENTIFICATION (`0x0205`, 517) writes the results
+into the settings in one validated transaction, like a register write
+(while engaged it waits for the disengage where a register write would);
+STORE keeps them. Its parameter names the results: `R`
+(`unimoc.motor.stator.R`), `dead_time` (`unimoc.control.dtc.dead_time`),
+`L_d`, `L_q` (`unimoc.motor.pmsm.*`), `L` (`unimoc.motor.stator.L`),
+`flux_pm` (`unimoc.motor.pmsm.flux_pm`), `hall`
+(`unimoc.observer.hall.offset` and `.map`) or a list such as
+`R,L_d,L_q,L,hall`; empty applies every result whose measurement passed.
+A named result that has not passed (not measured in the last run, or its
+check failed) refuses the whole command
+with BAD_STATE, as does a running procedure; nothing is applied then. The
+Hall fusion stays as it is: `unimoc.observer.hall.enable` 1 switches it on,
+and `unimoc.motor.stator.R_temperature` stays the operator's (the winding
+temperature of the M1 run). Every wait of the run
 is counted in control cycles, so it takes the same virtual time in a paused
 simulation. M3 needs a bench check of the
 gate-driver idle levels (both gates of a leg low while MOE = 0) and of the
@@ -506,4 +516,6 @@ y r 42 unimoc.identify.result.hall_map      # and into unimoc.observer.hall.map
 y cmd 42 513 M4                    # one shaft revolution at the set pole pairs: check the mark
 y cmd 42 514 shaft-free
 y r 42 unimoc.identify.result.flux_pm
+y cmd 42 517 R,dead_time,L_d,L_q,L,flux_pm,hall   # APPLY_IDENTIFICATION (empty: all passed)
+y cmd 42 65530                     # STORE
 ```

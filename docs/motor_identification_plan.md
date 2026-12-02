@@ -338,7 +338,7 @@ FAILURE (the power stage was not released).
 | 0x0202 | CONTINUE | the confirmation the step waits for: `motor-connected`, `shaft-free`, `one-turn`, `not-one-turn` |
 | 0x0203 | SET_READING | `vdc=48.1`, `current=0.85` (the meter readings of the startup aid) |
 | 0x0204 | ABORT | - (also from a client without the control lease) |
-| 0x0205 | APPLY_IDENTIFICATION | the results to apply, e.g. `R,L,psi,p,hall,J,gains`; validated, one transaction |
+| 0x0205 | APPLY_IDENTIFICATION | the results to apply, `R,dead_time,L_d,L_q,L,flux_pm,hall` (empty: every passed one); validated, one transaction |
 
 **Progress and completion: a status message** `unimoc.drive.CommissioningStatus.0.1`
 (new DSDL type, one CAN FD frame, subject `uavcan.pub.commissioning.id`),
@@ -373,8 +373,9 @@ The `uavcan.pub.meas_*` subjects 208 .. 210 are removed with the old codes.
 
 The run writes nothing to the settings by itself (decision 5): the cypilot
 operator reviews the results, compares them with the present settings and
-approves them; cypilot sends APPLY_IDENTIFICATION with the approved values,
-then STORE. Applying while engaged waits for the disengage, as every motor
+approves them; cypilot sends APPLY_IDENTIFICATION with the names of the
+approved results, then STORE. The drive applies its own measured values,
+only those whose measurement passed, all or none. Applying while engaged waits for the disengage, as every motor
 setting does.
 
 ## 6. The flow in cypilot
@@ -481,10 +482,10 @@ status|apply]` is the same at the terminal.
   (`sim::SetHallLinesSwapped()`).
 - **Bus:** START_IDENTIFICATION with `M1`, `M2`, `M3`, `M5` or a list; CONTINUE
   `shaft-free` for M5 and M3; ABORT; the status message with procedure
-  IDENTIFICATION; the result registers `unimoc.identify.result.*`
+  IDENTIFICATION; the result registers `unimoc.identify.result.*`; APPLY_IDENTIFICATION
   ([`bring_up_guide.md`](bring_up_guide.md)).
 - **Open:** the cypilot card and `cypilot-ctl identify` (cypilot repository),
-  APPLY_IDENTIFICATION and the derived gains (I6), the saturation option of
+  the derived gains (I6), the saturation option of
   M2, I5, and the board: the shaft moves when the rotor aligns at the
   first level of each M1 angle (the sim test holds the shaft); the settle time
   is five L/R of the present settings, at least 20 ms.

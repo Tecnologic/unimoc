@@ -272,6 +272,80 @@ std::optional<uint8_t> Measurements(std::string_view text) noexcept {
   return measurements;
 }
 
+/// The results APPLY_IDENTIFICATION takes, one bit each.
+enum ApplyItem : uint8_t {
+  kApplyResistance = 1U << 0U,  ///< "R": unimoc.motor.stator.R
+  kApplyDeadTime = 1U << 1U,    ///< "dead_time": unimoc.control.dtc.dead_time
+  kApplyLd = 1U << 2U,          ///< "L_d": unimoc.motor.pmsm.L_d
+  kApplyLq = 1U << 3U,          ///< "L_q": unimoc.motor.pmsm.L_q
+  kApplyL = 1U << 4U,           ///< "L": unimoc.motor.stator.L
+  kApplyFlux = 1U << 5U,        ///< "flux_pm": unimoc.motor.pmsm.flux_pm
+  kApplyHall = 1U << 6U,        ///< "hall": unimoc.observer.hall.offset and .map
+};
+
+/// One name of the APPLY_IDENTIFICATION parameter and the answer when its result cannot be applied.
+struct ApplyName {
+  std::string_view name;
+  uint8_t item{0U};
+  std::string_view not_passed;  ///< A literal: the command output must outlive the call.
+};
+constexpr std::array<ApplyName, 7> kApplyNames{{
+    {"R", kApplyResistance, "R: M1 has not passed"},
+    {"dead_time", kApplyDeadTime, "dead_time: M1 has not passed"},
+    {"L_d", kApplyLd, "L_d: M2 has not passed"},
+    {"L_q", kApplyLq, "L_q: M2 has not passed"},
+    {"L", kApplyL, "L: M2 has not passed"},
+    {"flux_pm", kApplyFlux, "flux_pm: M3 has not passed"},
+    {"hall", kApplyHall, "hall: M5 has not passed"},
+}};
+constexpr std::string_view kApplyExpected = "expected R,dead_time,L_d,L_q,L,flux_pm,hall";
+
+constexpr uint32_t StepBit(const identification::Step step) noexcept {
+  return 1U << static_cast<uint8_t>(step);
+}
+
+/// The results that can be applied: measured, and their steps did not fail a check.
+uint8_t PassedItems(const identification::Results& results, const uint32_t failed) noexcept {
+  uint8_t items = 0U;
+  if (results.resistance_valid && (failed & StepBit(identification::Step::kResistance)) == 0U) {
+    items |= kApplyResistance | kApplyDeadTime;
+  }
+  const uint32_t kInductanceSteps =
+      StepBit(identification::Step::kInductanceD) | StepBit(identification::Step::kInductanceQ);
+  if (results.inductance_valid && (failed & kInductanceSteps) == 0U) {
+    items |= kApplyLd | kApplyLq | kApplyL;
+  }
+  if (results.flux_valid && (failed & StepBit(identification::Step::kFluxLinkage)) == 0U) {
+    items |= kApplyFlux;
+  }
+  if (results.hall_valid) {
+    items |= kApplyHall;
+  }
+  return items;
+}
+
+/// The results an APPLY_IDENTIFICATION parameter names, a list such as "R,L_d,L_q,hall"; nullopt for an
+/// unknown name. Empty: none (the caller takes every passed result then).
+std::optional<uint8_t> ApplyItems(std::string_view text) noexcept {
+  uint8_t items = 0U;
+  while (!text.empty()) {
+    const std::size_t kComma = text.find(',');
+    const std::string_view kToken = text.substr(0U, kComma);
+    bool known = false;
+    for (const ApplyName& name : kApplyNames) {
+      if (kToken == name.name) {
+        items |= name.item;
+        known = true;
+      }
+    }
+    if (!known) {
+      return std::nullopt;
+    }
+    text = (kComma == std::string_view::npos) ? std::string_view{} : text.substr(kComma + 1U);
+  }
+  return items;
+}
+
 }  // namespace
 
 bool Commissioning::Handles(const uint16_t command) noexcept {
@@ -297,8 +371,8 @@ cyphal::CommandResult Commissioning::OnCommand(const uint16_t command,
       fsm_->RequestAbort();  // no change outside a run
       identification_->Abort();
       return {cyphal::cmd::kStatusSuccess, ""};
-    default:  // APPLY_IDENTIFICATION: milestone I6
-      return {cyphal::cmd::kStatusBadCommand, "not implemented"};
+    default:  // APPLY_IDENTIFICATION
+      return ApplyIdentification(Text(parameter));
   }
 }
 
@@ -425,6 +499,55 @@ cyphal::CommandResult Commissioning::SetReading(const std::string_view reading) 
     return {cyphal::cmd::kStatusSuccess, ""};
   }
   return {cyphal::cmd::kStatusBadParameter, "expected vdc=<V> or current=<A>"};
+}
+
+cyphal::CommandResult Commissioning::ApplyIdentification(const std::string_view names) noexcept {
+  const std::optional<uint8_t> kNamed = ApplyItems(names);
+  if (!kNamed.has_value()) {
+    return {cyphal::cmd::kStatusBadParameter, kApplyExpected};
+  }
+  if (Active()) {
+    return {cyphal::cmd::kStatusBadState, "a procedure runs"};
+  }
+  const identification::Results kResults = identification_->GetResults();
+  const uint8_t kPassed = PassedItems(kResults, identification_->GetStatus().failed);
+  const uint8_t kItems = names.empty() ? kPassed : *kNamed;
+  if (kItems == 0U) {
+    return {cyphal::cmd::kStatusBadState, "no passed result to apply"};
+  }
+  for (const ApplyName& name : kApplyNames) {
+    if ((kItems & name.item) != 0U && (kPassed & name.item) == 0U) {
+      return {cyphal::cmd::kStatusBadState, name.not_passed};
+    }
+  }
+  const auto kApply = [&](settings::NvmSettings& settings) noexcept {
+    if ((kItems & kApplyResistance) != 0U) {
+      settings.stator_r = kResults.resistance;
+    }
+    if ((kItems & kApplyDeadTime) != 0U) {
+      settings.dtc_dead_time = kResults.dead_time;
+    }
+    if ((kItems & kApplyLd) != 0U) {
+      settings.l_d = kResults.l_d;
+    }
+    if ((kItems & kApplyLq) != 0U) {
+      settings.l_q = kResults.l_q;
+    }
+    if ((kItems & kApplyL) != 0U) {
+      settings.stator_l = kResults.l_mean;
+    }
+    if ((kItems & kApplyFlux) != 0U) {
+      settings.flux_pm = kResults.flux_pm;
+    }
+    if ((kItems & kApplyHall) != 0U) {
+      settings.hall_offset = kResults.hall_offset;
+      settings.hall_map = kResults.hall_map;
+    }
+  };
+  if (settings_->Update(kApply) != settings::SettingsStatus::kSuccess) {
+    return {cyphal::cmd::kStatusFailure, "rejected by the settings validation"};
+  }
+  return {cyphal::cmd::kStatusSuccess, "applied: STORE keeps them"};
 }
 
 StatusMessage Commissioning::Status() const noexcept {
