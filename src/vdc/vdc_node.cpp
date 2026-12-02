@@ -807,6 +807,30 @@ cyphal::RegisterFlags VdcNode::Read(const std::size_t index, cyphal::RegisterVal
   return kReadOnly;
 }
 
+cyphal::RegisterWriteResult VdcNode::WriteGenerator(const std::size_t index,
+                                                    const std::optional<float> number) noexcept {
+  if (!number.has_value()) {
+    return cyphal::RegisterWriteResult::kOutOfRange;
+  }
+  switch (static_cast<Register>(index)) {
+    case Register::kGeneratorNodeId:
+      if (std::nearbyint(*number) != *number ||
+          (*number > 127.0F && *number != static_cast<float>(kNoDrive))) {
+        return cyphal::RegisterWriteResult::kOutOfRange;
+      }
+      parameters_.generator_node_id = static_cast<uint8_t>(*number);
+      has_generator_ = false;  // the status of the old generator does not count for the new one
+      break;
+    case Register::kGeneratorResistance:
+      parameters_.generator_resistance = vehicle::PedalResistance{*number};
+      break;
+    default:
+      parameters_.assist_ratio = unit::Ratio{*number};
+      break;
+  }
+  return cyphal::RegisterWriteResult::kAccepted;
+}
+
 cyphal::RegisterWriteResult VdcNode::Write(const std::size_t index,
                                            const cyphal::RegisterValue& value) noexcept {
   const cyphal::RegisterDescription kDescription = Describe(index);
@@ -893,25 +917,9 @@ cyphal::RegisterWriteResult VdcNode::Write(const std::size_t index,
       parameters_.rolling_radius = unit::LengthPerAngle{*kNumber};
       return cyphal::RegisterWriteResult::kAccepted;
     case Register::kGeneratorNodeId:
-      if (!kNumber.has_value() || std::nearbyint(*kNumber) != *kNumber ||
-          (*kNumber > 127.0F && *kNumber != static_cast<float>(kNoDrive))) {
-        return cyphal::RegisterWriteResult::kOutOfRange;
-      }
-      parameters_.generator_node_id = static_cast<uint8_t>(*kNumber);
-      has_generator_ = false;  // the status of the old generator does not count for the new one
-      return cyphal::RegisterWriteResult::kAccepted;
     case Register::kGeneratorResistance:
-      if (!kNumber.has_value()) {
-        return cyphal::RegisterWriteResult::kOutOfRange;
-      }
-      parameters_.generator_resistance = vehicle::PedalResistance{*kNumber};
-      return cyphal::RegisterWriteResult::kAccepted;
     case Register::kGeneratorAssistRatio:
-      if (!kNumber.has_value()) {
-        return cyphal::RegisterWriteResult::kOutOfRange;
-      }
-      parameters_.assist_ratio = unit::Ratio{*kNumber};
-      return cyphal::RegisterWriteResult::kAccepted;
+      return WriteGenerator(index, kNumber);
     default:
       return cyphal::RegisterWriteResult::kReadOnly;
   }

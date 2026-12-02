@@ -563,8 +563,7 @@ namespace {
 constexpr uint8_t kGeneratorId = 30U;
 
 /// A pedal generator on the bus of a rig: its own node, its drive status, the torque command it receives.
-class Generator final : public cyphal::MessageListener {
- public:
+struct Generator final : public cyphal::MessageListener {
   explicit Generator(Rig& rig)
       : media_{rig.bus, cyphal::kCanFdMtu},
         interfaces_{&media_},
@@ -616,8 +615,6 @@ class Generator final : public cyphal::MessageListener {
   Torque torque;
   std::size_t commands{0U};
   bool engaged{false};
-
- private:
   cyphal::CanardArena<32768> arena_;
   CanTestMedia media_;
   std::array<cyphal::CanMedia*, 1> interfaces_;

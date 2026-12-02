@@ -229,6 +229,9 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
   /// Writes the gear or the gear release.
   [[nodiscard]] cyphal::RegisterWriteResult WriteGear(std::size_t index,
                                                       std::optional<float> number) noexcept;
+  /// Writes a register of the pedal generator.
+  [[nodiscard]] cyphal::RegisterWriteResult WriteGenerator(std::size_t index,
+                                                           std::optional<float> number) noexcept;
   /// Applies a changed rate or timeout to the schedule.
   void ApplyTiming() noexcept;
 
