@@ -25,7 +25,7 @@ namespace unimoc::hardware {
  * @brief The slow inputs of a board, read by the drive thread.
  *
  * Every input is optional: a board without it reports std::nullopt, and the
- * drive does not gate on it (the NUCLEO-H743ZI has none of them).
+ * drive does not gate on it (the simulation can leave each one out).
  */
 struct BoardInputs {
   /// The power board is plugged in (Jacobi: PWR_DET on PE4, low = present).

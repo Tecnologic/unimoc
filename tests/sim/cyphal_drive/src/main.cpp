@@ -661,6 +661,11 @@ ZTEST(sim_cyphal_drive, test_registers_change_live_settings_within_limits) {
   value = rig.Access(reg::kNodeUniqueId, Empty());
   zexpect_true(uavcan_register_Value_1_0_is_unstructured_(&value));
   zexpect_equal(value.unstructured.value.elements[2], 3U);
+  // The role of the build is read-only.
+  value = rig.Access(reg::kDriveRole, Empty());
+  zexpect_equal(unimoc::cyphal::GetString(value).value_or(""), std::string_view{"drive"});
+  value = rig.Access(reg::kDriveRole, Real(1.0F));
+  zexpect_equal(unimoc::cyphal::GetString(value).value_or(""), std::string_view{"drive"});
 }
 
 ZTEST(sim_cyphal_drive, test_controller_restarts_with_new_settings_while_disengaged) {
@@ -1385,6 +1390,7 @@ ZTEST(sim_cyphal_drive, test_wheel_command_drives_the_plant_and_the_drive_status
 
 ZTEST(sim_cyphal_drive, test_limp_home_on_the_pedals_then_stop_without_them) {
   Rig& rig = *g_rig;
+  (void)rig.Access(reg::kHallEnable, Natural8(1U));  // a clean speed estimate on the locked shaft
   const MagneticFlux kTorqueConstant = GiveTheMotorAMagnet(rig);
   (void)rig.Access(reg::kCartLimpHomeTorque, Real((2.0_A * kTorqueConstant).Value()));
   rig.Run(2U);
@@ -1409,10 +1415,41 @@ ZTEST(sim_cyphal_drive, test_limp_home_on_the_pedals_then_stop_without_them) {
   zassert_true(rig.DriveStatus(status));
   zexpect_true(status.limp_home);
 
-  // The pedal unit is gone too: the torque ramps to zero, then the readiness timeout disengages.
+  // The pedal unit is gone too: on the locked shaft the cart stands, so the
+  // stop needs no braking; the torque ramps to zero and the readiness timeout disengages.
   rig.Run(200U);
   zexpect_false(rig.drive.IsEngaged());
   zexpect_within(CurrentControlIsr::Instance().state.i_ref.q, 0.0_A, 1e-3_A);
+}
+
+ZTEST(sim_cyphal_drive, test_without_vdc_and_pedals_the_drive_brakes_the_cart_to_standstill) {
+  Rig& rig = *g_rig;
+  ConfigureSpeedControl(rig);
+  const Torque kTorque = 2.0_A * TorqueConstant(rig);
+  (void)rig.Access(reg::kCartStopTorque, Real(kTorque.Value()));
+  rig.Run(2U);
+  // The VDC drives the wheel up on a free shaft.
+  rig.HoldWith([&rig, kTorque] { rig.WheelCommand(kTorque.Value()); }, 300U);
+  zassert_true(rig.drive.IsEngaged());
+  const AngularVelocity kTopSpeed = PlantSpeed();
+  zassert_true(kTopSpeed > 20.0_rad_per_s, "the wheel turns");
+
+  // VDC and pedal unit gone: the drive brakes against the motion and stays
+  // engaged beyond the readiness timeout while the cart moves.
+  rig.Run(300U);
+  zassert_true(rig.drive.IsEngaged(), "stopping keeps the drive engaged while the cart moves");
+  zexpect_true(CurrentControlIsr::Instance().state.i_ref.q < -1.0_A, "braking current");
+  zexpect_true(PlantSpeed() < kTopSpeed);
+
+  // Down to standstill, then the readiness timeout releases the drive.
+  unsigned elapsed = 0U;
+  while (rig.drive.IsEngaged() && elapsed < 5000U) {
+    rig.Run(10U);
+    elapsed += 10U;
+  }
+  zexpect_false(rig.drive.IsEngaged(), "released after %u ms", elapsed);
+  // The light test shaft overshoots a little within the lag of the speed estimate.
+  zexpect_true(unimoc::unit::Abs(PlantSpeed()) < 0.1F * kTopSpeed, "near standstill at the release");
 }
 
 ZTEST(sim_cyphal_drive, test_battery_status_of_the_bms_replaces_the_battery_limits) {
@@ -1449,11 +1486,13 @@ ZTEST(sim_cyphal_drive, test_battery_status_of_the_bms_replaces_the_battery_limi
 
 ZTEST(sim_cyphal_drive, test_bus_off_stops_the_cart_torque_and_is_counted) {
   Rig& rig = *g_rig;
+  (void)rig.Access(reg::kHallEnable, Natural8(1U));  // a clean speed estimate on the locked shaft
   const MagneticFlux kTorqueConstant = GiveTheMotorAMagnet(rig);
   const Torque kTorque = 2.0_A * kTorqueConstant;
   rig.HoldWith([&rig, kTorque] { rig.WheelCommand(kTorque.Value()); }, 30U);
   zassert_true(rig.drive.IsEngaged());
 
+  // Off the bus: every cart input is lost; the cart stands (locked shaft), so the stop needs no braking.
   rig.drive_media.bus_status =
       unimoc::cyphal::CanBusStatus{.state = unimoc::cyphal::CanBusState::kBusOff, .bus_off_count = 1U};
   rig.Run(20U);

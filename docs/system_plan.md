@@ -1,8 +1,8 @@
 # System Plan: Manned Cart with Four Wheel Drives
 
-> **Status:** the plan of the cart. Built: the drive firmware (run on the
-> NUCLEO-H743ZI bench), the VDC firmware with the pedal control, the
-> board definitions of Jacobi, Zuse and Drais. The cart itself is not
+> **Status:** the plan of the cart. Built: the drive firmware (first Jacobi
+> boards on the bench), the VDC firmware with the pedal control, the
+> board definitions of Jacobi, Zuse and Drais, the Drais schematic. The cart itself is not
 > built. The board decisions of the VDC and its periphery are in
 > `docs/zuse_plan.md`, section 0; the mechanics in
 > `docs/cart_mechanics_plan.md`.
@@ -67,7 +67,7 @@ for 24 V and where the nodes sit) are in `docs/cart_mechanics_plan.md`.
 | 12 V supply | A bought DC/DC module, separate (XL7015 at hand; a potted 3 to 5 A vehicle converter proposed for the lights) | Supply of the VDC, the pedal unit, display, sensors and lights; no MCU, no bus node |
 | Steering assist | Later: UNIMOC | Out of scope until a steering concept exists |
 | EESM excitation | Later: own module (section 5.2.1) | Field current of an EESM drive, commanded by its drive over the bus |
-| NUCLEO-H743ZI (`apps/drive/boards/nucleo_h743zi.*`) | ST evaluation board | Bring-up of the STM32H7 platform before Jacobi exists; not part of the cart |
+| NUCLEO-H743ZI (`apps/vdc/boards/nucleo_h743zi.*`) | ST evaluation board | Bench board of the VDC until Zuse exists; not part of the cart |
 
 ## 4. Decisions
 
@@ -82,7 +82,7 @@ for 24 V and where the nodes sit) are in `docs/cart_mechanics_plan.md`.
 | Message size | Every message fits in **one CAN FD frame** (at most 63 bytes payload). | No multi-frame transfers in the control loop; a later move to UDP or SPE only swaps the transport. |
 | Single Pair Ethernet | Later option, not in the first cart (section 6.5). | The Zephyr drivers and the Cyphal/UDP library are young. |
 | Simulation and PC transport | Cyphal/CAN-FD as well: `native_sim` on SocketCAN `vcan` or slcan pseudo terminals, PC tools on a USB CAN FD adapter (section 6.4). | One transport everywhere; the simulation tests the transport of the cart. |
-| Drive MCU | **STM32H743VIT6** on Jacobi (`docs/drive4850_h7_plan.md`). | Three ADCs for simultaneous phase currents, FDCAN, TIM1/TIM8, 2 MB dual-bank flash for the firmware update, headroom for the control step on every sample. The 512 KB STM32G4 parts were not available, and 128 KB does not hold the drive firmware. |
+| Drive MCU | **STM32H743VIT6** on Jacobi (`docs/jacobi_plan.md`). | Three ADCs for simultaneous phase currents, FDCAN, TIM1/TIM8, 2 MB dual-bank flash for the firmware update, headroom for the control step on every sample. The 512 KB STM32G4 parts were not available, and 128 KB does not hold the drive firmware. |
 | VDC firmware | **In this repository**, as a second Zephyr application (`apps/vdc/`) with a portable `lib/vehicle/`. The MCU is an STM32H7 (section 5.3, board Zuse); a Raspberry Pi or an ESP32-P4 are out, they do not run this repository's Zephyr build. | One toolchain, one CI, shared libraries and DSDL, the whole cart in the simulation. |
 | Cyphal/serial | A lean own transport in `lib/cyphal` (single-frame transfers, COBS, CRC-32C) for the display on RS-485 (`docs/zuse_plan.md` section 4.2). | No maintained C implementation (libserard); the display (ESP32-S3) has no CAN FD. |
 | USB | Firmware update (DFU) recovery only. No console, no shell: the bench log is on RTT and goes out as `uavcan.diagnostic.Record`. | One operating interface; USB stays the recovery path. |
@@ -98,7 +98,10 @@ Every hardware gets the name of a pioneer of electric drives or computing.
 The Zephyr board is `unimoc_<name>` in `boards/unimoc/<name>/`,
 the Cyphal node name `org.unimoc.<name>`; later board revisions use Zephyr
 board revisions (`unimoc_jacobi@B`). The ratings stay in the board's
-documentation, not in the name. Jacobi is laid out, Zuse and Drais are in design, the others are proposals.
+documentation, not in the name. A role that runs on the board of another
+name gets its own name too (Gramme: the pedal generator on a Jacobi); it is
+a build variant of an application, not a board. Jacobi is laid out, Zuse and
+Drais are in design, the others are proposals.
 
 | Name | Hardware | After |
 |---|---|---|
@@ -106,7 +109,8 @@ documentation, not in the name. Jacobi is laid out, Zuse and Drais are in design
 | Barlow | small drive (steering, pedal generator) | Peter Barlow, Barlow's wheel (1822) |
 | Dolivo | high-power drive | Michail Dolivo-Dobrowolsky, three-phase motor and system (1889) |
 | **Zuse** | VDC (`docs/zuse_plan.md`) | Konrad Zuse, first working programmable computer |
-| **Drais** | pedal unit (`docs/zuse_plan.md`); also the name of the pedal generator | Karl Drais, Laufmaschine (1817) |
+| **Drais** | pedal unit (`docs/zuse_plan.md`) | Karl Drais, Laufmaschine (1817) |
+| Gramme | pedal generator: a Jacobi (later Barlow) with the generator build of `apps/drive/`, no board of its own (section 7.2.3) | Zénobe Gramme, the first practical dynamo (1871); at Vienna in 1873 one Gramme machine drove another as a motor |
 | Mercator | steering | Gerardus Mercator, the map everyone navigates by |
 | Gutenberg | display (WT32-SC01 Plus) | Johannes Gutenberg |
 | Volta | BMS controller with brake chopper (Tecnologic/unimoc_volta, planning; section 5.5) | Alessandro Volta, the voltaic pile (1800) |
@@ -123,7 +127,7 @@ section 6).
 
 The 36 V / 45 A drive with its own logic and power board
 ([Tecnologic/unimoc_jacobi](https://github.com/Tecnologic/unimoc_jacobi);
-the firmware side in `docs/drive4850_h7_plan.md`): TIM1 for the phases with
+the firmware side in `docs/jacobi_plan.md`): TIM1 for the phases with
 the break input, one phase current per ADC for simultaneous sampling with
 INA240A1 inline amplifiers, phase voltage taps, FDCAN1 with a TCAN334, USB,
 SWD, Hall and temperature inputs, settings in the MCU flash. The board
@@ -371,9 +375,9 @@ The pedal unit only publishes measurements. Each drive decides on its own:
 | VDC times out (for example three missed cycles) | Drives: limp-home mode, torque from the pedals, brake pedal has priority, the same torque on all wheels, reduced limit, no torque vectoring, ramped. |
 | VDC comes back | Back to normal only at standstill. |
 | Pedal unit lost, VDC alive | VDC ramps the drive torque to zero and brakes gently by regeneration. |
-| VDC and pedal unit lost | Drives ramp the torque to zero; the driver uses the mechanical emergency brake. |
+| VDC and pedal unit lost | Each drive brakes its wheel to standstill with a moderate regenerative torque, as far as the DC-link voltage and the charge limit allow; the mechanical emergency brake covers the rest. |
 | One drive lost | VDC removes the opposite wheel of the axle too (or redistributes the torque without a yaw moment), limits the speed, shows the fault. |
-| Drive in bus-off | The drive treats it like a VDC and pedal timeout: torque to zero, ramped; it tries to rejoin the bus. |
+| Drive in bus-off | The drive treats it like a VDC and pedal timeout: it brakes to standstill; it tries to rejoin the bus. |
 | Steering angle sensor lost | VDC switches off torque vectoring and drift assist, equal torque distribution. |
 | BMS lost (timeout) | Drives fall back to a conservative regenerative limit stored in their settings; VDC limits the speed and shows the fault. The chopper keeps working locally. |
 | BMS opens the contactor | Drives ramp the regenerative torque to zero; the chopper holds the DC link; the VDC shows the fault and the driver uses the mechanical brake. |
@@ -397,10 +401,14 @@ simulation, not on hardware):
   timeout must not exceed the command timeout (settings validation).
 - **VDC comes back:** a fresh wheel command takes over again only at
   standstill (`unimoc.cart.standstill_speed`).
-- **VDC and pedal unit lost:** the torque ramps to zero, then the readiness
-  timeout disengages the drive.
-- **Bus-off:** every cart input counts as lost at once (the torque ramps to
-  zero, no limp-home on old pedal states). The controller rejoins the bus
+- **VDC and pedal unit lost:** the drive brakes the cart to standstill with
+  `unimoc.cart.stop_torque`, against the motion and fading out below the
+  standstill speed; its regen derating towards the overvoltage trip and the
+  charge limit cut the torque where the DC link cannot take the energy.
+  The readiness timeout waits until the cart stands and the torque is zero,
+  then disengages the drive. A stop torque of 0 lets the cart coast.
+- **Bus-off:** every cart input counts as lost at once (the drive brakes to
+  standstill, no limp-home on old pedal states). The controller rejoins the bus
   by itself (no `CONFIG_CAN_MANUAL_RECOVERY_MODE`); the drive counts it in
   `unimoc.can.bus_off_count` and logs the return.
 - **BMS lost:** the battery limits of the settings apply again; the BMS
@@ -513,11 +521,15 @@ battery.
 - **Pedal generator:** charges the battery with what the rider delivers
   (7.2.3); the drives may take that power on top of the discharge limit.
 
-#### 7.2.3 Pedal generator (Drais)
+#### 7.2.3 Pedal generator (Gramme)
 
 A Jacobi (later Barlow) with a hoverboard motor behind a gearbox on the
-pedals. It is a drive in the cart, with one control law that covers both
-cases:
+pedals. It is a drive in the cart, so it is no application of its own but a
+build variant of `apps/drive/` (`CONFIG_UNIMOC_GENERATOR`, like the e-bike):
+the same hot path, power stage, Cyphal node, registers and firmware update,
+with a local control attached through `DriveNode::SetLocalControl()`. The
+read-only register `unimoc.drive.role` reports `generator`, so a tool and the
+VDC tell it from the wheel drives. One control law covers both cases:
 
 - **Self-start:** with no battery the switched-off bridge rectifies the
   back-EMF through the body diodes. From about 10 V on the DC link the
@@ -581,7 +593,7 @@ cases:
 | Item | Where | Why |
 |---|---|---|
 | Undervoltage derating of the drive current | Each drive (`DcLinkLimit`) | Milliseconds; must work without bus, VDC and BMS |
-| DC-link voltage loop and short-circuit clamp of the generator | Generator drive (Drais) | Same, and it must run before the VDC is up |
+| DC-link voltage loop and short-circuit clamp of the generator | Generator drive (Gramme) | Same, and it must run before the VDC is up |
 | Charge limit 0 without battery | Drives, from the generator status | Limp-home must be safe without the VDC |
 | Detect empty and no battery, power budget, speed limit, display | VDC (`lib/vehicle/`) | System state, not time-critical |
 | Discharge limit over state of charge, contactor kept closed when empty | BMS | Knows the cells |
@@ -637,7 +649,7 @@ with the wheel drives needs the multi-node coordinator
 | Pedal application | planned (Drais, STM32G473CBT6) | Pedal sensors, range check, publishing; Cyphal update staged in RAM |
 | Display application | planned (Gutenberg, WT32-SC01 Plus, ESP32-S3) | LVGL screens, Cyphal/serial node on RS-485 to the VDC |
 | BMS application | planned (Volta) with `lib/battery/` | Cell monitoring, contactor and precharge, state of charge, current limits, brake chopper |
-| Platforms | `hardware/zephyr_stm32h7` (Jacobi, NUCLEO-H743ZI), `hardware/zephyr_sim` | Hot path per MCU, the rest shared through `hardware/zephyr_common` |
+| Platforms | `hardware/zephyr_stm32h7` (Jacobi), `hardware/zephyr_sim` | Hot path per MCU, the rest shared through `hardware/zephyr_common` |
 | Cyphal layer | `lib/cyphal` | `Transport` with a CAN-FD implementation (libcanard), register service on `SettingsStore`, heartbeat, GetInfo, file update; planned: a lean Cyphal/serial transport for the display |
 | Simulation | `native_sim` | Single-process deterministic tests (`tests/sim/`), plus multi-process runs: one `native_sim` per node on `vcan` (section 6.4) |
 | Vehicle model | `lib/sim`, planned (`docs/software_in_loop_plan.md`) | Four wheels, tyres, steering angle, shared battery; needed for VDC tests |
@@ -660,8 +672,9 @@ with the wheel drives needs the multi-node coordinator
 ## 10. Roadmap
 
 Each phase keeps `check_format.sh` and `twister_sca.sh` green. Done: the
-hot path, the Cyphal node, the STM32H7 platform on the NUCLEO-H743ZI, the
-cart messages in the drive, the VDC with the pedal control, Jacobi laid out.
+hot path, the Cyphal node, the STM32H7 platform (brought up on a
+NUCLEO-H743ZI), the cart messages in the drive, the VDC with the pedal
+control, Jacobi laid out and the first boards built.
 
 | Phase | Content | Hardware | Exit criterion |
 |---|---|---|---|
@@ -697,7 +710,7 @@ Not a safety concept; a list of what one must cover.
 ## 12. Open Questions
 
 1. **Jacobi:** the silicon revision of the bought parts, the points of
-   `docs/drive4850_h7_plan.md` section 6.
+   `docs/jacobi_plan.md` section 6.
 2. **Bit rates and cycle rate:** 1/4 or 1/2 Mbit/s, 250 or 500 Hz; from the
    bus test C2.
 3. **BMS board (Volta):** planned in

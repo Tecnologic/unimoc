@@ -36,6 +36,8 @@ struct CartParameters {
   settings::TorqueRate torque_ramp;
   /// Wheel torque of a fully pressed pedal in limp-home mode.
   unit::Torque limp_home_torque;
+  /// Braking wheel torque when the VDC and the pedals are lost (kStopping).
+  unit::Torque stop_torque;
   /// Wheel speed below which the cart stands still.
   unit::AngularVelocity standstill_speed;
   /// Share of the BMS current limits this drive may use.
@@ -76,7 +78,7 @@ enum class CartMode : uint8_t {
   kVdc,
   /// The VDC timed out: the torque comes from the pedals.
   kLimpHome,
-  /// VDC and pedals lost, or the bus went off: the torque ramps to zero.
+  /// VDC and pedals lost, or the bus went off: the drive brakes the cart to standstill.
   kStopping,
 };
 
@@ -85,7 +87,7 @@ struct CartOutput {
   CartMode mode{CartMode::kOff};
   /// Shaft torque in the rotor direction, ramped; applies unless the mode is kOff.
   unit::Torque torque;
-  /// Limp-home, or still ramping down: the readiness timeout waits.
+  /// Limp-home, or stopping until standstill and zero torque: the readiness timeout waits.
   bool holds_engagement{false};
 };
 
@@ -101,7 +103,15 @@ struct CartOutput {
  *   priority, the brake torque opposes the motion and fades out below the
  *   standstill speed (it never drives backward), the drive pedal drives
  *   forward only, both up to the limp-home torque. Without the pedals too
- *   (or after a bus-off) the torque ramps to zero (kStopping).
+ *   (or after a bus-off) the drive brakes the cart to standstill (kStopping)
+ *   with the stop torque, against the motion and fading out below the
+ *   standstill speed like the brake pedal; the DC-link and battery limits of
+ *   the drive cut the braking torque where the DC link cannot take the
+ *   energy. The braking direction is that of the motion when the stop
+ *   begins; the stop is done below a tenth of the standstill speed or when
+ *   the motion reverses (no braking on a noisy estimate at rest or on a
+ *   roll-back). The engagement holds until the stop is done and the torque
+ *   is zero; a stop torque of zero lets the cart coast.
  * - A fresh wheel command takes over again only at standstill.
  * - Every change of the source ramps the torque at the torque ramp; the
  *   wheel command itself is applied unramped (the VDC shapes it).
@@ -157,10 +167,21 @@ class CartControl {
   [[nodiscard]] bool Fresh(bool received, uint64_t at_us, uint64_t now_us) const noexcept;
   /// Limp-home torque of the pedals at the cart speed @p speed (cart frame).
   [[nodiscard]] unit::Torque PedalTorque(unit::AngularVelocity speed) const noexcept;
+  /// Mode after the present one, from the freshness of the inputs and the standstill.
+  [[nodiscard]] CartMode NextMode(bool command, bool pedals, bool standstill) const noexcept;
+  /// Ramps the torque towards @p target at the torque ramp over @p dt.
+  void Ramp(unit::Torque target, unit::Time dt) noexcept;
+  /// Braking torque of the stop: the direction at its start (@p entered), done near standstill or on a
+  /// reversal.
+  [[nodiscard]] unit::Torque StopTorque(unit::AngularVelocity speed, bool entered) noexcept;
+  /// Braking torque @p torque against the cart speed @p speed, fading out towards standstill.
+  [[nodiscard]] unit::Torque BrakeTorque(unit::Torque torque, unit::AngularVelocity speed) const noexcept;
 
   CartParameters parameters_{};
   CartMode mode_{CartMode::kOff};
-  unit::Torque torque_;  ///< Cart frame, ramped.
+  unit::Torque torque_;       ///< Cart frame, ramped.
+  int8_t stop_direction_{0};  ///< Direction of the motion when the stop began (cart frame).
+  bool stopped_{false};       ///< The stop is done: no more braking until the next stop.
   uint64_t last_update_us_{0U};
   bool updated_{false};
 

@@ -54,6 +54,9 @@ void SetHallCodeOverride(uint8_t code) noexcept;
 /// Reports the Hall code of the plant again.
 void ClearHallCodeOverride() noexcept;
 
+/// Swaps the Hall lines B and C (a wiring fault: the codes run backward); sim::Reset() clears it.
+void SetHallLinesSwapped(bool swapped) noexcept;
+
 /**
  * @brief The simulated drive (inverter, motor, shaft, Hall sensors).
  *

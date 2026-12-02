@@ -74,9 +74,20 @@ The cart messages (`dsdl/unimoc/cart/`, section 6.2 of
   `unimoc.cart.standstill_speed` (1 rad/s), drive pedal forward only, both
   up to `unimoc.cart.limp_home_torque` (5 N m) and ramped at
   `unimoc.cart.torque_ramp` (50 N m/s).  The readiness timeout waits during
-  limp-home.  Without the pedals too the torque ramps to zero and then the
-  readiness timeout disengages.  A fresh wheel command takes over again
-  only at standstill.
+  limp-home.  A fresh wheel command takes over again only at standstill.
+- **Stop without VDC and pedals.** Without the pedal state too (or after a
+  bus-off) the drive brakes the cart to standstill: against the motion with
+  `unimoc.cart.stop_torque` (2.5 N m), ramped at `unimoc.cart.torque_ramp`
+  and fading out below the standstill speed like the brake pedal.  The
+  DC-link and battery limits of the drive cut the braking torque (regen
+  derating towards the overvoltage trip, the charge limit; none with the
+  contactor open), so it brakes as far as the DC link takes the energy and
+  the cart coasts for the rest.  The braking direction is that of the
+  motion when the stop begins; the stop is done below a tenth of the
+  standstill speed or when the motion reverses, so a noisy estimate at rest
+  or a roll-back is not braked.  The readiness timeout waits until the stop
+  is done and the torque is zero, then disengages.  A stop torque of 0 lets
+  the cart coast: the torque ramps to zero and the drive disengages.
 - **Battery limits.** A fresh battery status replaces
   `unimoc.battery.limits.drive_current` and `.charge_current` by the BMS
   limits times `unimoc.cart.battery_share` (the drives of one battery share
@@ -91,7 +102,7 @@ The cart messages (`dsdl/unimoc/cart/`, section 6.2 of
   stage, engaged, limp-home, regen derated, thermally derated (0.2) and
   trip flags.
 - **Bus-off.** The CAN controller leaves bus-off on its own; the drive
-  drops every cart input at once (the torque ramps to zero), counts it in
+  drops every cart input at once (it brakes to standstill as above), counts it in
   `unimoc.can.bus_off_count` and logs the return to the bus.
 
 An overcurrent or overvoltage trip or a power stage fault while engaged disengages the drive;
@@ -103,7 +114,7 @@ releasing the outputs; the settings can only be stored without one.
 
 The drive reads the slow inputs of its board every spin
 (`hardware/board_inputs_interface.hpp`); a board without an input does not
-gate on it (the NUCLEO-H743ZI has none):
+gate on it:
 
 - Power board detect (Jacobi: `PWR_DET` on PE4, low while the power board is plugged in) and the
   gate driver supply +12P (Jacobi: PC5 through 10k / 2k2). Without the power board or below the engage
@@ -206,8 +217,8 @@ returns the home to the start position (IDLE).
 
 With `CONFIG_UNIMOC_HOT_PATH_TIMING=y` the platform measures every sample
 interrupt (including its control step), the control step alone
-(`.control_cycle`) and the observer in cycles of the DWT counter (400 MHz on the
-STM32H7; `hardware/hot_path_timing.hpp`).  Read-only registers:
+(`.control_cycle`) and the observer in cycles of the DWT counter (480 MHz on
+Jacobi, `unimoc.timing.clock_hz`; `hardware/hot_path_timing.hpp`).  Read-only registers:
 
 | Register | Type | Content |
 |---|---|---|

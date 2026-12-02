@@ -53,6 +53,8 @@ struct DriveHooks {
   const cyphal::FirmwareBank* firmware_bank{nullptr};
   /// Board name an update image must carry (CONFIG_BOARD); must outlive the drive.
   std::string_view board;
+  /// Role of the firmware build, reported by `unimoc.drive.role`; must outlive the drive.
+  std::string_view role{"drive"};
 };
 
 /// The board inputs as the drive last read them, with the verdict of its supervision.
@@ -63,8 +65,8 @@ struct BoardState {
 
 /**
  * @brief Read-only registers of the drive: the data type names of its ports,
- *        the hardware unique-ID, the pending settings, the bus-off count and
- *        the board inputs (`unimoc.board.*`).
+ *        the hardware unique-ID, the pending settings, the bus-off count,
+ *        the board inputs (`unimoc.board.*`) and the role of the build.
  */
 class DriveInfoRegisters final : public cyphal::RegisterProvider {
  public:
@@ -73,15 +75,18 @@ class DriveInfoRegisters final : public cyphal::RegisterProvider {
    * @param settings_pending Reported by `unimoc.settings.pending`; must outlive the provider.
    * @param bus_off_count Reported by `unimoc.can.bus_off_count`; must outlive the provider.
    * @param board Reported by `unimoc.board.*`; must outlive the provider.
+   * @param role Reported by `unimoc.drive.role`; must outlive the provider.
    */
   DriveInfoRegisters(std::span<const uint8_t> unique_id,
                      const bool& settings_pending,
                      const uint32_t& bus_off_count,
-                     const BoardState& board) noexcept
+                     const BoardState& board,
+                     std::string_view role) noexcept
       : unique_id_{unique_id},
         settings_pending_{&settings_pending},
         bus_off_count_{&bus_off_count},
-        board_{&board} {}
+        board_{&board},
+        role_{role} {}
 
   [[nodiscard]] std::size_t Count() const noexcept override;
   [[nodiscard]] std::string_view Name(std::size_t index) const noexcept override;
@@ -96,6 +101,7 @@ class DriveInfoRegisters final : public cyphal::RegisterProvider {
   const bool* settings_pending_;
   const uint32_t* bus_off_count_;
   const BoardState* board_;
+  std::string_view role_;
 };
 
 /**

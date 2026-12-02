@@ -118,7 +118,7 @@ void PowerStageClearFault() noexcept;
 
 [[nodiscard]] uint32_t TimerClockFrequency() noexcept;
 
-/// Clock of the ADC conversions in Hz: the prescaled kernel clock, halved once more on rev. V.
+/// Clock of the ADC conversions in Hz: the kernel clock / 4 on both silicon revisions.
 [[nodiscard]] uint32_t AdcClockFrequency() noexcept;
 
 /// Auto-reload value of the running timer (full scale of the duty compare values).
@@ -167,7 +167,7 @@ struct SampleRaw {
 /**
  * @brief The timestamp clock of the drive: the DWT cycle counter.
  *
- * Counts core clock cycles (kTimestampFrequency) and wraps every 10.7 s at 400 MHz;
+ * Counts core clock cycles (kTimestampFrequency) and wraps every 8.9 s at 480 MHz;
  * Initialize() starts it. A plain register read, usable in every context.
  */
 [[nodiscard]] uint32_t Timestamp() noexcept;

@@ -44,7 +44,7 @@ ZTEST(settings_registers, test_every_register_has_a_unique_short_name) {
         names[count++] = name;
       },
       kSettings);
-  zexpect_equal(count, 158U);
+  zexpect_equal(count, 160U);
 }
 
 ZTEST(settings_registers, test_every_register_round_trips_and_fits_the_buffer) {
@@ -79,7 +79,7 @@ ZTEST(settings_registers, test_every_register_round_trips_and_fits_the_buffer) {
       },
       source,
       decoded);
-  zexpect_equal(visited, 158U);
+  zexpect_equal(visited, 160U);
 
   ForEachRegister(
       [&](std::string_view name, const auto& expected, const auto& actual) {

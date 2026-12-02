@@ -129,6 +129,8 @@ def test_registers_list_read_write_and_validation(sim: SimClient):
     assert sim.write("unimoc.motor.pole_pairs", natural8(7)) == 7
     assert sim.write("unimoc.does_not_exist", real(1.0)) is None  # unknown register: empty value
     assert sim.write("uavcan.pub.telemetry.type", real(1.0)) == "unimoc.drive.Telemetry.0.1"
+    assert sim.read("unimoc.drive.role") == "drive"
+    assert sim.write("unimoc.drive.role", real(1.0)) == "drive"  # the build decides it
     # Two ports on one subject-ID are rejected; a free one is taken.
     assert sim.write("uavcan.sub.torque_setpoint.id", natural16(PORT_READINESS)) == 100  # readiness
     assert sim.write("uavcan.sub.torque_setpoint.id", natural16(READINESS_FOLLOWS_NODE_ID)) == 100
@@ -178,7 +180,7 @@ def test_registers_json_describes_every_register_on_the_bus(dut, sim: SimClient,
 
     # The persistent settings, among them the e-bike registers past the 128th.
     settings = [entry for entry in entries if entry["persistent"] and entry["mutable"]]
-    assert len(settings) == 158
+    assert len(settings) == 160
     assert "unimoc.ebike.display_timeout" in by_name
 
 
@@ -263,7 +265,7 @@ def test_limp_home_on_the_pedals_without_the_vdc(sim: SimClient):
     sim.expect(sim.telemetry, lambda t: t.engaged and t.i_q_ref == pytest.approx(2.0, rel=1e-3))
     sim.expect(sim.drive_status, lambda s: s.limp_home)
     assert "disengaged: readiness timeout" not in sim.records[mark:]
-    # Without the pedals the torque ramps to zero and the readiness timeout disengages.
+    # Without the pedals the drive brakes to standstill, then the readiness timeout disengages.
     sim.wait(0.0)
     sim.expect(sim.telemetry, lambda t: not t.engaged, timeout=10.0)
     sim.expect_record("disengaged: readiness timeout", mark)
@@ -785,8 +787,8 @@ def test_identification_measures_the_simulated_motor(sim: SimClient):
     assert sim.write("unimoc.sim.shaft_mode", natural8(1)) == 1  # standstill on a held shaft
     assert sim.write("unimoc.sim.imposed_speed", real(0.0)) == 0
     sim.hold(0.2, SLEEP)
-    assert sim.command_output(status_type.COMMAND_START_IDENTIFICATION, "M4") == (
-        4, "expected M1, M2, M3 or a list such as M1,M2,M3")
+    assert sim.command_output(status_type.COMMAND_START_IDENTIFICATION, "M6") == (
+        4, "expected M1 to M5 or a list like M1,M2")
     assert sim.command(status_type.COMMAND_START_IDENTIFICATION, "M1,M2") == 0
     try:
         # The first status of the run; the status of the startup aid before may still be on its way.
@@ -859,6 +861,46 @@ def test_identification_m3_measures_the_flux_by_a_coast_down(sim: SimClient):
         assert sim.write("unimoc.motor.limits.i_max", real(current_before)) == pytest.approx(current_before)
         sim.hold(0.2, STANDBY)  # acknowledges a trip of a failed run
         sim.hold(0.2, SLEEP)
+def test_identification_m5_measures_the_hall_offset(sim: SimClient):
+    status_type = unimoc.drive.CommissioningStatus_0_1
+    # The test motor with a magnet on a free shaft; the simulated Hall sensors sit at offset 0.
+    pole_pairs_before = sim.read("unimoc.motor.pole_pairs")
+    current_before = sim.read("unimoc.motor.limits.i_max")
+    assert sim.write("unimoc.sim.shaft_mode", natural8(1)) == 1  # at rest first
+    assert sim.write("unimoc.sim.imposed_speed", real(0.0)) == 0
+    assert sim.write("unimoc.sim.shaft_mode", natural8(0)) == 0  # then free
+    try:
+        assert sim.write("unimoc.motor.pole_pairs", natural8(1)) == 1
+        assert sim.write("unimoc.motor.limits.i_max", real(50.0)) == pytest.approx(50.0)
+        assert sim.write("unimoc.motor.pmsm.flux_pm", real(0.01)) == pytest.approx(0.01)
+        sim.hold(0.2, SLEEP)
+        assert sim.command(status_type.COMMAND_START_IDENTIFICATION, "M5") == 0
+        status = sim.expect(sim.commissioning, lambda s: s.procedure == status_type.PROCEDURE_IDENTIFICATION
+                            and s.state == status_type.STATE_WAITING)
+        assert status.step == 7
+        assert status.needs == status_type.NEEDS_SHAFT_FREE
+        assert sim.command(status_type.COMMAND_CONTINUE, "shaft-free") == 0
+        # Alignment, then two electrical revolutions each way: about 4 s of drive time.
+        status = sim.expect(sim.commissioning, lambda s: s.state not in (status_type.STATE_MEASURING,
+                                                                         status_type.STATE_WAITING), timeout=30.0)
+        assert status.state == status_type.STATE_DONE, status
+        assert status.failed == 0
+        assert status.passed & (1 << 7)
+        offset = sim.read("unimoc.identify.result.hall_offset")
+        assert math.remainder(offset, 2.0 * math.pi) == pytest.approx(0.0, abs=0.03)
+        assert sim.read("unimoc.identify.result.hall_map") == 0.0  # as wired
+        assert sim.read("unimoc.identify.result.hall_deviation") < math.radians(10.0)
+    finally:
+        assert sim.command(status_type.COMMAND_ABORT) == 0
+        assert sim.write("unimoc.sim.shaft_mode", natural8(1)) == 1  # stop the shaft again
+        assert sim.write("unimoc.sim.shaft_mode", natural8(0)) == 0
+        assert sim.write("unimoc.motor.pmsm.flux_pm", real(0.0)) == 0.0
+        assert sim.write("unimoc.motor.pole_pairs", natural8(pole_pairs_before)) == pole_pairs_before
+        assert sim.write("unimoc.motor.limits.i_max", real(current_before)) == pytest.approx(current_before)
+        sim.hold(0.2, STANDBY)
+        sim.hold(0.2, SLEEP)
+
+
 def test_the_register_description_file_is_served_over_file_read(sim: SimClient):
     served = json.loads(sim.read_file("registers.json", timeout=10.0))
     assert served["schema"] == 1

@@ -28,7 +28,7 @@ config UNIMOC_PLATFORM_SIM
 	depends on BOARD_NATIVE_SIM
 
 config UNIMOC_PLATFORM_STM32H7
-	bool "STM32H7 (Jacobi, NUCLEO-H743ZI)"
+	bool "STM32H7 (Jacobi)"
 	depends on SOC_SERIES_STM32H7X
 	select NOCACHE_MEMORY
 	help

@@ -177,6 +177,7 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Setting(reg::kPmsmFluxObsRSpeed, "Speed weight k of the flux angle noise, R_flux = R + k / omega^2; 0: R at every speed", AtLeast(0.0F), "rad^4/s^2"), settings.pmsm_flux_obs_r_speed...);
   visit(Setting(reg::kHallEnable, "1 fuses the Hall sensors into the observer", Between(0.0F, 1.0F)), settings.hall_enable...);
   visit(Setting(reg::kHallOffset, "Electrical angle at which Hall A rises"), settings.hall_offset...);
+  visit(Setting(reg::kHallMap, "Order of the Hall inputs: 0 A B C as wired, 1 A C B, 2 B A C, 3 B C A, 4 C A B, 5 C B A", Between(0.0F, 5.0F)), settings.hall_map...);
   visit(Setting(reg::kHallREdge, "Measurement noise of a Hall edge", AtLeast(0.0F), "rad^2"), settings.hall_r_edge...);
   visit(Setting(reg::kHallRSector, "Measurement noise of the Hall sector bound", AtLeast(0.0F), "rad^2"), settings.hall_r_sector...);
   visit(Setting(reg::kAsmObsGI, "Stator current correction gain g_i of the ASM flux observer"), settings.asm_obs_g_i...);
@@ -259,6 +260,7 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Tunable(reg::kCartStatusRate, "Drive status rate; 0 stops it", Between(0.0F, 1000.0F), "Hz"), settings.cart_status_rate...);
   visit(Tunable(reg::kCartTorqueRamp, "Torque ramp when the source of the cart torque changes", AtLeast(0.0F), "N m/s"), settings.cart_torque_ramp...);
   visit(Tunable(reg::kCartLimpHomeTorque, "Wheel torque of a fully pressed pedal in limp-home mode", AtLeast(0.0F)), settings.cart_limp_home_torque...);
+  visit(Tunable(reg::kCartStopTorque, "Braking wheel torque to standstill when the VDC and the pedals are lost; 0 coasts", AtLeast(0.0F)), settings.cart_stop_torque...);
   visit(Tunable(reg::kCartStandstillSpeed, "Wheel speed below which the cart stands still", AtLeast(0.0F)), settings.cart_standstill_speed...);
   visit(Setting(reg::kCartBatteryShare, "Share of the BMS current limits this drive may use", Between(0.0F, 1.0F)), settings.cart_battery_share...);
   visit(Setting(reg::kEbikePulsesPerRev, "E-bike cadence pulses per crank revolution", Between(2.0F, 64.0F)), settings.ebike_pulses_per_rev...);

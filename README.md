@@ -28,10 +28,10 @@ a motor simulation.
 
 | Board | Node | Status | Repository |
 |---|---|---|---|
-| **Jacobi** | 36 V / 45 A wheel drive, STM32H743 | Laid out, not built | [unimoc_jacobi](https://github.com/Tecnologic/unimoc_jacobi) |
+| **Jacobi** | 36 V / 45 A wheel drive, STM32H743 | First boards on the bench | [unimoc_jacobi](https://github.com/Tecnologic/unimoc_jacobi) |
 | **Zuse** | Vehicle dynamics controller, STM32H743 | Pins defined, schematic next | [unimoc_zuse](https://github.com/Tecnologic/unimoc_zuse) |
-| **Drais** | Pedal unit, STM32G473 | Pins defined, schematic next | [unimoc_drais](https://github.com/Tecnologic/unimoc_drais) |
-| NUCLEO-H743ZI | Bring-up of the STM32H7 platform | Runs on the bench | — |
+| **Drais** | Pedal unit, STM32G473 | Schematic rev 0.1, layout next | [unimoc_drais](https://github.com/Tecnologic/unimoc_drais) |
+| NUCLEO-H743ZI | Bench board of the VDC until Zuse exists | Builds | — |
 
 The applications are `apps/drive/` (the wheel drive) and `apps/vdc/` (the
 VDC); each has a README with its boards and build commands.
@@ -69,7 +69,7 @@ documentation.
 | Commissioning and motor identification | [`docs/bring_up_guide.md`](docs/bring_up_guide.md) |
 | Build, flash, bootloader, tests, interrupts | [`docs/zephyr_workflow.md`](docs/zephyr_workflow.md) |
 | The hot path | [`docs/hotpath_plan.md`](docs/hotpath_plan.md) |
-| Jacobi and the STM32H7 platform | [`docs/drive4850_h7_plan.md`](docs/drive4850_h7_plan.md) |
+| Jacobi and the STM32H7 platform | [`docs/jacobi_plan.md`](docs/jacobi_plan.md) |
 | Settings and storage | [`docs/settings_plan.md`](docs/settings_plan.md) |
 | Motor identification, motor temperature, e-bike | [`docs/motor_identification_plan.md`](docs/motor_identification_plan.md), [`docs/motor_thermal_plan.md`](docs/motor_thermal_plan.md), [`docs/ebike_plan.md`](docs/ebike_plan.md) |
 | Traces, simulation, operator GUI | [`docs/cymon_integration_plan.md`](docs/cymon_integration_plan.md), [`docs/software_in_loop_plan.md`](docs/software_in_loop_plan.md), [`docs/gui_plan.md`](docs/gui_plan.md) |

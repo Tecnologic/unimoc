@@ -237,6 +237,11 @@ inline constexpr const char* kHallEnable = "unimoc.observer.hall.enable";
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kHallOffset = "unimoc.observer.hall.offset";
 
+/// Order of the Hall inputs (observer::MapHallCode()): 0 A B C as wired, 1 A C B,
+/// 2 B A C, 3 B C A, 4 C A B, 5 C B A. M5 measures it with the offset.
+/// Type: natural8[1] (read/write, persistent)
+inline constexpr const char* kHallMap = "unimoc.observer.hall.map";
+
 /// Measurement noise of a Hall edge [rad^2].
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kHallREdge = "unimoc.observer.hall.R_edge";
@@ -494,6 +499,11 @@ inline constexpr const char* kIdentifyResultL = "unimoc.identify.result.L";
 inline constexpr const char* kIdentifyResultRAc = "unimoc.identify.result.R_ac";
 inline constexpr const char* kIdentifyResultFluxPm = "unimoc.identify.result.flux_pm";
 inline constexpr const char* kIdentifyResultFluxPmSpread = "unimoc.identify.result.flux_pm_spread";
+inline constexpr const char* kIdentifyResultHallOffset = "unimoc.identify.result.hall_offset";
+inline constexpr const char* kIdentifyResultHallDeviation = "unimoc.identify.result.hall_deviation";
+inline constexpr const char* kIdentifyResultHallLag = "unimoc.identify.result.hall_lag";
+inline constexpr const char* kIdentifyResultHallMap = "unimoc.identify.result.hall_map";
+inline constexpr const char* kIdentifyResultTurnPolePairs = "unimoc.identify.result.turn_pole_pairs";
 
 /// Computed phase-A current-sense gain correction factor [dimensionless].
 /// Type: real32[1] (read-only after CURRENT_SENSE_CALIBRATION step)
@@ -719,6 +729,12 @@ inline constexpr const char* kCartTorqueRamp = "unimoc.cart.torque_ramp";
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kCartLimpHomeTorque = "unimoc.cart.limp_home_torque";
 
+/// Wheel torque with which the drive brakes the cart to standstill when the
+/// VDC and the pedal unit are lost or the bus went off [N m]; the DC-link and
+/// battery limits cut it. 0 lets the cart coast.
+/// Type: real32[1] (read/write, persistent)
+inline constexpr const char* kCartStopTorque = "unimoc.cart.stop_torque";
+
 /// Wheel speed below which the cart counts as standing still [rad/s]: the
 /// limp-home brake fades out below it, and the drive returns from limp-home
 /// to the VDC only below it.
@@ -819,7 +835,7 @@ inline constexpr const char* kEbikeDisplayTimeout = "unimoc.ebike.display_timeou
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kEbikeTorqueOffset = "unimoc.ebike.torque_offset";
 
-// ---- Accelerator and brake lever (docs/drive4850_h7_plan.md, section 3) ----
+// ---- Accelerator and brake lever (docs/jacobi_plan.md, section 3) ----
 
 /// 0 off, 1 accelerator, 2 accelerator and brake lever: the local torque setpoint of a drive without the
 /// e-bike. Type: natural8[1] (read/write, persistent)
@@ -855,6 +871,11 @@ inline constexpr const char* kBoardBrake = "unimoc.board.brake";
 /// The board inputs allow the engage (power board present, gate supply above its engage limit).
 /// Type: bit[1] (read-only)
 inline constexpr const char* kBoardReady = "unimoc.board.ready";
+
+/// Role of the drive firmware, fixed by the build: "drive" (wheel or servo
+/// drive), "ebike" (CONFIG_UNIMOC_EBIKE); later "generator" (Gramme).
+/// Type: string (read-only)
+inline constexpr const char* kDriveRole = "unimoc.drive.role";
 
 /// Bus-off events of the CAN interfaces since start.
 /// Type: natural32[1] (read-only)

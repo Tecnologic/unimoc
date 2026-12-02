@@ -13,7 +13,7 @@ live in RAM. What it does on the bus: [`docs/vdc_reference.md`](../../docs/vdc_r
 | Board | Build target | Status |
 |---|---|---|
 | **Zuse**: the VDC board, STM32H743VIT6 ([`docs/zuse_plan.md`](../../docs/zuse_plan.md)) | `unimoc_zuse` | Pin assignment as a devicetree (built by twister); schematic not drawn |
-| NUCLEO-H743ZI (`boards/nucleo_h743zi.*`) | `nucleo_h743zi` | Builds; only FDCAN1 is used |
+| NUCLEO-H743ZI (`boards/nucleo_h743zi.*`): the bench board until Zuse exists; flashed over its ST-LINK with `boards/nucleo_h743zi_openocd.cfg` | `nucleo_h743zi` | Builds; only FDCAN1 is used |
 | Simulation (`boards/native_sim_native_64.*`) | `native_sim/native/64` | ztests and the pycyphal integration test |
 
 Around Zuse: the display Gutenberg (WT32-SC01 Plus

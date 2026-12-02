@@ -47,6 +47,44 @@ constexpr uint8_t InductanceProgress(const P phase) noexcept {
   }
 }
 
+/// Progress of M5 in its phases [%].
+template <typename P>
+constexpr uint8_t HallProgress(const P phase) noexcept {
+  switch (phase) {
+    case P::kHallAlign:
+      return 5U;
+    case P::kHallForwardRunIn:
+      return 15U;
+    case P::kHallForward:
+      return 30U;
+    case P::kHallBackwardRunIn:
+      return 60U;
+    case P::kHallBackward:
+      return 70U;
+    default:
+      return 0U;
+  }
+}
+
+/// Progress of M4 in its phases [%].
+template <typename P>
+constexpr uint8_t TurnProgress(const P phase) noexcept {
+  switch (phase) {
+    case P::kTurnAlign:
+      return 5U;
+    case P::kTurnRampUp:
+      return 10U;
+    case P::kTurnRun:
+      return 20U;
+    case P::kTurnRampDown:
+      return 80U;
+    case P::kTurnHold:
+      return 90U;
+    default:
+      return 0U;
+  }
+}
+
 /// Progress of M3 in its phases [%].
 template <typename P>
 constexpr uint8_t FluxLinkageProgress(const P phase) noexcept {
@@ -79,6 +117,7 @@ void MotorIdentification::Configure(const settings::NvmSettings& settings) noexc
     return;
   }
   current_max_ = settings.motor_i_max;
+  pole_pairs_ = settings.pole_pairs;
   speed_limit_ = settings.motor_omega_max;
   resistance_prior_ = settings.stator_r;
   inductance_prior_ = Max(settings.l_d, settings.l_q);
@@ -88,7 +127,8 @@ StartResult MotorIdentification::Start(const uint8_t measurements) noexcept {
   if (IsActive()) {
     return StartResult::kRunning;
   }
-  const uint8_t kRequested = measurements & (kMeasureResistance | kMeasureInductance | kMeasureFluxLinkage);
+  const uint8_t kRequested = measurements & (kMeasureResistance | kMeasureInductance | kMeasureFluxLinkage |
+                                             kMeasureHall | kMeasureTurn);
   if (kRequested == 0U) {
     return StartResult::kNoMeasurement;
   }
@@ -130,6 +170,7 @@ void MotorIdentification::Finish(const Step step, const Fault fault) noexcept {
   slow_->ReleaseForcedAngle();
   slow_->CancelWindow();
   slow_->StopCoast();
+  slow_->StopHallSweep();
   step_ = step;
   fault_ = fault;
 }
@@ -191,7 +232,7 @@ void MotorIdentification::Next() noexcept {
         StartInductanceAxis(Step::kInductanceD);
         return;
       }
-      StartFluxLinkage();
+      StartShaftFree();
       return;
     case Step::kResistance:
       FinishResistance();
@@ -206,13 +247,18 @@ void MotorIdentification::Next() noexcept {
     case Step::kInductanceQ:
       FinishInductance();
       break;
+    case Step::kHall:
+    case Step::kTurn:
+      // The shaft is free already: the next step turns without a second confirmation.
+      StartShaftFreeStep(NextShaftFreeStep(step_));
+      return;
     case Step::kFluxLinkage:
       Finish(Step::kDone, Fault::kNone);
       return;
   }
-  // The standstill measurements ended: the coast-down needs the free shaft.
-  if ((requested_ & kMeasureFluxLinkage) != 0U) {
-    StartFluxLinkage();
+  // The standstill measurements ended: M5 and the coast-down need the free shaft.
+  if ((requested_ & (kMeasureFluxLinkage | kMeasureHall | kMeasureTurn)) != 0U) {
+    StartShaftFree();
     return;
   }
   Finish(Step::kDone, Fault::kNone);
@@ -333,8 +379,40 @@ void MotorIdentification::FinishInductance() noexcept {
 
 // ----- M3 --------------------------------------------------------------------
 
-void MotorIdentification::StartFluxLinkage() noexcept {
-  step_ = Step::kFluxLinkage;
+Step MotorIdentification::NextShaftFreeStep(const Step done) const noexcept {
+  // M5, then M4, then M3 (the fast one last).
+  if (done == Step::kIdle && (requested_ & kMeasureHall) != 0U) {
+    return Step::kHall;
+  }
+  if ((done == Step::kIdle || done == Step::kHall) && (requested_ & kMeasureTurn) != 0U) {
+    return Step::kTurn;
+  }
+  if ((requested_ & kMeasureFluxLinkage) != 0U) {
+    return Step::kFluxLinkage;
+  }
+  return Step::kDone;
+}
+
+void MotorIdentification::StartShaftFreeStep(const Step step) noexcept {
+  switch (step) {
+    case Step::kHall:
+      StartHall();
+      return;
+    case Step::kTurn:
+      StartTurn();
+      return;
+    case Step::kFluxLinkage:
+      StartFluxSpin();
+      return;
+    default:
+      Finish(Step::kDone, Fault::kNone);
+      return;
+  }
+}
+
+void MotorIdentification::StartShaftFree() noexcept {
+  // One confirmation for every step that turns the shaft: M5, M4, M3.
+  step_ = NextShaftFreeStep(Step::kIdle);
   point_ = 0U;
   phase_ = Phase::kWaitShaftFree;
   // The outputs stay on at zero current until the operator confirms the free shaft.
@@ -343,16 +421,22 @@ void MotorIdentification::StartFluxLinkage() noexcept {
 }
 
 ConfirmResult MotorIdentification::Confirm(const bool shaft_free) noexcept {
-  if (!IsActive() || step_ != Step::kFluxLinkage || phase_ != Phase::kWaitShaftFree) {
+  if (!IsActive() || phase_ != Phase::kWaitShaftFree) {
     return ConfirmResult::kNotWaiting;
   }
   if (!shaft_free) {
     return ConfirmResult::kWrongConfirmation;
   }
+  StartShaftFreeStep(step_);
+  return ConfirmResult::kAccepted;
+}
+
+void MotorIdentification::StartFluxSpin() noexcept {
+  step_ = Step::kFluxLinkage;
+  point_ = 0U;
   DriveSpin(Angle{}, AngularAcceleration{});
   phase_ = Phase::kAlign;
   slow_->RequestWindow(kAlignCycles);
-  return ConfirmResult::kAccepted;
 }
 
 void MotorIdentification::DriveSpin(const Angle angle, const AngularAcceleration acceleration) noexcept {
@@ -363,15 +447,19 @@ void MotorIdentification::DriveSpin(const Angle angle, const AngularAcceleration
   slow_->SetForcedAngle(angle, AngularVelocity{}, acceleration);
 }
 
+void MotorIdentification::FinishLostEnable() noexcept {
+  Fault fault = Fault::kEnableLost;
+  if (isr_->state.overcurrent_tripped) {
+    fault = Fault::kOvercurrent;
+  } else if (isr_->Tripped()) {
+    fault = Fault::kTrip;
+  }
+  Finish(Step::kFault, fault);
+}
+
 void MotorIdentification::RunFluxLinkage() noexcept {
   if (phase_ != Phase::kCoast && hardware::kPowerStage.GetState() != hardware::PowerStageState::kEnabled) {
-    Fault fault = Fault::kEnableLost;
-    if (isr_->state.overcurrent_tripped) {
-      fault = Fault::kOvercurrent;
-    } else if (isr_->Tripped()) {
-      fault = Fault::kTrip;
-    }
-    Finish(Step::kFault, fault);
+    FinishLostEnable();
     return;
   }
   IdentificationWindowResult window{};
@@ -474,6 +562,178 @@ void MotorIdentification::FinishFluxLinkage() noexcept {
   Next();
 }
 
+// ----- M5 --------------------------------------------------------------------
+
+uint32_t MotorIdentification::HallCycles(const Time duration) const noexcept {
+  const Time kCycle = isr_->state.dt_slow;
+  if (!(kCycle > Time{})) {
+    return kMinSettleCycles;
+  }
+  // A count of control cycles; at least one, a window of none never ends.
+  return std::max(1U, static_cast<uint32_t>((duration / kCycle).Value()));
+}
+
+AngularVelocity MotorIdentification::HallSpeed() noexcept {
+  return 2.0F * std::numbers::pi_v<float> * kHallRevolutionsPerSecond * 1.0_rad_per_s;
+}
+
+void MotorIdentification::DriveHall(const Angle angle,
+                                    const AngularVelocity speed,
+                                    const AngularAcceleration acceleration) noexcept {
+  IdentificationDrive drive{};
+  // The d current pulls the magnet axis onto the forced angle.
+  drive.current_ref = system::Rotor<Current>{current_max_ * kHallCurrent, Current{}};
+  drive.dead_time_compensation = true;
+  isr_->SetIdentificationDrive(drive);
+  slow_->SetForcedAngle(angle, speed, acceleration);
+}
+
+bool MotorIdentification::SettleHallRamp() noexcept {
+  if (point_ != 0U) {
+    return false;  // the speed has settled
+  }
+  // The ramp ended: hold the speed it reached and let the rotor settle.
+  slow_->HoldForcedSpeed();
+  point_ = 1U;
+  slow_->RequestWindow(HallCycles(1.0_s * kHallSettleSeconds));
+  return true;
+}
+
+void MotorIdentification::StartHall() noexcept {
+  step_ = Step::kHall;
+  point_ = 0U;
+  DriveHall(Angle{}, AngularVelocity{}, AngularAcceleration{});
+  phase_ = Phase::kHallAlign;
+  slow_->RequestWindow(kAlignCycles);
+}
+
+void MotorIdentification::RunHall() noexcept {
+  if (hardware::kPowerStage.GetState() != hardware::PowerStageState::kEnabled) {
+    FinishLostEnable();
+    return;
+  }
+  IdentificationWindowResult window{};
+  if (phase_ == Phase::kWaitShaftFree || !slow_->TakeWindow(window)) {
+    return;
+  }
+  switch (phase_) {
+    case Phase::kHallAlign:
+      // A ramp, not a step: a step of the speed leaves the rotor swinging about the field.
+      DriveHall(Angle{}, AngularVelocity{}, HallSpeed() / (1.0_s * kHallRampSeconds));
+      phase_ = Phase::kHallForwardRunIn;
+      point_ = 0U;
+      slow_->RequestWindow(HallCycles(1.0_s * kHallRampSeconds));
+      return;
+    case Phase::kHallForwardRunIn:
+      if (SettleHallRamp()) {
+        return;
+      }
+      hall_generation_ = slow_->StartHallSweep();
+      phase_ = Phase::kHallForward;
+      slow_->RequestWindow(HallCycles(1.0_s * (kHallRevolutions / kHallRevolutionsPerSecond)));
+      return;
+    case Phase::kHallForward:
+      slow_->SetHallSweepRecording(false);
+      DriveHall(slow_->ForcedAngleNow(), HallSpeed(), (-2.0F * HallSpeed()) / (1.0_s * kHallRampSeconds));
+      phase_ = Phase::kHallBackwardRunIn;
+      point_ = 0U;
+      slow_->RequestWindow(HallCycles(1.0_s * kHallRampSeconds));
+      return;
+    case Phase::kHallBackwardRunIn:
+      if (SettleHallRamp()) {
+        return;
+      }
+      slow_->SetHallSweepRecording(true);
+      phase_ = Phase::kHallBackward;
+      slow_->RequestWindow(HallCycles(1.0_s * (kHallRevolutions / kHallRevolutionsPerSecond)));
+      return;
+    case Phase::kHallBackward:
+      slow_->StopHallSweep();
+      FinishHall();
+      return;
+    default:
+      return;
+  }
+}
+
+void MotorIdentification::FinishHall() noexcept {
+  const current_control::SlowUpdate::HallSweepStatus kSweep = slow_->GetHallSweep();
+  const HallSweep::Result kResult =
+      kSweep.generation == hall_generation_ ? kSweep.sweep.GetResult() : HallSweep::Result{};
+  results_.hall_measured = kResult.edges + kResult.wrong_order > 0U;
+  results_.hall_valid = kResult.valid;
+  results_.hall_map = kResult.map;
+  results_.hall_offset = kResult.offset;
+  results_.hall_lag = kResult.lag;
+  results_.hall_deviation = kResult.deviation;
+  results_.hall_edges = kResult.edges;
+  if (kResult.valid) {
+    passed_ |= Bit(Step::kHall);
+  } else {
+    failed_ |= Bit(Step::kHall);  // no Hall sensors, a missing edge, a broken line or a stalled rotor
+  }
+  Next();
+}
+
+// ----- M4 --------------------------------------------------------------------
+
+void MotorIdentification::StartTurn() noexcept {
+  step_ = Step::kTurn;
+  point_ = 0U;
+  results_.turn_done = false;
+  results_.turn_pole_pairs = pole_pairs_;
+  DriveHall(Angle{}, AngularVelocity{}, AngularAcceleration{});
+  phase_ = Phase::kTurnAlign;
+  slow_->RequestWindow(kAlignCycles);
+}
+
+void MotorIdentification::RunTurn() noexcept {
+  if (hardware::kPowerStage.GetState() != hardware::PowerStageState::kEnabled) {
+    FinishLostEnable();
+    return;
+  }
+  IdentificationWindowResult window{};
+  if (phase_ == Phase::kWaitShaftFree || !slow_->TakeWindow(window)) {
+    return;
+  }
+  // Ramps of kHallRampSeconds up and down turn one electrical revolution together
+  // (2 revolutions per second for 0.5 s at half the speed on average); the rest runs at the speed.
+  const float kRampRevolutions = kHallRevolutionsPerSecond * kHallRampSeconds;
+  const float kRunRevolutions = std::max(0.0F, static_cast<float>(pole_pairs_) - kRampRevolutions);
+  const AngularAcceleration kAcceleration = HallSpeed() / (1.0_s * kHallRampSeconds);
+  switch (phase_) {
+    case Phase::kTurnAlign:
+      DriveHall(Angle{}, AngularVelocity{}, kAcceleration);
+      phase_ = Phase::kTurnRampUp;
+      slow_->RequestWindow(HallCycles(1.0_s * kHallRampSeconds));
+      return;
+    case Phase::kTurnRampUp:
+      slow_->HoldForcedSpeed();
+      phase_ = Phase::kTurnRun;
+      slow_->RequestWindow(HallCycles(1.0_s * (kRunRevolutions / kHallRevolutionsPerSecond)));
+      return;
+    case Phase::kTurnRun:
+      DriveHall(slow_->ForcedAngleNow(), HallSpeed(), -kAcceleration);
+      phase_ = Phase::kTurnRampDown;
+      slow_->RequestWindow(HallCycles(1.0_s * kHallRampSeconds));
+      return;
+    case Phase::kTurnRampDown:
+      // A whole number of electrical revolutions: the field stands at angle 0 again.
+      DriveHall(Angle{}, AngularVelocity{}, AngularAcceleration{});
+      point_ = pole_pairs_;
+      phase_ = Phase::kTurnHold;
+      slow_->RequestWindow(kTurnHoldCycles);
+      return;
+    case Phase::kTurnHold:
+      results_.turn_done = true;
+      passed_ |= Bit(Step::kTurn);
+      Next();
+      return;
+    default:
+      return;
+  }
+}
+
 // ----- the run ---------------------------------------------------------------
 
 void MotorIdentification::RunOnce() noexcept {
@@ -484,14 +744,16 @@ void MotorIdentification::RunOnce() noexcept {
     RunFluxLinkage();
     return;
   }
+  if (step_ == Step::kHall) {
+    RunHall();
+    return;
+  }
+  if (step_ == Step::kTurn) {
+    RunTurn();
+    return;
+  }
   if (hardware::kPowerStage.GetState() != hardware::PowerStageState::kEnabled) {
-    Fault fault = Fault::kEnableLost;
-    if (isr_->state.overcurrent_tripped) {
-      fault = Fault::kOvercurrent;
-    } else if (isr_->Tripped()) {
-      fault = Fault::kTrip;
-    }
-    Finish(Step::kFault, fault);
+    FinishLostEnable();
     return;
   }
   IdentificationWindowResult window{};
@@ -539,6 +801,18 @@ Status MotorIdentification::GetStatus() const noexcept {
     const current_control::SlowUpdate::CoastStatus kCoast = slow_->GetCoast();
     if (phase_ == Phase::kCoast && kCoast.generation == coast_generation_) {
       status.counter = kCoast.result.periods;
+    }
+  } else if (step_ == Step::kTurn) {
+    status.needs_shaft_free = phase_ == Phase::kWaitShaftFree;
+    status.progress = TurnProgress(phase_);
+  } else if (step_ == Step::kHall) {
+    status.needs_shaft_free = phase_ == Phase::kWaitShaftFree;
+    status.progress = HallProgress(phase_);
+    const current_control::SlowUpdate::HallSweepStatus kSweep = slow_->GetHallSweep();
+    if (kSweep.generation == hall_generation_ &&
+        (phase_ == Phase::kHallForward || phase_ == Phase::kHallBackwardRunIn ||
+         phase_ == Phase::kHallBackward)) {
+      status.counter = kSweep.sweep.GetResult().edges;
     }
   } else if (step_ == Step::kDone) {
     status.progress = 100U;

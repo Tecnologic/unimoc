@@ -19,9 +19,10 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
 - **Zephyr is the primary OS.** Logging (RTT on Jacobi), the Cyphal node,
   settings storage, startup sequencing, and all other high-level code run in
   Zephyr threads. USB and the shell are not used (USB returns for DFU).
-  The same drive application runs on the Jacobi drive, the NUCLEO-H743ZI and on
-  `native_sim` for host simulation; the VDC application (`apps/vdc/`) runs on
-  the NUCLEO-H743ZI and on `native_sim` and has no zero-latency context.
+  The same drive application runs on the Jacobi drive and on `native_sim`
+  for host simulation; the VDC application (`apps/vdc/`) runs on the
+  NUCLEO-H743ZI (the bench board of Zuse) and on `native_sim` and has no
+  zero-latency context.
 - **Only the FOC hot path runs in zero-latency IRQs.** The hot path is the
   sample ISR (ADC end of injected sequence, once per half PWM period: raw
   overcurrent and overvoltage check) and the control step it runs every
@@ -86,15 +87,14 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
   all: `scripts/release_version.py` writes every `apps/*/VERSION`.
 - `boards/unimoc/jacobi/` is the Jacobi board definition (board
   `unimoc_jacobi`, STM32H743VIT6, the H7 redesign of the hardware_4850 logic
-  board, `docs/drive4850_h7_plan.md`). `unimoc_jacobi.dts` (node `foc0`)
+  board, `docs/jacobi_plan.md`). `unimoc_jacobi.dts` (node `foc0`)
   holds the pinout, timers, ADC trigger, dead time, and sample times.
   `boards/unimoc/zuse/` (`unimoc_zuse`, the VDC board, STM32H743VIT6) and
   `boards/unimoc/drais/` (`unimoc_drais`, the pedal unit, STM32G473CBT6) hold
   the pin assignment of boards not drawn yet (`docs/zuse_plan.md`); their
   schematics live in `unimoc_zuse` and `unimoc_drais` and follow them.
 - `hardware/zephyr_stm32h7/` is the STM32H7 platform (node `foc0`, compatible
-  `unimoc,foc-stm32h7`) of Jacobi, brought up first on a NUCLEO-H743ZI
-  (`apps/drive/boards/nucleo_h743zi.overlay`). Its hot path runs from ITCM:
+  `unimoc,foc-stm32h7`) of Jacobi. Its hot path runs from ITCM:
   `hot_path_itcm.ld` names the functions by mangled name, so check it when
   renaming or adding a hot-path function (call-graph check,
   `docs/hotpath_plan.md` section 8).
@@ -171,7 +171,6 @@ These two are the standard validation and exactly what CI
 west twister -T unimoc/tests/lib/motor_control -p native_sim/native/64
 west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/sim   # host simulation
 west build -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/build/jacobi         # Jacobi drive
-west build -b nucleo_h743zi unimoc/apps/drive -d unimoc/apps/drive/build/h743           # STM32H7 bring-up
 west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim       # VDC simulation
 west build -b nucleo_h743zi unimoc/apps/vdc -d unimoc/apps/vdc/build/h743             # VDC on the NUCLEO-H743ZI
 ```

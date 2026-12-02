@@ -151,8 +151,9 @@ template <unit::UnitLike U>
          unit::IsFinite(settings.dc_link_undervoltage_derate_start) &&
          unit::IsFinite(settings.dc_link_cutoff) && unit::IsFinite(settings.cart_timeout) &&
          unit::IsFinite(settings.cart_status_rate) && unit::IsFinite(settings.cart_torque_ramp) &&
-         unit::IsFinite(settings.cart_limp_home_torque) && unit::IsFinite(settings.cart_standstill_speed) &&
-         unit::IsFinite(settings.cart_battery_share) && IsFiniteEbike(settings) && IsFiniteThermal(settings);
+         unit::IsFinite(settings.cart_limp_home_torque) && unit::IsFinite(settings.cart_stop_torque) &&
+         unit::IsFinite(settings.cart_standstill_speed) && unit::IsFinite(settings.cart_battery_share) &&
+         IsFiniteEbike(settings) && IsFiniteThermal(settings);
 }
 
 [[nodiscard]] inline bool IsValidEnumValues(const NvmSettings& settings) noexcept {
@@ -169,8 +170,8 @@ template <unit::UnitLike U>
       std::find(kControlDividers.begin(), kControlDividers.end(), settings.control_divider) !=
           kControlDividers.end();
   return kValidMotorType && kValidDivider && kValidControlMode && kValidPwmFrequency &&
-         settings.excitation_mode <= 1U && settings.hall_enable <= 1U && settings.cart_wheel <= 3U &&
-         settings.cart_reversed <= 1U;
+         settings.excitation_mode <= 1U && settings.hall_enable <= 1U && settings.hall_map <= 5U &&
+         settings.cart_wheel <= 3U && settings.cart_reversed <= 1U;
 }
 
 [[nodiscard]] inline bool IsValidProfile(const SettingsProfile& profile) noexcept {
@@ -410,6 +411,7 @@ template <std::size_t kCount>
       settings.cart_status_rate > kMaxTelemetryRate ||
       settings.cart_torque_ramp <= ZeroOf(settings.cart_torque_ramp) ||
       settings.cart_limp_home_torque < ZeroOf(settings.cart_limp_home_torque) ||
+      settings.cart_stop_torque < ZeroOf(settings.cart_stop_torque) ||
       settings.cart_standstill_speed < ZeroOf(settings.cart_standstill_speed) ||
       !kIsRatio(settings.cart_battery_share)) {
     return SettingsStatus::kOutOfRange;

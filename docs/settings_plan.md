@@ -1,7 +1,7 @@
 # Settings Persistence: Per-Register Keys on Zephyr Settings
 
-> **Status:** implemented; runs on `native_sim` and on the NUCLEO-H743ZI
-> (save, reload and factory reset over Cyphal). Open on the board: see
+> **Status:** implemented; runs on `native_sim` and ran on the drive bench
+> (NUCLEO-H743ZI: save, reload and factory reset over Cyphal). Open on the board: see
 > "Not verified on hardware".
 
 ## Goal
@@ -96,7 +96,7 @@ Cyphal register service / shell / startup FSM                 (threads)
 ## Not verified on hardware
 
 - ZMS on the STM32H743 flash (128 KB sectors, 32 byte write blocks): save,
-  reload and factory reset run on the NUCLEO-H743ZI; the erase time, the
+  reload and factory reset ran on the drive bench (NUCLEO-H743ZI); the erase time, the
   garbage collection and the recovery after a power loss during a write are
   not checked. The settings partition takes two sectors in bank 2, the image
   runs from bank 1 (`dts/unimoc/stm32h743_flash_layout.dtsi`).

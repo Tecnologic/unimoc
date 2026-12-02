@@ -208,7 +208,18 @@ system::ThreePhase<T> LowPass(const system::ThreePhase<T>& state,
           state.c + ((input.c - state.c) * kWeight)};
 }
 
-uint8_t MeasuredHallCode() noexcept { return g_hall_override.value_or(g_plant.Output().hall.code); }
+bool g_hall_swapped = false;  // fault injection: Hall B and C swapped
+
+uint8_t MeasuredHallCode() noexcept {
+  const uint8_t kCode = g_hall_override.value_or(g_plant.Output().hall.code);
+  if (!g_hall_swapped) {
+    return kCode;
+  }
+  const auto kHallB = static_cast<uint8_t>((kCode >> 1U) & 1U);
+  const auto kHallC = static_cast<uint8_t>((kCode >> 2U) & 1U);
+  return static_cast<uint8_t>((kCode & 1U) | static_cast<uint8_t>(kHallC << 1U) |
+                              static_cast<uint8_t>(kHallB << 2U));
+}
 
 /// Queues the Hall code when it changed; @p time_ns is the end of the half period just simulated.
 void CaptureHall(const uint64_t time_ns) noexcept {
@@ -507,6 +518,12 @@ void ClearHallCodeOverride() noexcept {
   irq_unlock(kIrqKey);
 }
 
+void SetHallLinesSwapped(const bool swapped) noexcept {
+  const unsigned int kIrqKey = irq_lock();
+  g_hall_swapped = swapped;
+  irq_unlock(kIrqKey);
+}
+
 ::unimoc::sim::MotorSimulation& Plant() noexcept { return g_plant; }
 
 const PlantTrace& PlantTraceSignals() noexcept { return g_plant_trace; }
@@ -543,6 +560,7 @@ void Reset() noexcept {
   const unsigned int kIrqKey = irq_lock();
   g_plant.Reset();
   g_current_override = false;
+  g_hall_swapped = false;
   g_power_stage.enabled = false;
   g_power_stage.fault = !g_power_stage.external_enable;
   ResetCycleState();

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Wraps a firmware binary into a UNIMOC update image (lib/cyphal/firmware_image.hpp).
 
-    make_firmware_image.py --board nucleo_h743zi --vcs 0123abcd build/drive/zephyr/zephyr.signed.bin image.bin
+    make_firmware_image.py --board unimoc_jacobi --vcs 0123abcd build/drive/zephyr/zephyr.signed.bin image.bin
 
 The payload of an STM32H7 image is the MCUboot image (`zephyr.signed.bin` of the sysbuild);
 the software version is read from its header unless --version is given. The
@@ -49,7 +49,7 @@ def make_image(payload: bytes, board: str, major: int, minor: int, vcs: int) -> 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--board", required=True, help="unimoc_jacobi, nucleo_h743zi or native_sim")
+    parser.add_argument("--board", required=True, help="unimoc_jacobi or native_sim")
     parser.add_argument("--version", help="software MAJOR.MINOR (default: from the MCUboot header, else 0.0)")
     parser.add_argument("--vcs", default="0", help="VCS revision in hex")
     parser.add_argument("payload", type=Path)

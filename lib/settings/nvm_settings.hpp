@@ -336,6 +336,10 @@ struct NvmSettings {
   /// Register: `unimoc.observer.hall.offset`
   unit::Angle hall_offset{0.0_rad};
 
+  /// Order of the Hall inputs (observer::MapHallCode()): 0 as wired, 1 B and C swapped, 2..5 the others.
+  /// Register: `unimoc.observer.hall.map`
+  uint8_t hall_map{0U};
+
   /// Measurement noise of a Hall edge [rad²] (alignment and capture jitter).
   /// Register: `unimoc.observer.hall.R_edge`
   unit::AngleVariance hall_r_edge{3e-3_rad2};
@@ -755,6 +759,10 @@ struct NvmSettings {
   /// Register: `unimoc.cart.limp_home_torque`
   unit::Torque cart_limp_home_torque{5.0_Nm};
 
+  /// Braking wheel torque when the VDC and the pedals are lost; 0 lets the cart coast.
+  /// Register: `unimoc.cart.stop_torque`
+  unit::Torque cart_stop_torque{2.5_Nm};
+
   /// Wheel speed below which the cart stands still.
   /// Register: `unimoc.cart.standstill_speed`
   unit::AngularVelocity cart_standstill_speed{1.0_rad_per_s};
@@ -857,7 +865,7 @@ struct NvmSettings {
   /// Register: `unimoc.ebike.torque_offset`
   unit::Torque ebike_torque_offset;
 
-  // Accelerator and brake lever of the board (docs/drive4850_h7_plan.md, section 3): a local torque
+  // Accelerator and brake lever of the board (docs/jacobi_plan.md, section 3): a local torque
   // setpoint for drives without the e-bike.
 
   /// 0 off, 1 accelerator (throttle), 2 accelerator and brake lever. Ignored in the e-bike build and on a
