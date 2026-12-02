@@ -65,13 +65,13 @@ documentation.
 | The mechanics of the cart | [`docs/cart_mechanics_plan.md`](docs/cart_mechanics_plan.md) |
 | The drive's functions (motor types, limits, positioning, settings) | [`docs/drive_reference.md`](docs/drive_reference.md) |
 | The bus interface, registers, commands, traces, the simulation over Cyphal | [`docs/cyphal_interface.md`](docs/cyphal_interface.md) |
-| The VDC (vehicle node) on the bus, the e-bike | [`docs/vdc_reference.md`](docs/vdc_reference.md) |
+| The vehicle node (VDC) on the bus, the pedal generator, the e-bike | [`docs/vdc_reference.md`](docs/vdc_reference.md) |
 | Commissioning and motor identification | [`docs/bring_up_guide.md`](docs/bring_up_guide.md) |
 | Build, flash, bootloader, tests, interrupts | [`docs/zephyr_workflow.md`](docs/zephyr_workflow.md) |
 | The hot path | [`docs/hotpath_plan.md`](docs/hotpath_plan.md) |
 | Jacobi and the STM32H7 platform | [`docs/jacobi_plan.md`](docs/jacobi_plan.md) |
 | Settings and storage | [`docs/settings_plan.md`](docs/settings_plan.md) |
-| Motor identification, motor temperature, e-bike | [`docs/motor_identification_plan.md`](docs/motor_identification_plan.md), [`docs/motor_thermal_plan.md`](docs/motor_thermal_plan.md), [`docs/ebike_plan.md`](docs/ebike_plan.md) |
+| Motor identification, motor temperature | [`docs/motor_identification_plan.md`](docs/motor_identification_plan.md), [`docs/motor_thermal_plan.md`](docs/motor_thermal_plan.md) |
 | Traces, simulation, operator GUI | [`docs/cymon_integration_plan.md`](docs/cymon_integration_plan.md), [`docs/software_in_loop_plan.md`](docs/software_in_loop_plan.md), [`docs/gui_plan.md`](docs/gui_plan.md) |
 | Releases | [`docs/release_plan.md`](docs/release_plan.md) |
 | Vocabulary | [`CONTEXT.md`](CONTEXT.md) |

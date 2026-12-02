@@ -528,8 +528,10 @@ pedals. It is a plain drive on the bus, with the firmware of every other
 drive: the VDC (Zuse) runs it as a generator, as it runs the wheel drives
 as motors. The generator logic sits in the vehicle (`apps/vehicle/`), the
 protections that must hold without the bus stay in the drive. The same
-split serves a chainless bicycle: a generator drive at the cranks, a wheel
-drive at the hub and the VDC between them.
+split makes an e-bike: a chainless bicycle is a vehicle with a generator
+drive at the cranks, one wheel drive at the hub and the VDC between them,
+no role and no build variant ([`vdc_reference.md`](vdc_reference.md),
+"Pedal generator and e-bike").
 
 - **Self-start:** with no battery the switched-off bridge rectifies the
   back-EMF through the body diodes. From about 10 V on the DC link the
@@ -538,12 +540,14 @@ drive at the hub and the VDC between them.
   (hoverboard motor about 36 V line-to-line peak at 350 rpm, so about 4 to
   5:1 for 60 to 90 rpm); firmware cannot stop the body diodes.
 - **Engage by the VDC:** the VDC engages the generator through its
-  readiness while the cranks turn (its wheel speed in the drive status)
-  and commands its braking torque on its torque setpoint subject; the
-  wheel command stays for the wheels. Until the VDC is up the generator
-  stays disengaged and the body diodes charge the DC link.
-- **Braking torque = the smaller of** the rider law of the VDC (torque over
-  cadence, the pedal feel) and the **DC-link limit of the drive**: its
+  readiness with the wheel drives and commands its braking torque on its
+  torque setpoint subject (subject 114); the wheel command stays for the
+  wheels. Until the VDC is up the generator stays disengaged and the body
+  diodes charge the DC link.
+- **Braking torque = the smaller of** the rider law of the VDC (a pedal
+  resistance: torque proportional to the generator speed, so the pedal
+  power rises with the square of the cadence) and the **DC-link limit of
+  the drive**: its
   regenerative derating (`unimoc.drive.battery.regen_derate_voltage` and
   `trip_voltage`, `DcLinkLimit`) set above the derate band of 7.2.1
   (proposal 38 V) acts as the voltage loop, every control cycle and
@@ -562,9 +566,11 @@ drive at the hub and the VDC between them.
   with the contactor open).
 - **Status:** the drive status of the generator (`unimoc.cart.DriveStatus`:
   speed, torque estimate, DC-link voltage and current, `regen_derated`
-  while the DC-link limit cuts its torque). The VDC derives the pedal power
-  and cadence from it and sets "no battery" while the generator is derated
-  by its DC-link limit or the BMS reports the contactor open.
+  while the DC-link limit cuts its torque). The VDC measures the pedal
+  power from it (torque estimate times speed) and adds a share of it to the
+  torque request of the wheels (the assist); it is to set "no battery"
+  while the generator is derated by its DC-link limit or the BMS reports
+  the contactor open.
 
 #### 7.2.4 No battery
 
@@ -604,7 +610,7 @@ drive at the hub and the VDC between them.
 |---|---|---|
 | Undervoltage derating of the drive current | Each drive (`DcLinkLimit`) | Milliseconds; must work without bus, VDC and BMS |
 | DC-link limit (regenerative derating) and short-circuit clamp of the generator | Generator drive (Gramme) | Same, and it must hold before the VDC is up |
-| Rider law and engagement of the generator | VDC (`lib/vehicle/`) | The pedal feel is vehicle logic, as the e-bike assist |
+| Rider law, engagement and assist of the generator | VDC (`lib/vehicle/`) | The pedal feel and the assist are vehicle logic |
 | Charge limit 0 without battery | Drives, from the battery status the VDC publishes without a BMS | The drives take their limits from one status |
 | Detect empty and no battery, power budget, speed limit, display | VDC (`lib/vehicle/`) | System state, not time-critical |
 | Discharge limit over state of charge, contactor kept closed when empty | BMS | Knows the cells |
@@ -657,7 +663,7 @@ wheel drives needs the multi-node coordinator
 |---|---|---|
 | FOC core | `lib/motor_control`, `src/current_control` | Unchanged, shared by all UNIMOC drives |
 | Drive application | `apps/drive/` (Jacobi; also the pedal generator Gramme) | Torque mode with regenerative braking, wheel speed, DC-link limits, limp-home mode, Cyphal node |
-| VDC application | `apps/vehicle/` (Zuse) with `lib/vehicle/` | Torque distribution, vehicle state estimation, lights, display link, logging; the e-bike (assist, crank sensor, display) and the generator's rider law |
+| Vehicle application | `apps/vehicle/` (Zuse) with `lib/vehicle/` | Torque distribution, vehicle state estimation, lights, display link, logging; the pedal generator (rider law, assist): an e-bike is a vehicle with one wheel drive and a generator |
 | Pedal application | planned (Drais, STM32G473CBT6) | Pedal sensors, range check, publishing; Cyphal update staged in RAM |
 | Display application | planned (Gutenberg, WT32-SC01 Plus, ESP32-S3) | LVGL screens, Cyphal/serial node on RS-485 to the VDC |
 | BMS application | planned (Volta) with `lib/battery/` | Cell monitoring, contactor and precharge, state of charge, current limits, brake chopper |

@@ -648,8 +648,8 @@ The applications keep their names; the board code names
 
 | Application | Node (registers) | Boards |
 |---|---|---|
-| `apps/drive/` | drive: the wheels, the pedal generator Gramme and the motor of an e-bike, all run by the vehicle | Jacobi (`unimoc_jacobi`), `native_sim`; later Barlow, Dolivo |
-| `apps/vehicle/` | vehicle (`unimoc.vehicle.*`): the VDC of the cart; the e-bike as a build variant | Zuse (planned, STM32H743VIT6), NUCLEO-H743ZI (bench board until Zuse exists), `native_sim` |
+| `apps/drive/` | drive: the wheels and the pedal generator Gramme, run by the vehicle | Jacobi (`unimoc_jacobi`), `native_sim`; later Barlow, Dolivo |
+| `apps/vehicle/` | vehicle (`unimoc.vehicle.*`): the VDC of the cart or of an e-bike (settings, not a variant) | Zuse (planned, STM32H743VIT6), NUCLEO-H743ZI (bench board until Zuse exists), `native_sim` |
 | planned | throttle (`unimoc.throttle.*`): the pedal unit | Drais (STM32G473CBT6) |
 | planned | Display | Gutenberg (WT32-SC01 Plus) |
 | planned | battery (`unimoc.battery.*`): the BMS controller | Volta |

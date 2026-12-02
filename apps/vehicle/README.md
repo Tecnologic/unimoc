@@ -1,14 +1,15 @@
-# VDC application
+# Vehicle application
 
-The vehicle dynamics controller, the vehicle node: the central node of the
-cart. It arms the wheel drives, collects their status and sends the wheel
-command at 250 Hz.
+The vehicle dynamics controller (VDC), the vehicle node: the central node of
+a cart or an e-bike. It arms the wheel drives and the pedal generator,
+collects their status and sends the wheel command at 250 Hz.
 It has no hot path; the Cyphal node runs in a Zephyr thread
 (`hardware/zephyr_common/vdc_runtime.cpp`, `src/vdc/`, `lib/vehicle/`).
 
-The torque request comes from the pedal state and the gear, or in the
-e-bike build (`CONFIG_UNIMOC_EBIKE=y`) from the crank sensor and the display;
-the registers (`unimoc.vehicle.*`) live in RAM. What it does on the bus: [`docs/vdc_reference.md`](../../docs/vdc_reference.md).
+The torque request comes from the pedal state and the gear and from the
+pedal power of the generator; which wheels have a drive and whether there
+is a generator are settings, so an e-bike is the same application. The
+registers (`unimoc.vehicle.*`) live in RAM. What it does on the bus: [`docs/vdc_reference.md`](../../docs/vdc_reference.md).
 
 ## Boards
 

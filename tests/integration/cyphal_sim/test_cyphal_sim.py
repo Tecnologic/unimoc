@@ -94,7 +94,7 @@ def test_heartbeat_and_get_info(sim: SimClient):
     assert info.protocol_version.major == 1
     assert info.name.tobytes().decode() == "unimoc"
     assert info.software_vcs_revision_id != 0  # git hash of the build
-    # Disabled, nothing latched, no local control (the pytest build has no e-bike).
+    # Disabled, nothing latched, no local control.
     assert heartbeat.vendor_specific_status_code == 0
     assert heartbeat.health.value == 0  # NOMINAL
 

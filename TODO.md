@@ -34,9 +34,8 @@ In this order:
    plug-and-play), the firmware update over Cyphal, the VDC in
    `build-firmware.yml` (NUCLEO-H743ZI and `native_sim`) with a release
    artifact, the register description (`--describe-registers`) and a
-   `.type` register per port (`docs/gui_plan.md`, "Open" 4), storing the
-   learned torque offset of the e-bike (`EbikeControl::OffsetToStore()`).
-   Today the VDC loses its settings at every restart.
+   `.type` register per port (`docs/gui_plan.md`, "Open" 4). Today the VDC
+   loses its settings at every restart.
 4. **Current PI gains** per motor at the bandwidth of the running timing
    (kp = L · ω_c, ω_c = (π / 6) / T_d; `docs/hotpath_plan.md` section 3); the
    hoverboard default is still 2000 rad/s. Derive them from L, R and the
@@ -68,17 +67,16 @@ In this order:
     speed limit and the torque request, regen off without a battery, the
     drives' charge limit 0 on "no battery"; then the no-battery scenario on
     the coordinator.
-11. **Pedal generator Gramme** (system plan section 7.2.3): a plain drive
-    that the VDC runs as a generator. In the VDC: the generator's node-ID,
-    its engagement while the cranks turn and its braking torque from the
-    rider law on its torque setpoint subject (`lib/vehicle/`), pedal power
-    and cadence from its drive status, "no battery" and the battery status
-    the VDC publishes without a BMS. In the drive: the low-side short above
-    the clamp voltage instead of a trip (a setting), charging with the
-    contactor open; the regenerative derating is the DC-link voltage loop.
-    Sim: a DC-link load (`unimoc.sim.dc_link_load`), the pedals as
-    `unimoc.sim.imposed_speed`; then the chainless bicycle (the e-bike build
-    with the generator) on the coordinator.
+11. **Pedal generator Gramme, the rest** (system plan section 7.2.3; the
+    VDC commands it and adds the assist, `docs/vdc_reference.md`). In the
+    VDC: "no battery" and the battery status it publishes without a BMS, a
+    speed limit of the assist, a ramp of the generator torque at the
+    engage. In the drive: the low-side short above the clamp voltage
+    instead of a trip (a setting), charging with the contactor open; the
+    regenerative derating is the DC-link voltage loop. Sim: a DC-link load
+    (`unimoc.sim.dc_link_load`), the pedals as `unimoc.sim.imposed_speed`;
+    then the e-bike (one wheel drive, the generator, the VDC) on the
+    coordinator. On the bench: the pedal resistance and the assist ratio.
 
 ## On the board
 
@@ -193,9 +191,9 @@ In the order of the bench:
   gear buttons once they are on the bus.
 - **cypilot** follows a UNIMOC release with the commissioning status, the
   homing state, `DriveStatus.0.3`, the VDC gears, the vehicle registers
-  `unimoc.vehicle.*` with the e-bike under `unimoc.vehicle.ebike.*` and the
-  role `unimoc.vehicle.role` (the drive has no `unimoc.drive.role`)
-  (`DEFAULT_UNIMOC_REF`).
+  `unimoc.vehicle.*` with the pedal generator, the node name
+  `org.unimoc.vehicle`, the drive's battery limits `unimoc.drive.battery.*`;
+  no role registers (`DEFAULT_UNIMOC_REF`).
 - **The compressed register description** in the flash of the boards
   (`docs/gui_plan.md`, section 4).
 
@@ -215,6 +213,5 @@ In the order of the bench:
 - **Release v0.6.0** from `develop`: the pedal control with gears, the
   planned moves, the undervoltage derating and `DriveStatus.0.3` wait since
   v0.5.0; it also tests the release key in CI.
-- Lower the unit escapes of `src/drive/drive_node.cpp` (41),
-  `src/vdc/vdc_node.cpp` (38) and `src/vdc/ebike_registers.cpp` (27) with
-  typed register and DSDL helpers.
+- Lower the unit escapes of `src/drive/drive_node.cpp` (41) and
+  `src/vdc/vdc_node.cpp` (42) with typed register and DSDL helpers.

@@ -2,10 +2,9 @@
 
 What the drive application (`apps/drive/`) does beyond the bus interface:
 the motor types, the execution contexts, the cart wheel drive, the local
-inputs, positioning, the motor temperature and the settings. The e-bike
-and the pedal generator are run by the vehicle
-([`vdc_reference.md`](vdc_reference.md)); the drive stays a plain drive
-for them.
+inputs, positioning, the motor temperature and the settings. As a wheel
+or as the pedal generator it is run by the vehicle
+([`vdc_reference.md`](vdc_reference.md)); it stays a plain drive.
 The bus interface is in [`cyphal_interface.md`](cyphal_interface.md), the
 commissioning in [`bring_up_guide.md`](bring_up_guide.md).
 

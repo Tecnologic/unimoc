@@ -2,8 +2,7 @@
 
 What the VDC application (`apps/vehicle/`) does on the bus: the vehicle node,
 the central node of the cart ([`system_plan.md`](system_plan.md), section
-5.3) and, in the e-bike build, the controller of an e-bike. Its registers
-are `unimoc.vehicle.*`. It has no hot
+5.3), of an e-bike too. Its registers are `unimoc.vehicle.*`. It has no hot
 path; its Cyphal node runs in a Zephyr thread
 (`hardware/zephyr_common/vdc_runtime.cpp`, application core
 `src/vdc/vdc_node.cpp`, portable logic in `lib/vehicle/`). The board is
@@ -12,20 +11,24 @@ planned in [`zuse_plan.md`](zuse_plan.md).
 - **Readiness.** For each wheel drive of `unimoc.vehicle.drive_node_ids`
   (default 10, 11, 12, 13; 255: no drive) the readiness on 1024 + its
   node-ID at `unimoc.vehicle.readiness_rate` (10 Hz): `ENGAGED` while
-  `unimoc.vehicle.engage` is 1 (with the e-bike: and the e-bike asks for
-  the drives), `STANDBY` otherwise.
+  `unimoc.vehicle.engage` is 1, `STANDBY` otherwise.
 - **Drive status.** The `unimoc.cart.DriveStatus` of each wheel, from the
   node configured for it. A wheel is available while its status is not
   older than `unimoc.vehicle.status_timeout` (0.1 s), the drive is engaged with
   its power stage on, without a trip and not in limp-home.
+- **Axles and drives** are the setting `unimoc.vehicle.drive_node_ids`
+  (front left, front right, rear left, rear right; 255: no drive): a cart
+  with four drives, phase 1 with the two rear wheels, a bicycle with one
+  drive on the rear wheel.
 - **Wheel command.** At `unimoc.vehicle.cycle_rate` (250 Hz) the torque
-  request `unimoc.vehicle.torque_request` (N m, positive forward) split onto the
-  available wheels: `unimoc.vehicle.front_share` (0.5) on the front axle, both
-  wheels of an axle the same torque within the smaller torque window of the
-  two, so a lost drive takes its axle out and the other axle takes the
-  request (no yaw moment). A wheel without a drive (255) does not count: an
-  axle with one drive is single-track (a bicycle) and that drive takes the
-  axle's torque alone. Zero for every wheel while not engaged.
+  request `unimoc.vehicle.torque_request` (N m, positive forward) plus the
+  assist of the pedal generator, split onto the available wheels:
+  `unimoc.vehicle.front_share` (0.5) on the front axle, both wheels of an
+  axle the same torque within the smaller torque window of the two, so a
+  lost drive takes its axle out and the other axle takes the request (no
+  yaw moment). A wheel without a drive does not count: an axle with one
+  drive is single-track (a bicycle) and that drive takes the axle's torque
+  alone. Zero for every wheel while not engaged.
 - **Pedal control.** With `unimoc.vehicle.pedal_control` 1 the request comes
   from the `unimoc.cart.PedalState` of the pedal unit (subject 111) and the
   gear instead of `unimoc.vehicle.torque_request`
@@ -70,61 +73,33 @@ planned in [`zuse_plan.md`](zuse_plan.md).
   `.estimated_torque` and `.wheel_torque` (per wheel, read-only); the
   heartbeat health is ADVISORY while a configured drive is not available.
 
-## E-bike
+## Pedal generator and e-bike
 
-With `CONFIG_UNIMOC_EBIKE=y` (off by default, only on `native_sim` until a
-board has the inputs) the VDC is the controller of a pedal-assist e-bike
-([`ebike_plan.md`](ebike_plan.md)); `unimoc.vehicle.role` reads `ebike`
-instead of `cart`. The crank torque and cadence sensor (E-Rider T9N) and the
-display (KT-LCD8, Kunteng protocol) are inputs of the VDC and feed the
-assist law (`lib/ebike/`, `src/ebike/`); its torque is the torque request,
-split onto the drives as above. The drives stay plain drives: one on the
-rear wheel is `unimoc.vehicle.drive_node_ids` 255, 255, its node-ID, 255.
+The pedal generator (Gramme, [`system_plan.md`](system_plan.md) section
+7.2.3) is a plain drive that the VDC runs as a generator. A vehicle with one
+wheel drive and a generator is a chainless e-bike: no role, no build
+variant, only the settings `unimoc.vehicle.drive_node_ids` (the rear wheel)
+and `unimoc.vehicle.generator_node_id`.
 
-- Low speed: the motor torque follows the pedal torque
-  (`unimoc.vehicle.ebike.torque_ratio`); above the crossover speed the motor
-  power follows the pedal power. The assist ratio is the base ratio of the
-  display level (`unimoc.vehicle.ebike.gain_1` to `gain_5`) times
-  `exp(pedal power / unimoc.vehicle.ebike.power_scale)`, limited to
-  `unimoc.vehicle.ebike.max_ratio`. It fades out below the speed limit of
-  the display, stays within the drive torque limit of the drives (their
-  drive status) and ramps (`rise_time`, `fall_time`).
-- Engagement on demand: the VDC engages the drives while the crank turns at
-  a display level above 0, and for `unimoc.vehicle.ebike.engage_hold`
-  afterwards; `unimoc.vehicle.engage` (1 by default in this build) is the
-  switch above it. A trip or a power stage fault of a drive latches the
-  e-bike off until the pedals stood still for
-  `unimoc.vehicle.ebike.rearm_time`. Without a display request for
-  `unimoc.vehicle.ebike.display_timeout` the level counts as 0.
-- The display gets its status from the drive status: the battery bars from
-  the DC-link voltage, the speed from the wheel speed, the battery current
-  (sum) and the motor temperature (highest), the error code on a fault.
-- Registers (`unimoc.vehicle.ebike.*`, in RAM like every VDC register):
-  `pulses_per_rev`, `wheel_circumference` [m], `gear_ratio` (revolutions of
-  the drive's wheel speed per wheel revolution), `battery_cells`,
-  `nominal_voltage`, `gain_1` to `gain_5`, `power_scale`, `max_ratio`,
-  `torque_ratio`, `torque_deadband`, `min_cadence`, `speed_taper`,
-  `rise_time`, `fall_time`, `engage_hold`, `rearm_time`, `display_timeout`,
-  `torque_offset` [N m]. A write applies at once and restarts the pedal
-  observer and the assist ramp. The direction of the motor is the drive's
-  `unimoc.cart.reversed`. The defaults are untuned starting values: try them
-  on the bench first.
-- Torque sensor offset: `unimoc.vehicle.ebike.torque_offset` is the reading
-  at zero load the pedal observer starts with; it learns the offset while
-  the crank stands still. The learned value is lost at a restart until the
-  VDC stores its registers.
-- Hardware: none at the moment; a VDC board with a crank sensor and a
-  display port adds an `ebike_io.cpp` to its platform.
-- `native_sim`: the simulated rider and display
-  (`hardware/zephyr_sim/sim_ebike.hpp`) are registers (volatile):
-  `unimoc.sim.pedal_cadence` [rad/s, 0: standstill],
-  `unimoc.sim.pedal_torque` [N m, at standstill the sensor offset],
-  `unimoc.sim.display_on` (bit: the display polls),
-  `unimoc.sim.display_level` (0 to 7), `unimoc.sim.display_max_speed`
-  [km/h, 10 to 63], `unimoc.sim.display_light` and the read-only
-  `unimoc.sim.display_frames` (status frames the VDC answered). The pytest
-  scenario `unimoc.app.vehicle.cyphal_integration.ebike` builds it and plays the
-  rear-wheel drive.
+- **Generator.** `unimoc.vehicle.generator_node_id` (255: none) names the
+  drive. The VDC sends its readiness with the wheel drives (on 1024 + its
+  node-ID, `uavcan.pub.readiness_generator.id`) and at the cycle rate its
+  braking torque on subject 114 (`uavcan.pub.generator_torque.id`,
+  `uavcan.si.unit.torque.Scalar.1.0`): `unimoc.vehicle.generator.resistance`
+  [N m s/rad, 0.1] times its speed, against the motion, so the pedal power
+  rises with the square of the cadence. Zero while not engaged or without a
+  fresh drive status of the generator (ADVISORY then).
+- **Generator drive setup:** `uavcan.sub.torque_setpoint.id` 114,
+  `uavcan.sub.wheel_command.id` 65535 (it is no wheel),
+  `unimoc.cart.reversed` 0 (the VDC commands in its rotor frame). Its
+  DC-link limit and trips hold without the VDC.
+- **Pedal power.** The braking torque estimate times the speed of the
+  generator's drive status, read-only `unimoc.vehicle.generator.pedal_power`
+  [W].
+- **Assist.** `unimoc.vehicle.generator.assist_ratio` (1.0, 0 to 20) times
+  the pedal power at the mean wheel speed (at least 1 rad/s) is added to the
+  torque request, forward only, at most `unimoc.vehicle.drive_torque`. With
+  ratio 1 the wheels get the pedal power, as a chain would give it.
 
 ## Storage and node-ID
 

@@ -45,11 +45,9 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
 - `lib/sim/` is the portable motor plant simulation (`MotorSimulation`: inverter,
   motor models, shaft, Hall sensors) for `native_sim`. It is not part of
   `unimoc_lib`.
-- `lib/ebike/` is the portable e-bike logic (pedal observer, assist law, Kunteng display codec, software UART
-  receiver; docs/ebike_plan.md); its tests are in `tests/lib/ebike/`. `src/ebike/` is the e-bike control that
-  the VDC attaches in its e-bike build (`tests/ebike/`).
 - `lib/vehicle/` is the portable vehicle logic of the VDC (wheels, the drive
-  monitor, the torque split without a yaw moment); its tests are in
+  monitor, the torque split without a yaw moment, the pedal map, the pedal
+  generator and its assist); its tests are in
   `tests/lib/vehicle/`.
 - `lib/settings/`, `lib/units/`, and `lib/cyphal/` are separate library
   dependencies. The Zephyr build links them through `unimoc_lib`
@@ -131,8 +129,7 @@ a `README.md` with its boards. The Zephyr decisions, the build and the interrupt
   a pycyphal node drives it over an slcan pseudo terminal;
   `tests/integration/cyphal_hw/` is a manual pytest of a real board on a CAN FD adapter (not
   twister, not CI; `--hardware`, README there); `tests/integration/vdc_sim/` does the same for the VDC (scenario
-  `unimoc.app.vehicle.cyphal_integration` in `apps/vehicle/testcase.yaml`, the e-bike
-  build in `unimoc.app.vehicle.cyphal_integration.ebike`, marker `ebike`; the client
+  `unimoc.app.vehicle.cyphal_integration` in `apps/vehicle/testcase.yaml`; the client
   plays the wheel drives; the DSDL compile is shared in
   `tests/integration/unimoc_dsdl.py`). They are skipped
   without pycyphal (`scripts/requirements-cyphal-tools.txt`).

@@ -53,15 +53,17 @@ tool tells the nodes of a vehicle apart by them:
 
 | Node | Hardware | Registers |
 |---|---|---|
-| drive | Jacobi (wheels, the pedal generator Gramme) | the settings of the motor and its control (`unimoc.motor.*`, `unimoc.control.*`, `unimoc.cart.*`, ...), `unimoc.drive.*` |
-| vehicle | Zuse (on the NUCLEO-H743ZI until it exists) | `unimoc.vehicle.*`; with the e-bike `unimoc.vehicle.ebike.*` ([`vdc_reference.md`](vdc_reference.md)) |
+| drive | Jacobi (wheels, the pedal generator Gramme) | the settings of the motor and its control (`unimoc.motor.*`, `unimoc.control.*`, `unimoc.cart.*`, ...), `unimoc.drive.*` (with the battery limits `unimoc.drive.battery.*`) |
+| vehicle | Zuse (on the NUCLEO-H743ZI until it exists) | `unimoc.vehicle.*` ([`vdc_reference.md`](vdc_reference.md)) |
 | battery | Volta (planned) | `unimoc.battery.*` (planned) |
 | throttle | Drais, the pedal unit (planned) | `unimoc.throttle.*` (planned) |
 
-A drive is a drive whatever it moves: the vehicle decides whether it runs a
-wheel, the pedal generator or the motor of an e-bike, so the drive has no
-role register. The vehicle reports its role (`unimoc.vehicle.role`: `cart`,
-or `ebike` in the e-bike build).
+No node has a role register. A drive is a drive whatever it moves: the
+vehicle decides whether it runs a wheel or the pedal generator. What a
+vehicle is (a cart with four drives, an e-bike with one wheel drive and a
+generator) is its settings: the drives per axle
+(`unimoc.vehicle.drive_node_ids`) and the generator
+(`unimoc.vehicle.generator_node_id`).
 
 ## Settings via registers
 

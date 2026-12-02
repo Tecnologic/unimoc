@@ -84,8 +84,8 @@ text. The firmware owns that knowledge, so the firmware owns the file:
   the register providers of the applications get a unit, the limits of the
   validation, when a write takes effect (`immediate`, i.e. live-tunable,
   `disengaged` or `restart`) and one line of help per register, next to the
-  register itself; the default is the value of a fresh simulated node. Each application (drive, vehicle
-  with its e-bike build, battery, throttle) describes its own registers in the same way.
+  register itself; the default is the value of a fresh simulated node. Each application (drive, vehicle,
+  battery, throttle) describes its own registers in the same way.
 - **Generator:** the simulation writes it (`--describe-registers=<file>`:
   schema version, firmware version and VCS revision, one entry per
   register). A twister pytest checks that every register on the bus has an

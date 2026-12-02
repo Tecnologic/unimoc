@@ -1088,7 +1088,7 @@ inline constexpr uint8_t kTripLatched = 0x10U;
 inline constexpr uint8_t kEmergencyStop = 0x20U;
 /// Settings wait for the disengage (`unimoc.settings.pending`).
 inline constexpr uint8_t kSettingsPending = 0x40U;
-/// Local control: the drive engages by itself (e-bike); a bus ENGAGED does not engage it.
+/// Local control: the drive engages by itself (the accelerator); a bus ENGAGED does not engage it.
 inline constexpr uint8_t kLocalControl = 0x80U;
 }  // namespace vendor_status
 
