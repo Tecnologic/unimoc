@@ -572,10 +572,10 @@ constexpr AngularVelocity kCadence = 6.0_rad_per_s;
 
 /// The VDC of a bicycle: the e-bike attached, the test node as the drive of the rear wheel (rear left).
 struct Bicycle {
-  Bicycle() : rig{MakeRig()} {
-    rig.vdc.AttachEbike(ebike);
-    rig.Start();
-    zassert_equal(rig.WriteNodeIds({kNoDriveId, kNoDriveId, kDrivesId, kNoDriveId}),
+  Bicycle() : rig{&MakeRig()} {
+    rig->vdc.AttachEbike(ebike);
+    rig->Start();
+    zassert_equal(rig->WriteNodeIds({kNoDriveId, kNoDriveId, kDrivesId, kNoDriveId}),
                   cyphal::RegisterWriteResult::kAccepted);
     // No exponential and no deadband: level 3 asks for 1.0 * 20 N m * 0.1 = 2 N m of pedal torque.
     zassert_equal(Write(cyphal::reg::kVehicleEbikePowerScale, 1.0e9F),
@@ -589,7 +589,7 @@ struct Bicycle {
   }
 
   cyphal::RegisterWriteResult Write(const std::string_view name, const float number) {
-    EbikeRegisters& registers = *rig.vdc.EbikeRegisterProvider();
+    EbikeRegisters& registers = *rig->vdc.EbikeRegisterProvider();
     for (std::size_t i = 0U; i < registers.Count(); ++i) {
       if (registers.Name(i) == name) {
         cyphal::RegisterValue value{};
@@ -604,19 +604,19 @@ struct Bicycle {
   void Ride(const unsigned milliseconds, const bool tripped = false) {
     for (unsigned i = 0U; i < milliseconds / 10U; ++i) {
       const bool kEngaged = Engaged() && !tripped;
-      rig.PublishStatus(Wheel::kRearLeft, kEngaged, 50.0F, 2.0F, tripped);
-      rig.Run(10U);
+      rig->PublishStatus(Wheel::kRearLeft, kEngaged, 50.0F, 2.0F, tripped);
+      rig->Run(10U);
     }
   }
 
   [[nodiscard]] bool Engaged() const {
-    return rig.side.readiness_count > 0U &&
-           rig.side.readiness_value == reg_udral_service_common_Readiness_0_1_ENGAGED;
+    return rig->side.readiness_count > 0U &&
+           rig->side.readiness_value == reg_udral_service_common_Readiness_0_1_ENGAGED;
   }
 
-  [[nodiscard]] Torque RearTorque() const { return rig.side.torques[Index(Wheel::kRearLeft)]; }
+  [[nodiscard]] Torque RearTorque() const { return rig->side.torques[Index(Wheel::kRearLeft)]; }
 
-  Rig& rig;
+  Rig* rig;
   ebike::EbikeControl ebike{hardware::GetEbikeIo()};
 };
 
@@ -624,7 +624,7 @@ struct Bicycle {
 
 ZTEST(vdc_node, test_ebike_engages_on_demand_and_commands_the_assist) {
   Bicycle bike;
-  Rig& rig = bike.rig;
+  Rig& rig = *bike.rig;
   zexpect_true(cyphal::GetString(rig.Read(cyphal::reg::kVehicleRole)).value_or("") == "ebike");
   zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleEngage)).value_or(-1), 1);
 
@@ -662,14 +662,15 @@ ZTEST(vdc_node, test_ebike_without_a_display_gives_no_assist) {
 
 ZTEST(vdc_node, test_ebike_engage_register_holds_the_drive_in_standby) {
   Bicycle bike;
-  zassert_equal(bike.rig.WriteBit(cyphal::reg::kVehicleEngage, false),
+  zassert_equal(bike.rig->WriteBit(cyphal::reg::kVehicleEngage, false),
                 cyphal::RegisterWriteResult::kAccepted);
   hardware::sim::SetDisplay(3U, 50U);
   hardware::sim::SetPedal(kCadence, 20.0_Nm);
   bike.Ride(2500U);
   zexpect_false(bike.Engaged());
   UNIMOC_EXPECT_NEAR(bike.RearTorque(), 0.0_Nm, kTolerance);
-  zassert_equal(bike.rig.WriteBit(cyphal::reg::kVehicleEngage, true), cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(bike.rig->WriteBit(cyphal::reg::kVehicleEngage, true),
+                cyphal::RegisterWriteResult::kAccepted);
   bike.Ride(500U);
   zexpect_true(bike.Engaged());
 }
@@ -698,7 +699,7 @@ ZTEST(vdc_node, test_ebike_drive_fault_latches_until_the_pedals_stood_still) {
 
 ZTEST(vdc_node, test_ebike_registers_are_checked) {
   Bicycle bike;
-  const ebike::EbikeParameters& parameters = bike.rig.vdc.EbikeRegisterProvider()->Parameters();
+  const ebike::EbikeParameters& parameters = bike.rig->vdc.EbikeRegisterProvider()->Parameters();
   zexpect_equal(bike.Write(cyphal::reg::kVehicleEbikePulsesPerRev, 18.0F),
                 cyphal::RegisterWriteResult::kAccepted);
   zexpect_equal(parameters.pedal.pulses_per_rev, 18U);
@@ -725,9 +726,9 @@ ZTEST(vdc_node, test_ebike_registers_are_checked) {
 
 ZTEST(vdc_node, test_a_cart_vdc_has_no_ebike_registers) {
   Rig& rig = MakeRig();
-  rig.Start();
-  zexpect_true(cyphal::GetString(rig.Read(cyphal::reg::kVehicleRole)).value_or("") == "cart");
-  zexpect_is_null(rig.vdc.EbikeRegisterProvider());
+  rig->Start();
+  zexpect_true(cyphal::GetString(rig->Read(cyphal::reg::kVehicleRole)).value_or("") == "cart");
+  zexpect_is_null(rig->vdc.EbikeRegisterProvider());
 }
 
 ZTEST_SUITE(vdc_node, nullptr, nullptr, nullptr, nullptr, nullptr);
