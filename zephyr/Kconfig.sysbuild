@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Sysbuild defaults of the UNIMOC module: the STM32H7 boards run MCUboot, so
 # that a firmware update over Cyphal (docs/system_plan.md, firmware update)
@@ -6,5 +6,5 @@
 # bootloader.
 
 choice BOOTLOADER
-	default BOOTLOADER_MCUBOOT if BOARD_NUCLEO_H743ZI || BOARD_UNIMOC_JACOBI
+	default BOOTLOADER_MCUBOOT if BOARD_UNIMOC_JACOBI
 endchoice

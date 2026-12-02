@@ -9,9 +9,9 @@
  *    @brief ztest coverage of the cart control: torque source, limp-home,
  *           ramps and the battery limits of the BMS.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include <zephyr/ztest.h>
@@ -35,13 +35,14 @@ using unimoc::drive::Contactor;
 constexpr uint64_t kMs = 1000U;
 constexpr Ratio kNan{std::numeric_limits<float>::quiet_NaN()};
 
-/// Timeout 100 ms, ramp 50 N m/s, limp-home 5 N m, standstill 1 rad/s, half the battery.
+/// Timeout 100 ms, ramp 50 N m/s, limp-home 5 N m, stop 2.5 N m, standstill 1 rad/s, half the battery.
 CartParameters Parameters(const bool reversed = false) {
   return CartParameters{.wheel = 0U,
                         .reversed = reversed,
                         .timeout = 0.1_s,
                         .torque_ramp = 50.0_Nm / 1.0_s,
                         .limp_home_torque = 5.0_Nm,
+                        .stop_torque = 2.5_Nm,
                         .standstill_speed = 1.0_rad_per_s,
                         .battery_share = 0.5_ratio};
 }
@@ -177,16 +178,73 @@ ZTEST(cart_control, test_implausible_and_failed_pedal_channels) {
   UNIMOC_EXPECT_NEAR(rig.RunWith(300U, kImplausible, 5.0_rad_per_s).torque, 0.0_Nm, 1e-4_Nm);
 }
 
-ZTEST(cart_control, test_without_pedals_the_torque_ramps_to_zero_then_the_engagement_is_released) {
+ZTEST(cart_control, test_without_vdc_and_pedals_the_drive_brakes_to_standstill_then_releases) {
   Rig rig;
   const auto kCommand = [&rig] { rig.cart.OnWheelCommand(5.0_Nm, rig.now); };
   zassert_equal(rig.RunWith(10U, kCommand, 5.0_rad_per_s).mode, CartMode::kVdc);
 
-  // No pedals either: stopping, 5 N m at 50 N m/s take 100 ms.
+  // No pedals either: stopping, from 5 N m to the stop torque of -2.5 N m at 50 N m/s (150 ms).
   CartOutput output = rig.Run(102U, 5.0_rad_per_s);
   zassert_equal(output.mode, CartMode::kStopping);
   zexpect_true(output.holds_engagement);
   zexpect_true(output.torque > 4.5_Nm, "ramped: %f", static_cast<double>(output.torque.Value()));
+  output = rig.Run(200U, 5.0_rad_per_s);
+  UNIMOC_EXPECT_NEAR(output.torque, -2.5_Nm, 1e-4_Nm, "brakes against the motion");
+  zexpect_true(output.holds_engagement, "holds while the cart moves");
+
+  // It fades out below the standstill speed and never drives backward.
+  output = rig.Run(100U, 0.5_rad_per_s);
+  UNIMOC_EXPECT_NEAR(output.torque, -1.25_Nm, 1e-4_Nm);
+  zexpect_true(output.holds_engagement);
+  output = rig.Run(100U);
+  UNIMOC_EXPECT_FLOAT_EQ(output.torque, 0.0_Nm);
+  zexpect_false(output.holds_engagement, "at standstill with zero torque the readiness timeout applies");
+}
+
+ZTEST(cart_control, test_stopping_brakes_backward_motion_and_a_mirrored_wheel) {
+  Rig rig(true);
+  rig.cart.OnWheelCommand(0.0_Nm, rig.now);
+  zassert_equal(rig.Run(1U).mode, CartMode::kVdc);
+  // The cart rolls backward: the stop torque pushes it forward (cart frame), so the
+  // mirrored wheel gets the negative rotor torque.
+  const CartOutput kOutput = rig.Run(300U, -5.0_rad_per_s);
+  zassert_equal(kOutput.mode, CartMode::kStopping);
+  UNIMOC_EXPECT_NEAR(rig.cart.ToCart(kOutput.torque), 2.5_Nm, 1e-4_Nm);
+  UNIMOC_EXPECT_NEAR(kOutput.torque, -2.5_Nm, 1e-4_Nm);
+}
+
+ZTEST(cart_control, test_a_stop_is_done_near_standstill_or_on_a_reversal) {
+  Rig rig;
+  rig.cart.OnWheelCommand(0.0_Nm, rig.now);
+  zassert_equal(rig.Run(1U).mode, CartMode::kVdc);
+  // The cart stands when the inputs are lost: done at once, a noisy estimate does not brake.
+  CartOutput output = rig.Run(150U);
+  zassert_equal(output.mode, CartMode::kStopping);
+  output = rig.Run(100U, 3.0_rad_per_s);
+  UNIMOC_EXPECT_FLOAT_EQ(output.torque, 0.0_Nm);
+  zexpect_false(output.holds_engagement);
+
+  // A stop from forward motion ends when the motion reverses (a roll-back is not braked).
+  Rig rolling;
+  rolling.cart.OnWheelCommand(0.0_Nm, rolling.now);
+  zassert_equal(rolling.Run(1U, 5.0_rad_per_s).mode, CartMode::kVdc);
+  output = rolling.Run(300U, 5.0_rad_per_s);
+  UNIMOC_EXPECT_NEAR(output.torque, -2.5_Nm, 1e-4_Nm);
+  output = rolling.Run(100U, -3.0_rad_per_s);
+  UNIMOC_EXPECT_FLOAT_EQ(output.torque, 0.0_Nm);
+  zexpect_false(output.holds_engagement);
+}
+
+ZTEST(cart_control, test_a_stop_torque_of_zero_coasts_and_releases) {
+  Rig rig;
+  CartParameters parameters = Parameters();
+  parameters.stop_torque = 0.0_Nm;
+  rig.cart.Configure(parameters);
+  const auto kCommand = [&rig] { rig.cart.OnWheelCommand(5.0_Nm, rig.now); };
+  zassert_equal(rig.RunWith(10U, kCommand, 5.0_rad_per_s).mode, CartMode::kVdc);
+  // 5 N m ramp to zero in 100 ms, then the engagement is released while the cart still rolls.
+  CartOutput output = rig.Run(102U, 5.0_rad_per_s);
+  zexpect_true(output.holds_engagement);
   output = rig.Run(100U, 5.0_rad_per_s);
   UNIMOC_EXPECT_FLOAT_EQ(output.torque, 0.0_Nm);
   zexpect_false(output.holds_engagement);

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Thermal model of the motor on native_sim: the estimate of the outer loop
 # against the heated winding of the plant (docs/motor_thermal_plan.md),

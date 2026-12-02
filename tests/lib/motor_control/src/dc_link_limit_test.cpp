@@ -8,14 +8,15 @@
  *    @file dc_link_limit_test.cpp
  *    @brief Tests for the battery current limits and the regenerative derating.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 
 #include "dc_link_limit.hpp"
 #include <zephyr/ztest.h>
+#include <limits>
 #include "unimoc_test.hpp"
 
 namespace unimoc::control::test {
@@ -155,6 +156,47 @@ ZTEST(dc_link_limit, test_charge_limit_ignores_the_copper_losses) {
 
 ZTEST(dc_link_limit, test_without_a_dc_link_reading_nothing_is_scaled) {
   UNIMOC_EXPECT_FLOAT_EQ(kLimit.Limit(Q(-80.0F), kTorqueConstant, 200.0_rad_per_s, 0.0_V).q, -80.0_A);
+}
+
+/// The limits of kLimit with the undervoltage derating of the 24 V cart.
+constexpr DcLinkLimit kUndervoltageLimit{.drive_current_max = 10.0_A,
+                                         .charge_current_max = 4.0_A,
+                                         .regen_derate_start = 31.0_V,
+                                         .trip = 34.0_V,
+                                         .stator_resistance = Resistance{},
+                                         .undervoltage_derate_start = 24.0_V,
+                                         .cutoff = 22.0_V};
+
+ZTEST(dc_link_limit, test_drive_limit_falls_linearly_to_zero_at_the_cutoff) {
+  UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(26.0_V), 10.0_A);
+  UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(24.0_V), 10.0_A);
+  UNIMOC_EXPECT_NEAR(kUndervoltageLimit.AllowedDriveCurrent(23.0_V), 5.0_A, 1e-5_A);
+  UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(22.0_V), 0.0_A);
+  UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(5.0_V), 0.0_A);
+  // Without a reading nothing is derated.
+  UNIMOC_EXPECT_FLOAT_EQ(kUndervoltageLimit.AllowedDriveCurrent(std::numeric_limits<float>::quiet_NaN() *
+                                                                1.0_V),
+                         10.0_A);
+}
+
+ZTEST(dc_link_limit, test_without_an_undervoltage_derate_start_the_drive_limit_holds) {
+  // kLimit leaves the undervoltage fields at zero: no derating at any voltage.
+  UNIMOC_EXPECT_FLOAT_EQ(kLimit.AllowedDriveCurrent(1.0_V), 10.0_A);
+  UNIMOC_EXPECT_FLOAT_EQ(kLimit.WithUndervoltageDerating(1.0_V).drive_current_max, 10.0_A);
+}
+
+ZTEST(dc_link_limit, test_undervoltage_derates_motoring_but_not_braking) {
+  // Half derated at 23 V: 5 A * 23 V = 115 W -> i_q = 115 W / (0.05 N m/A * 200 rad/s) = 11.5 A.
+  const DcLinkLimit kDerated = kUndervoltageLimit.WithUndervoltageDerating(23.0_V);
+  UNIMOC_EXPECT_NEAR(kDerated.drive_current_max, 5.0_A, 1e-5_A);
+  UNIMOC_EXPECT_FLOAT_EQ(kDerated.charge_current_max, 4.0_A);
+  UNIMOC_EXPECT_NEAR(kDerated.Limit(Q(80.0F), kTorqueConstant, 200.0_rad_per_s, 23.0_V).q, 11.5_A, 1e-3_A);
+  // Braking keeps the full charge limit: 4 A * 23 V = 92 W -> 9.2 A.
+  UNIMOC_EXPECT_NEAR(kDerated.Limit(Q(-80.0F), kTorqueConstant, 200.0_rad_per_s, 23.0_V).q, -9.2_A, 1e-3_A);
+  // At the cut-off no motoring current at all, braking still at the full charge limit.
+  const DcLinkLimit kEmpty = kUndervoltageLimit.WithUndervoltageDerating(22.0_V);
+  UNIMOC_EXPECT_FLOAT_EQ(kEmpty.Limit(Q(80.0F), kTorqueConstant, 200.0_rad_per_s, 22.0_V).q, 0.0_A);
+  UNIMOC_EXPECT_NEAR(kEmpty.Limit(Q(-80.0F), kTorqueConstant, 200.0_rad_per_s, 22.0_V).q, -8.8_A, 1e-3_A);
 }
 
 }  // namespace unimoc::control::test

@@ -8,9 +8,9 @@
  *    @file register_value.hpp
  *    @brief Helpers for uavcan.register.Value and the register provider boundary.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -36,6 +36,7 @@ void SetString(RegisterValue& value, std::string_view text) noexcept;
 void SetUnstructured(RegisterValue& value, std::span<const uint8_t> bytes) noexcept;
 void SetBit(RegisterValue& value, bool bit) noexcept;
 void SetNatural8(RegisterValue& value, uint8_t number) noexcept;
+void SetInteger8(RegisterValue& value, int8_t number) noexcept;
 void SetNatural16(RegisterValue& value, uint16_t number) noexcept;
 void SetNatural32(RegisterValue& value, uint32_t number) noexcept;
 void SetReal32(RegisterValue& value, float number) noexcept;

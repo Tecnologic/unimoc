@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Overcurrent path on native_sim: the per-sample check of the hardware layer
 # trips the power stage, the control cycle freezes the loop, a startup run

@@ -16,13 +16,19 @@ external API requires different wording.
 | **firmware** | A Zephyr application in `apps/` (`apps/drive/`, `apps/vdc/`) and the code it builds from `src/`, `hardware/`, and `boards/`. |
 | **VDC** | The vehicle dynamics controller: the central node of the cart that arms the wheel drives and sends them the wheel command (`apps/vdc/`, `src/vdc/`, `lib/vehicle/`; `docs/system_plan.md`, section 5.3). Not a drive. |
 | **Zephyr** | The RTOS that runs the firmware. It is the primary OS for everything outside the hot path. |
-| **twister scenario** | One test application under `tests/` (or an application of `apps/`) with a `testcase.yaml`, built and run by Zephyr's twister (ztest on `native_sim`, build-only on `unimoc_jacobi` and `nucleo_h743zi`). |
+| **twister scenario** | One test application under `tests/` (or an application of `apps/`) with a `testcase.yaml`, built and run by Zephyr's twister (ztest on `native_sim`, build-only on `unimoc_jacobi`, `unimoc_zuse` and `nucleo_h743zi`). |
 | **SCA** | Zephyr static code analysis; here clang-tidy through CodeChecker (`scripts/twister_sca.sh`). |
 | **native_sim** | Zephyr's Linux simulation target. It runs the firmware application against the PMSM plant on the host. |
 | **unit type** | A `unit::Unit` of `lib/units/units.hpp` (`Current`, `Voltage`, ...): a `float` with a period and a **dimension**. Prefer it to a raw `float` for every physical quantity. |
 | **dimension** | The exponents of kg, m, s, A, K and rad of a unit type. Products and quotients derive it at compile time, so rad/s and Hz are different types and a gain has the type of its formula. Torque is N m/rad and inertia kg m^2/rad^2; the **electromechanical coupling** drops one radian where the electrical and the mechanical side meet (rad/s times Wb is V, Wb times A is N m/rad). |
 | **hardware layer** | Platform-specific code that connects the portable library to ADCs, PWM, timers, NVM, gate drivers, and other peripherals. Its platform is `zephyr_stm32h7` or `zephyr_sim`. |
 | **Jacobi** | The 36 V / 45 A drive (100 A peak phase current, 60 V FETs): the STM32H743 redesign of the hardware_4850 logic board with its own power board (Tecnologic/unimoc_jacobi), built with `-b unimoc_jacobi`. Drive hardware is named after pioneers of electric drives (`docs/system_plan.md`). |
+| **Zuse** | The planned VDC board (`docs/zuse_plan.md`): an STM32H7 with the IMU, the steering angle, the universal port, display, lights and E-stop sense connections. Until it exists the VDC runs on the NUCLEO-H743ZI and `native_sim`. |
+| **Drais** | The planned pedal unit: an STM32G473CBT6 node that publishes the pedal state of two three-wire Hall pedals; no hot path, a Cyphal update staged in RAM (`docs/zuse_plan.md`, section 6). |
+| **Gramme** | The planned pedal generator: a Jacobi (later Barlow) with a motor on the pedal cranks, running the generator build variant of the drive application (`CONFIG_UNIMOC_GENERATOR`, `unimoc.drive.role` = `generator`); no board of its own (`docs/system_plan.md`, section 7.2.3). |
+| **role** | The purpose a drive firmware was built for (`drive`, `ebike`, later `generator`), fixed by the build and reported by the read-only register `unimoc.drive.role`. |
+| **Gutenberg** | The display: a WT32-SC01 Plus (ESP32-S3) with a Zephyr firmware, a Cyphal node on RS-485 to the VDC over Cyphal/serial, not on the CAN bus (`docs/zuse_plan.md`, section 4). |
+| **aux net** | The 12 V auxiliary supply of the VDC, the display, the sensors and the lights; a DC/DC without MCU. The drives have their own supply from the DC link (`docs/zuse_plan.md`, section 3). |
 | **plant** | The simulated motor with its inverter, shaft and position sensor (`MotorSimulation` in `lib/sim/`). The firmware controls it on `native_sim`, including the ztest scenarios in `tests/sim/`. |
 | **winding temperature estimate** | The temperature of the motor winding from the two-mass thermal model of the copper losses (`control::MotorThermalModel`), corrected at low speed by the measured **stator resistance** (`docs/motor_thermal_plan.md`). It derates the motor current and sets R_s(T) of the battery current estimate. |
 | **power stage** | The inverter output stage behind `PowerStageInterface`: enable, disable, trip, and a latched fault. |
@@ -83,6 +89,8 @@ external API requires different wording.
 | **torque mode** | Direct torque or `q`-axis current command without a speed or position outer loop. |
 | **speed mode** | A speed PI loop that generates the torque/current demand. |
 | **position mode** | A cascaded position and speed loop. It requires a homed position tracker. |
+| **external trajectory** | Position mode with position, velocity (and torque) from a master that plans the motion; the drive follows with speed and torque feedforward. |
+| **planned move** | Position mode with a position alone: the drive plans a trapezoidal speed profile within the positioning speed, acceleration and torque limits (`control::TrapezoidProfile`). |
 | **drive time** | The clock of the drive's timeouts and ramps (`DriveNode::Spin(now_us, drive_us)`, `CyphalPlatformDriveTimeUs()`). On the board it is the uptime; in the simulation it leaves out the real time of a pause and adds the virtual time advanced while paused. The heartbeat and the publication periods stay in real time. |
 | **forced angle** | An electrical angle (fixed or a ramp) that `SlowUpdate` writes into the angle buffers instead of the observer's estimate, for the motor identification. |
 | **measurement window** | A number of control cycles over which `SlowUpdate` sums the means and the injection phasors for the motor identification (`RequestWindow()`, `TakeWindow()`). |
@@ -113,6 +121,7 @@ external API requires different wording.
 | **command timeout** | `unimoc.control.command_timeout`: the drive disengages without readiness and falls back to zero current without setpoints for longer than this time. |
 | **cart drive** | A drive that follows the wheel command of the vehicle dynamics controller (**VDC**). It becomes one with the first wheel command after the engage and stays one until it disengages (`src/drive/cart_control.*`). |
 | **wheel command** | `unimoc.cart.WheelCommand`: the torque of every wheel from the VDC; a drive takes the entry of `unimoc.cart.wheel`. Torques and speeds of the cart messages are in the **cart frame** (positive drives the cart forward); `unimoc.cart.reversed` maps it to the rotor frame. |
+| **stop** | The cart drive mode without the VDC and the pedal state (or after a bus-off): the drive brakes the cart to standstill with `unimoc.cart.stop_torque`, as far as the DC-link and battery limits allow, then disengages. |
 | **limp-home** | The cart drive mode without the VDC: the torque comes from the pedal state, brake pedal first, ramped and limited to `unimoc.cart.limp_home_torque`. The readiness timeout waits meanwhile; the VDC takes over again only at standstill. |
 | **e-bike control** | The local source of the engagement and of the torque of a drive (`src/ebike/ebike_control.*`, `DriveNode::SetLocalControl()`): it combines the **pedal observer**, the **assist law** and the display link and asks for the drive **on demand**. With it the bus readiness `ENGAGED` no longer engages the drive. |
 | **accelerator control** | The local control of a drive without the e-bike (`src/drive/accelerator_control.*`, `unimoc.accel.mode`): the torque from the accelerator, the brake lever braking regeneratively; it engages the drive on demand like the **e-bike control**. |

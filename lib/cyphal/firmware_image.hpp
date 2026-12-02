@@ -8,9 +8,9 @@
  *    @file firmware_image.hpp
  *    @brief The UNIMOC firmware image header and its CRC32 check (docs/system_plan.md, firmware update).
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -35,7 +35,7 @@ namespace unimoc::cyphal {
  * | 8 | 8 | VCS revision |
  * | 16 | 4 | payload size [bytes] |
  * | 20 | 4 | CRC32 (IEEE 802.3, reflected) of the payload |
- * | 24 | 16 | board name, zero padded (`unimoc_jacobi`, `nucleo_h743zi`, `native_sim`) |
+ * | 24 | 16 | board name, zero padded (`unimoc_jacobi`, `native_sim`) |
  *
  * `scripts/make_firmware_image.py` writes it. The payload is the image of the bootloader
  * (STM32H7: the MCUboot image `zephyr.signed.bin`, signed; the bootloader checks hash and

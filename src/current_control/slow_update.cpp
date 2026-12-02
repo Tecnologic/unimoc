@@ -8,9 +8,9 @@
  *    @file slow_update.cpp
  *    @brief Background current-control update implementation.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include "slow_update.hpp"
@@ -494,6 +494,7 @@ void SlowUpdate::FuseHall(const CycleRecord& cycle) noexcept {
   while (count < events.size() && hardware_->PopHallEvent(events[count])) {
     ++count;
   }
+  RecordHallSweep(std::span<const observer::HallEvent>{events.data(), count});
   if (!hall.Enabled() || motor_type_ == system::MotorType::kAsm) {
     return;  // taken anyway, so the queue of the platform never overflows; an ASM's Hall is not its field
   }
@@ -502,6 +503,36 @@ void SlowUpdate::FuseHall(const CycleRecord& cycle) noexcept {
               cycle.timestamp - reference_offset_ticks_,
               kTickPeriod,
               isr_->mech_obs);
+}
+
+void SlowUpdate::RecordHallSweep(const std::span<const observer::HallEvent> events) noexcept {
+  const uint32_t kGeneration = hall_sweep_generation_.load(std::memory_order_acquire);
+  if (kGeneration == 0U) {
+    return;
+  }
+  const bool kNew = kGeneration != hall_sweep_running_;
+  if (kNew) {
+    hall_sweep_running_ = kGeneration;
+    hall_sweep_.Reset();
+    hall_sweep_code_ = 0U;  // the first edge only gives the code
+  }
+  // The forced angle of this cycle: the edge lies within it (at most a cycle's rotation off).
+  const bool kRecord = hall_sweep_recording_.load(std::memory_order_acquire) &&
+                       forced_state_.load(std::memory_order_relaxed) != kForcedOff;
+  bool changed = kNew;
+  for (const observer::HallEvent& event : events) {
+    if (kRecord && hall_sweep_code_ != 0U && event.code != hall_sweep_code_) {
+      hall_sweep_.Add(hall_sweep_code_,
+                      event.code,
+                      forced_now_.angle,
+                      forced_now_.speed > unit::AngularVelocity{});
+      changed = true;
+    }
+    hall_sweep_code_ = event.code;
+  }
+  if (changed) {
+    hall_sweep_status_.Write(HallSweepStatus{kGeneration, hall_sweep_});
+  }
 }
 
 }  // namespace unimoc::current_control

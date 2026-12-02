@@ -8,9 +8,9 @@
  *    @file settings_store_test.cpp
  *    @brief Tests for settings storage, validation, and mutation boundaries.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 
@@ -228,6 +228,24 @@ ZTEST(settings_store, test_dc_link_voltages_are_ordered_and_within_the_capabilit
   zexpect_equal(ctx.store.GetSnapshot().Get().dc_link_trip, 56.0_V);
 }
 
+ZTEST(settings_store, test_undervoltage_voltages_are_ordered_below_the_regen_derating) {
+  Fixture ctx;
+  zassert_equal(ctx.store.Load(), SettingsStatus::kFactoryDefaults);
+  auto operations = ctx.store.GetOperations();
+  const auto kSet = [&operations](const Voltage derate_start, const Voltage cutoff) {
+    return operations.Update([derate_start, cutoff](NvmSettings& settings) {
+      settings.dc_link_undervoltage_derate_start = derate_start;
+      settings.dc_link_cutoff = cutoff;
+    });
+  };
+  zexpect_equal(kSet(21.0_V, 19.8_V), SettingsStatus::kSuccess);     // the 6S LiPo of the cart tests
+  zexpect_equal(kSet(22.0_V, 22.0_V), SettingsStatus::kOutOfRange);  // no derating range
+  zexpect_equal(kSet(22.0_V, 0.0_V), SettingsStatus::kOutOfRange);   // no cut-off
+  const Voltage kRegenStart = ctx.store.GetSnapshot().Get().dc_link_regen_derate_start;
+  zexpect_equal(kSet(kRegenStart, 20.0_V), SettingsStatus::kOutOfRange);  // overlaps the regen derating
+  zexpect_equal(ctx.store.GetSnapshot().Get().dc_link_cutoff, 19.8_V);
+}
+
 ZTEST(settings_store, test_cart_settings_are_validated) {
   Fixture ctx;
   zassert_equal(ctx.store.Load(), SettingsStatus::kFactoryDefaults);
@@ -251,6 +269,8 @@ ZTEST(settings_store, test_cart_settings_are_validated) {
   zexpect_equal(kSet([](NvmSettings& settings) { settings.cart_battery_share = 1.5_ratio; }),
                 SettingsStatus::kOutOfRange);
   zexpect_equal(kSet([](NvmSettings& settings) { settings.cart_limp_home_torque = -1.0_Nm; }),
+                SettingsStatus::kOutOfRange);
+  zexpect_equal(kSet([](NvmSettings& settings) { settings.cart_stop_torque = -1.0_Nm; }),
                 SettingsStatus::kOutOfRange);
   zexpect_equal(kSet([](NvmSettings& settings) { settings.cart_torque_ramp = 0.0_Nm / 1.0_s; }),
                 SettingsStatus::kOutOfRange);

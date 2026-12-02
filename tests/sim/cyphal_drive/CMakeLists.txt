@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # The Cyphal application of the drive on native_sim: DriveNode with the real
 # current-control runtime, the simulated plant and the settings on ZMS,

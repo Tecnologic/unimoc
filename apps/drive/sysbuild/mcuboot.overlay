@@ -1,5 +1,5 @@
 /*
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  *
  * The flash layout of the drive for the MCUboot image of the sysbuild (the
  * overlay of the application is not applied to it). unimoc_jacobi has it in

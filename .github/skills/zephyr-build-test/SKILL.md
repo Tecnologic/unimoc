@@ -27,17 +27,21 @@ CodeChecker version       # pip install codechecker
 
 ```text
 unimoc/scripts/check_format.sh      # clang-format, all non-vendored C/C++ files
-unimoc/scripts/twister_sca.sh       # all twister scenarios on native_sim, unimoc_jacobi and nucleo_h743zi, with clang-tidy
+unimoc/scripts/twister_sca.sh       # all twister scenarios on native_sim, unimoc_jacobi, unimoc_zuse and nucleo_h743zi, with clang-tidy
 ```
 
 `twister_sca.sh` builds every scenario under `unimoc/` (the application and
-all `tests/`), runs the ztest suites on `native_sim`, builds the `unimoc_jacobi` and
-`nucleo_h743zi` ones,
-and analyses each build with clang-tidy using the repository `.clang-tidy`.
-A clang-tidy finding in UNIMOC code fails that scenario's build; the report
-is in the console (`--inline-logs`) and in
-`twister-out/<platform>/.../sca/codechecker/`. Extra arguments go to twister,
-for example `-p native_sim/native/64` or `-T unimoc/tests/lib/units`.
+all `tests/`), runs the ztest suites on `native_sim`, builds the `unimoc_jacobi`, `unimoc_zuse` and `nucleo_h743zi` ones (the
+NUCLEO-H743ZI runs the VDC only),
+and then runs clang-tidy (through CodeChecker) with the repository
+`.clang-tidy` on the repository sources of these builds: once per source
+file and platform, from the merged compile databases
+(`scripts/sca_compile_db.py`), in parallel. Analysing every build, as
+Zephyr's SCA does, checked the shared sources up to 37 times. A twister
+failure or a clang-tidy finding in UNIMOC code fails the run; the findings
+are in the console and in `twister-out/sca/codechecker/`. Extra arguments
+go to twister, for example `-p native_sim/native/64` or
+`-T unimoc/tests/lib/units`.
 
 ## Focused loops
 

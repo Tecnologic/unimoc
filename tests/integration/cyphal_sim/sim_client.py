@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Synchronous wrapper around a pycyphal node for the integration tests: one
 # CAN interface (slcan, classic CAN), local node-ID 127, the drive at node-ID 10.
@@ -188,7 +188,7 @@ class SimClient:
         self.heartbeat = self.node.make_subscriber(uavcan.node.Heartbeat_1_0)
         self.telemetry = self.node.make_subscriber(unimoc.drive.Telemetry_0_1, PORT_TELEMETRY)
         self.plant = self.node.make_subscriber(unimoc.sim.Plant_0_1, PORT_PLANT)
-        self.drive_status = self.node.make_subscriber(unimoc.cart.DriveStatus_0_2, PORT_DRIVE_STATUS)
+        self.drive_status = self.node.make_subscriber(unimoc.cart.DriveStatus_0_3, PORT_DRIVE_STATUS)
         self.commissioning = self.node.make_subscriber(unimoc.drive.CommissioningStatus_0_1, PORT_COMMISSIONING)
         self.homing = self.node.make_subscriber(uavcan.primitive.scalar.Natural8_1_0, PORT_HOMING_STATE)
         self.port_list = self.node.make_subscriber(uavcan.node.port.List_1_0)

@@ -23,9 +23,9 @@
  *
  *    Not run on hardware yet.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include "foc_stm32h7.hpp"
@@ -78,14 +78,19 @@ constexpr uint32_t kMasterMode2Oc4Oc6Rising = TIM_CR2_MMS2_3 | TIM_CR2_MMS2_2;
 constexpr uint32_t kRepetitionPeakOnly = 1U;
 constexpr uint32_t kRepetitionEveryBoundary = 0U;
 
-// ADC clock: asynchronous from the kernel clock (pll2_p_ck) with PRESC = /4.
-// Rev. Y allows 36 MHz; rev. V halves the clock internally once more.
-constexpr uint32_t kAdcPrescalerCode = 2U;  // PRESC = 0b0010: divided by 4
+// ADC clock: asynchronous from the kernel clock (pll2_p_ck). The conversion
+// clock is the kernel clock / 4 on both silicon revisions: PRESC = /4 on
+// rev. Y (36 MHz limit); rev. V halves its input once more, so PRESC = /2
+// there (50 MHz limit after its divider).
 constexpr uint32_t kAdcClockHz = kAdcKernelClockHz / 4U;
 static_assert(kAdcClockHz <= 36'000'000U, "ADC clock above the rev. Y limit");
+constexpr uint32_t kAdcPrescalerRevisionY = 2U;  // PRESC = 0b0010: divided by 4
+constexpr uint32_t kAdcPrescalerRevisionV = 1U;  // PRESC = 0b0001: divided by 2, then by 2 inside
 
 // Silicon revisions (DBGMCU_IDCODE REV_ID).
 constexpr uint32_t kRevisionY = 0x1003U;
+// Highest core clock of a rev. Y part.
+constexpr uint32_t kRevisionYMaxCoreClockHz = 400'000'000U;
 
 // 12 bit resolution, the same code on rev. Y and rev. V (LL_ADC_RESOLUTION_12B).
 constexpr uint32_t kResolution12Bit = ADC_CFGR_RES_1;
@@ -124,8 +129,8 @@ constexpr bool kTiming = IS_ENABLED(CONFIG_UNIMOC_HOT_PATH_TIMING);
 // Break input (net PWM_BREAK): the external enable. High = released, low or open = break.
 const struct gpio_dt_spec kEnableInput = GPIO_DT_SPEC_GET_BY_IDX(DT_PATH(zephyr_user), break_gpios, 0);
 
-// BDTR: break input on, active low, 3 = 8 samples at f_DTS filter (about 40 ns
-// at 200 MHz); idle level (low) is driven while MOE = 0 (OSSI/OSSR), no
+// BDTR: break input on, active low, 3 = 8 samples at f_DTS filter (about 33 ns
+// at 240 MHz); idle level (low) is driven while MOE = 0 (OSSI/OSSR), no
 // automatic re-enable.
 constexpr uint32_t kBreakConfig = TIM_BDTR_BKE | (3U << TIM_BDTR_BKF_Pos) | TIM_BDTR_OSSI | TIM_BDTR_OSSR;
 
@@ -186,7 +191,7 @@ uint32_t BoostBits() noexcept {
   if (IsRevisionY()) {
     return (kAdcClockHz > 20'000'000U) ? ADC_CR_BOOST_0 : 0U;
   }
-  constexpr uint32_t kHalf = kAdcClockHz / 2U;
+  constexpr uint32_t kHalf = kAdcClockHz;  // the clock after the internal divider
   if (kHalf <= 6'250'000U) {
     return 0U;
   }
@@ -224,8 +229,8 @@ bool InitAdcClocks() noexcept {
     }
   }
   for (ADC_Common_TypeDef* common : {ADC12_COMMON, ADC3_COMMON}) {
-    common->CCR =
-        (common->CCR & ~(ADC_CCR_CKMODE | ADC_CCR_PRESC)) | (kAdcPrescalerCode << ADC_CCR_PRESC_Pos);
+    common->CCR = (common->CCR & ~(ADC_CCR_CKMODE | ADC_CCR_PRESC)) |
+                  ((IsRevisionY() ? kAdcPrescalerRevisionY : kAdcPrescalerRevisionV) << ADC_CCR_PRESC_Pos);
   }
   return true;
 }
@@ -472,6 +477,9 @@ bool Initialize(const unit::Frequency pwm_frequency,
   if (kPwmHz == 0U || (kLowSideCurrentSense && every_half_period)) {
     return false;  // low-side shunts: no valid sample at the peak
   }
+  if (kCoreClockHz > kRevisionYMaxCoreClockHz && IsRevisionY()) {
+    return false;  // a rev. Y part runs above its rating: no power stage
+  }
 
   // A restart (new settings): stop what the last Initialize() started, also
   // when it failed half way.
@@ -577,7 +585,7 @@ PowerStageState GetPowerStageState() noexcept {
 
 uint32_t TimerClockFrequency() noexcept { return kTimerClockHz; }
 
-uint32_t AdcClockFrequency() noexcept { return IsRevisionY() ? kAdcClockHz : kAdcClockHz / 2U; }
+uint32_t AdcClockFrequency() noexcept { return kAdcClockHz; }
 
 uint32_t TimerAutoReload() noexcept { return g_auto_reload; }
 

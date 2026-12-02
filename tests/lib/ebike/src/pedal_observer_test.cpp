@@ -8,9 +8,9 @@
  *    @file pedal_observer_test.cpp
  *    @brief ztest coverage of the pedal observer with a simulated crank, torque ripple and pulse train.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include "pedal_observer.hpp"

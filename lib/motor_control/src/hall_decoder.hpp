@@ -8,9 +8,9 @@
  *    @file hall_decoder.hpp
  *    @brief Sectors and edge angles of three 120 degree Hall sensors.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -43,6 +43,41 @@ namespace unimoc::observer {
  * boundary in both directions of rotation; a sensor hysteresis would need a
  * table per direction (docs/hotpath_plan.md, section 5).
  */
+/// Number of Hall maps: the orders of the three inputs.
+inline constexpr uint8_t kHallMaps = 6U;
+
+/**
+ * @brief Reorders the three Hall inputs (`unimoc.observer.hall.map`).
+ *
+ * Bit i of the result (A, B, C) is the input that map @p map names for it:
+ * 0 A B C (as wired), 1 A C B, 2 B A C, 3 B C A, 4 C A B, 5 C B A. A map
+ * that swaps two inputs reverses the code sequence; one that rotates them
+ * moves the sectors by 120 degrees, which the offset takes as well, so M5
+ * chooses between 0 and 1 only. An unknown map leaves the code as it is.
+ *
+ * @param map Map 0..5.
+ * @param raw Code of the inputs, bit 0 = input A.
+ * @return The code the decoder takes.
+ */
+[[nodiscard]] constexpr uint8_t MapHallCode(const uint8_t map, const uint8_t raw) noexcept {
+  constexpr std::array<std::array<uint8_t, 3>, kHallMaps> kInputs{{
+      {0U, 1U, 2U},
+      {0U, 2U, 1U},
+      {1U, 0U, 2U},
+      {1U, 2U, 0U},
+      {2U, 0U, 1U},
+      {2U, 1U, 0U},
+  }};
+  if (map >= kHallMaps) {
+    return raw;
+  }
+  uint8_t code = 0U;
+  for (uint8_t bit = 0U; bit < 3U; ++bit) {
+    code = static_cast<uint8_t>(code | static_cast<uint8_t>(((raw >> kInputs[map][bit]) & 1U) << bit));
+  }
+  return code;
+}
+
 class HallDecoder {
  public:
   /// Number of sectors per electrical revolution.

@@ -8,9 +8,9 @@
  *    @file position_controller_test.cpp
  *    @brief ztest coverage of the cascaded position and speed controller.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include "position_controller.hpp"
@@ -198,6 +198,23 @@ ZTEST(position_controller, test_speed_demand_is_the_limited_position_loop) {
     (void)c.SpeedDemand(0.35_rad, 40.0_rad_per_s, 1_ms);
   }
   UNIMOC_EXPECT_NEAR(c.SpeedDemand(0.395_rad, 0.1_rad_per_s, 1_ms), 0.05_rad_per_s, 1e-4_rad_per_s);
+  zexpect_true(c.in_position);
+}
+
+// --- Trajectory: speed feedforward plus the P correction, in_position at the target
+ZTEST(position_controller, test_trajectory_demand_adds_the_feedforward) {
+  auto c = MakeDefault();
+  // On the reference: the demand is the feedforward.
+  const AngularVelocity kOnTrack =
+      c.TrajectoryDemand(5.0_rad, 1.0_rad, 20.0_rad_per_s, 1.0_rad, 20.0_rad_per_s);
+  UNIMOC_EXPECT_FLOAT_EQ(kOnTrack, 20.0_rad_per_s);
+  zexpect_false(c.in_position);
+  // 0.1 rad behind the reference: kp 10 adds 1 rad/s; no speed limit applies.
+  const AngularVelocity kBehind =
+      c.TrajectoryDemand(5.0_rad, 1.0_rad, 60.0_rad_per_s, 0.9_rad, 20.0_rad_per_s);
+  UNIMOC_EXPECT_NEAR(kBehind, 61.0_rad_per_s, 1e-4_rad_per_s);
+  // At rest on the target.
+  (void)c.TrajectoryDemand(5.0_rad, 5.0_rad, AngularVelocity{}, 5.005_rad, AngularVelocity{});
   zexpect_true(c.in_position);
 }
 

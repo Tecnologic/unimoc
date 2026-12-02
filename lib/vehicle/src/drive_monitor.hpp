@@ -8,9 +8,9 @@
  *    @file drive_monitor.hpp
  *    @brief The state of the wheel drives as the VDC sees it from their drive status.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -100,6 +100,25 @@ class DriveMonitor {
   /// The last report of @p wheel (default values before the first one).
   [[nodiscard]] const DriveReport& Report(const Wheel wheel) const noexcept {
     return entries_[Index(wheel)].report;
+  }
+
+  /**
+   * @brief Mean wheel speed of the cart: the mean of the fresh, finite wheel speeds (cart frame).
+   *
+   * Zero without a fresh report: the cart counts as standing, so a brake
+   * fades out and no drive torque is commanded anyway (no window).
+   */
+  [[nodiscard]] unit::AngularVelocity MeanWheelSpeed(const uint64_t now_us) const noexcept {
+    unit::AngularVelocity sum{};
+    float count = 0.0F;
+    for (const Wheel kWheel : kWheels) {
+      const unit::AngularVelocity kSpeed = entries_[Index(kWheel)].report.wheel_speed;
+      if (Fresh(kWheel, now_us) && unit::IsFinite(kSpeed)) {
+        sum = sum + kSpeed;
+        count += 1.0F;
+      }
+    }
+    return (count > 0.0F) ? sum / count : unit::AngularVelocity{};
   }
 
   /**

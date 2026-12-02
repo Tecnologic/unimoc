@@ -8,9 +8,9 @@
  *    @file status_leds.hpp
  *    @brief Status LEDs: code running, power stage enabled, error and load warning.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -36,8 +36,8 @@ using TrafficCounterCallback = uint32_t (*)() noexcept;
  *  - ERROR is on while a power stage fault is latched, and flashes at 5 Hz
  *    for two seconds after the overload counter has risen (high load warning).
  *  - CAN is lit for every 100 ms tick in which a Cyphal/CAN frame was received or sent. If the
- *    alias names the RUN pin (NUCLEO-H743ZI), the RUN LED blinks at 5 Hz for half a second after each frame
- * instead.
+ *    alias names the RUN pin (a board with one LED), the RUN LED blinks at 5 Hz for half a second
+ *    after each frame instead.
  *
  * @param overload_counter Counter polled for the high load warning.
  * @param traffic_counter Counter polled for the CAN traffic LED.

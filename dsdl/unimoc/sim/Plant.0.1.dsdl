@@ -2,7 +2,7 @@
 # drive on the port of the register uavcan.pub.sim_plant.id together with
 # unimoc.drive.Telemetry. Compare it with the estimates of the controller.
 #
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 uint32 control_cycles
 # Control cycles of the simulated platform since its start or reset.

@@ -9,9 +9,9 @@
  *    @brief Platform boundary of the board inputs: power board detect, gate driver supply, accelerator
  *           and brake lever (thread context only).
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -25,7 +25,7 @@ namespace unimoc::hardware {
  * @brief The slow inputs of a board, read by the drive thread.
  *
  * Every input is optional: a board without it reports std::nullopt, and the
- * drive does not gate on it (the NUCLEO-H743ZI has none of them).
+ * drive does not gate on it (the simulation can leave each one out).
  */
 struct BoardInputs {
   /// The power board is plugged in (Jacobi: PWR_DET on PE4, low = present).

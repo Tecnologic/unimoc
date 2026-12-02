@@ -8,9 +8,9 @@
  *    @file settings_registers.hpp
  *    @brief Register table of NvmSettings and the byte encoding of one register value.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -159,6 +159,8 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Setting(reg::kBatteryChargeIMax, "Largest regenerative charge current, up to the hardware limit", AtLeast(0.0F)), settings.battery_charge_current_max...);
   visit(Setting(reg::kBatteryRegenDerateVoltage, "DC-link voltage from which regenerative braking derates to zero at the trip voltage", AtLeast(0.0F)), settings.dc_link_regen_derate_start...);
   visit(Setting(reg::kBatteryTripVoltage, "DC-link voltage that trips the power stage; above the derate voltage, up to the hardware limit", AtLeast(0.0F)), settings.dc_link_trip...);
+  visit(Setting(reg::kBatteryDriveDerateVoltage, "DC-link voltage below which the drive current derates to zero at the cut-off voltage; below the regen derate voltage", AtLeast(0.0F)), settings.dc_link_undervoltage_derate_start...);
+  visit(Setting(reg::kBatteryCutoffVoltage, "DC-link voltage at which no drive current is allowed; above the logic supply drop-out, below the undervoltage derate voltage", AtLeast(0.0F)), settings.dc_link_cutoff...);
   visit(Setting(reg::kPmsmFluxPm, "Permanent-magnet flux linkage psi_PM (EESM: the nominal excitation flux)", AtLeast(0.0F)), settings.flux_pm...);
   visit(Setting(reg::kPmsmLD, "d-axis inductance L_d", AtLeast(0.0F)), settings.l_d...);
   visit(Setting(reg::kPmsmLQ, "q-axis inductance L_q", AtLeast(0.0F)), settings.l_q...);
@@ -175,6 +177,7 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Setting(reg::kPmsmFluxObsRSpeed, "Speed weight k of the flux angle noise, R_flux = R + k / omega^2; 0: R at every speed", AtLeast(0.0F), "rad^4/s^2"), settings.pmsm_flux_obs_r_speed...);
   visit(Setting(reg::kHallEnable, "1 fuses the Hall sensors into the observer", Between(0.0F, 1.0F)), settings.hall_enable...);
   visit(Setting(reg::kHallOffset, "Electrical angle at which Hall A rises"), settings.hall_offset...);
+  visit(Setting(reg::kHallMap, "Order of the Hall inputs: 0 A B C as wired, 1 A C B, 2 B A C, 3 B C A, 4 C A B, 5 C B A", Between(0.0F, 5.0F)), settings.hall_map...);
   visit(Setting(reg::kHallREdge, "Measurement noise of a Hall edge", AtLeast(0.0F), "rad^2"), settings.hall_r_edge...);
   visit(Setting(reg::kHallRSector, "Measurement noise of the Hall sector bound", AtLeast(0.0F), "rad^2"), settings.hall_r_sector...);
   visit(Setting(reg::kAsmObsGI, "Stator current correction gain g_i of the ASM flux observer"), settings.asm_obs_g_i...);
@@ -214,6 +217,7 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Setting(reg::kPosKiSpeed, "Integral gain of the speed loop of the position controller"), settings.pos_ki_speed...);
   visit(Tunable(reg::kPosSpeedLimit, "Largest mechanical speed of the position controller"), settings.pos_speed_limit...);
   visit(Tunable(reg::kPosAccelLimit, "Largest rate of change of the speed demand of the position controller"), settings.pos_accel_limit...);
+  visit(Tunable(reg::kPosTorqueLimit, "Torque bound of a move the drive plans itself (position without a trajectory); 0: only the motor and battery limits", AtLeast(0.0F)), settings.pos_torque_limit...);
   visit(Tunable(reg::kPosPosTol, "Position tolerance of in-position", AtLeast(0.0F)), settings.pos_position_tolerance...);
   visit(Tunable(reg::kPosSpeedTol, "Speed tolerance of in-position", AtLeast(0.0F)), settings.pos_speed_tolerance...);
   visit(Setting(reg::kPosHomingSpeed, "Speed of the homing run"), settings.pos_homing_speed...);
@@ -256,6 +260,7 @@ void ForEachRegister(const Visitor& visit, Settings&... settings) {
   visit(Tunable(reg::kCartStatusRate, "Drive status rate; 0 stops it", Between(0.0F, 1000.0F), "Hz"), settings.cart_status_rate...);
   visit(Tunable(reg::kCartTorqueRamp, "Torque ramp when the source of the cart torque changes", AtLeast(0.0F), "N m/s"), settings.cart_torque_ramp...);
   visit(Tunable(reg::kCartLimpHomeTorque, "Wheel torque of a fully pressed pedal in limp-home mode", AtLeast(0.0F)), settings.cart_limp_home_torque...);
+  visit(Tunable(reg::kCartStopTorque, "Braking wheel torque to standstill when the VDC and the pedals are lost; 0 coasts", AtLeast(0.0F)), settings.cart_stop_torque...);
   visit(Tunable(reg::kCartStandstillSpeed, "Wheel speed below which the cart stands still", AtLeast(0.0F)), settings.cart_standstill_speed...);
   visit(Setting(reg::kCartBatteryShare, "Share of the BMS current limits this drive may use", Between(0.0F, 1.0F)), settings.cart_battery_share...);
   visit(Setting(reg::kEbikePulsesPerRev, "E-bike cadence pulses per crank revolution", Between(2.0F, 64.0F)), settings.ebike_pulses_per_rev...);

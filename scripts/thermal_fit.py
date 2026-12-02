@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Fits the thermal parameters of a motor (unimoc.motor.thermal.C_winding,
 # C_stator, R_winding, R_stator) to a heat run (docs/motor_thermal_plan.md,

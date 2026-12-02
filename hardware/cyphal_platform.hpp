@@ -14,9 +14,9 @@
  *    (hardware/zephyr_stm32h7, hardware/zephyr_sim): extra CAN interfaces,
  *    registers and publications. Thread context only.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once

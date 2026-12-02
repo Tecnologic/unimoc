@@ -8,9 +8,9 @@
  *    @file settings_registers_test.cpp
  *    @brief ztest suite of the register table and the register value encoding.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 
@@ -44,7 +44,7 @@ ZTEST(settings_registers, test_every_register_has_a_unique_short_name) {
         names[count++] = name;
       },
       kSettings);
-  zexpect_equal(count, 155U);
+  zexpect_equal(count, 160U);
 }
 
 ZTEST(settings_registers, test_every_register_round_trips_and_fits_the_buffer) {
@@ -79,7 +79,7 @@ ZTEST(settings_registers, test_every_register_round_trips_and_fits_the_buffer) {
       },
       source,
       decoded);
-  zexpect_equal(visited, 155U);
+  zexpect_equal(visited, 160U);
 
   ForEachRegister(
       [&](std::string_view name, const auto& expected, const auto& actual) {
@@ -205,6 +205,14 @@ ZTEST(settings_registers, test_node_name_needs_its_terminator_and_fits_the_limit
   identity.SetName("x");
   std::array<std::byte, kMaxRegisterValueSize> bytes{};
   zexpect_equal(EncodeRegisterValue(identity.name, bytes), 2U);
+}
+
+ZTEST(settings_registers, test_unit_symbols_of_length_velocity_and_acceleration) {
+  zexpect_true(UnitSymbol<Length>() == "m");
+  zexpect_true(UnitSymbol<Velocity>() == "m/s");
+  zexpect_true(UnitSymbol<Acceleration>() == "m/s^2");
+  zexpect_true(UnitSymbol<LengthPerAngle>() == "m/rad");
+  zexpect_true(UnitSymbol<AngularVelocity>() == "rad/s");
 }
 
 }  // namespace unimoc::settings::test

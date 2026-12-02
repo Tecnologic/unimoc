@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # ztest suite of the e-bike control (src/ebike/ebike_control.cpp): pedal sensor, display link, assist and
 # engagement on demand against a fake pedal sensor and display line, without bus or plant.

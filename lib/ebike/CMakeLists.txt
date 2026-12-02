@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 add_library(unimoc_ebike INTERFACE)
 target_include_directories(unimoc_ebike INTERFACE

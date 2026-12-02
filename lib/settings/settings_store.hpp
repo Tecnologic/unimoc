@@ -8,9 +8,9 @@
  *    @file settings_store.hpp
  *    @brief Read-only settings snapshots and authorized operations.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -140,17 +140,20 @@ template <unit::UnitLike U>
          unit::IsFinite(settings.speed_accel_limit) && unit::IsFinite(settings.pos_kp_pos) &&
          unit::IsFinite(settings.pos_kp_speed) && unit::IsFinite(settings.pos_ki_speed) &&
          unit::IsFinite(settings.pos_speed_limit) && unit::IsFinite(settings.pos_accel_limit) &&
-         unit::IsFinite(settings.pos_position_tolerance) && unit::IsFinite(settings.pos_speed_tolerance) &&
-         unit::IsFinite(settings.pos_homing_speed) && unit::IsFinite(settings.pos_homing_current) &&
-         unit::IsFinite(settings.adc_offset_a) && unit::IsFinite(settings.adc_offset_b) &&
-         unit::IsFinite(settings.adc_offset_c) && unit::IsFinite(settings.adc_gain_c) &&
-         unit::IsFinite(settings.adc_gain_a) && unit::IsFinite(settings.adc_gain_b) &&
-         unit::IsFinite(settings.adc_gain_vdc) && unit::IsFinite(settings.telemetry_rate) &&
-         unit::IsFinite(settings.command_timeout) && unit::IsFinite(settings.dc_link_regen_derate_start) &&
-         unit::IsFinite(settings.dc_link_trip) && unit::IsFinite(settings.cart_timeout) &&
+         unit::IsFinite(settings.pos_torque_limit) && unit::IsFinite(settings.pos_position_tolerance) &&
+         unit::IsFinite(settings.pos_speed_tolerance) && unit::IsFinite(settings.pos_homing_speed) &&
+         unit::IsFinite(settings.pos_homing_current) && unit::IsFinite(settings.adc_offset_a) &&
+         unit::IsFinite(settings.adc_offset_b) && unit::IsFinite(settings.adc_offset_c) &&
+         unit::IsFinite(settings.adc_gain_c) && unit::IsFinite(settings.adc_gain_a) &&
+         unit::IsFinite(settings.adc_gain_b) && unit::IsFinite(settings.adc_gain_vdc) &&
+         unit::IsFinite(settings.telemetry_rate) && unit::IsFinite(settings.command_timeout) &&
+         unit::IsFinite(settings.dc_link_regen_derate_start) && unit::IsFinite(settings.dc_link_trip) &&
+         unit::IsFinite(settings.dc_link_undervoltage_derate_start) &&
+         unit::IsFinite(settings.dc_link_cutoff) && unit::IsFinite(settings.cart_timeout) &&
          unit::IsFinite(settings.cart_status_rate) && unit::IsFinite(settings.cart_torque_ramp) &&
-         unit::IsFinite(settings.cart_limp_home_torque) && unit::IsFinite(settings.cart_standstill_speed) &&
-         unit::IsFinite(settings.cart_battery_share) && IsFiniteEbike(settings) && IsFiniteThermal(settings);
+         unit::IsFinite(settings.cart_limp_home_torque) && unit::IsFinite(settings.cart_stop_torque) &&
+         unit::IsFinite(settings.cart_standstill_speed) && unit::IsFinite(settings.cart_battery_share) &&
+         IsFiniteEbike(settings) && IsFiniteThermal(settings);
 }
 
 [[nodiscard]] inline bool IsValidEnumValues(const NvmSettings& settings) noexcept {
@@ -167,8 +170,8 @@ template <unit::UnitLike U>
       std::find(kControlDividers.begin(), kControlDividers.end(), settings.control_divider) !=
           kControlDividers.end();
   return kValidMotorType && kValidDivider && kValidControlMode && kValidPwmFrequency &&
-         settings.excitation_mode <= 1U && settings.hall_enable <= 1U && settings.cart_wheel <= 3U &&
-         settings.cart_reversed <= 1U;
+         settings.excitation_mode <= 1U && settings.hall_enable <= 1U && settings.hall_map <= 5U &&
+         settings.cart_wheel <= 3U && settings.cart_reversed <= 1U;
 }
 
 [[nodiscard]] inline bool IsValidProfile(const SettingsProfile& profile) noexcept {
@@ -327,7 +330,10 @@ template <std::size_t kCount>
       settings.motor_omega_max < ZeroOf(settings.motor_omega_max) ||
       settings.dc_link_regen_derate_start <= ZeroOf(settings.dc_link_regen_derate_start) ||
       settings.dc_link_trip <= settings.dc_link_regen_derate_start ||
-      settings.dc_link_trip > limits.max_dc_link_voltage) {
+      settings.dc_link_trip > limits.max_dc_link_voltage ||
+      settings.dc_link_cutoff <= ZeroOf(settings.dc_link_cutoff) ||
+      settings.dc_link_undervoltage_derate_start <= settings.dc_link_cutoff ||
+      settings.dc_link_undervoltage_derate_start >= settings.dc_link_regen_derate_start) {
     return SettingsStatus::kOutOfRange;
   }
   // The PWM frequency and the control divider the board runs (control_timing.hpp).
@@ -350,6 +356,7 @@ template <std::size_t kCount>
       settings.excitation_obs_tau <= ZeroOf(settings.excitation_obs_tau) ||
       settings.pos_position_tolerance < ZeroOf(settings.pos_position_tolerance) ||
       settings.pos_speed_tolerance < ZeroOf(settings.pos_speed_tolerance) ||
+      settings.pos_torque_limit < ZeroOf(settings.pos_torque_limit) ||
       settings.pos_homing_current < ZeroOf(settings.pos_homing_current)) {
     return SettingsStatus::kOutOfRange;
   }
@@ -404,6 +411,7 @@ template <std::size_t kCount>
       settings.cart_status_rate > kMaxTelemetryRate ||
       settings.cart_torque_ramp <= ZeroOf(settings.cart_torque_ramp) ||
       settings.cart_limp_home_torque < ZeroOf(settings.cart_limp_home_torque) ||
+      settings.cart_stop_torque < ZeroOf(settings.cart_stop_torque) ||
       settings.cart_standstill_speed < ZeroOf(settings.cart_standstill_speed) ||
       !kIsRatio(settings.cart_battery_share)) {
     return SettingsStatus::kOutOfRange;

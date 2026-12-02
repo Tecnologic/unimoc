@@ -8,13 +8,13 @@
  *    @file ebike_io.cpp
  *    @brief E-bike hardware of the STM32H7 platform: none.
  *
- *    The NUCLEO-H743ZI and the Jacobi drive have no crank sensor and no
+ *    The Jacobi drive has no crank sensor and no
  *    display. The e-bike control is off (CONFIG_UNIMOC_EBIKE depends on the
  *    simulation); these functions only satisfy the interface.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 

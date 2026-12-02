@@ -90,7 +90,7 @@ jobs:
       - name: clang-format
         run: unimoc/scripts/check_format.sh
 
-      - name: Twister with clang-tidy (native_sim, unimoc_jacobi, nucleo_h743zi)
+      - name: Twister with clang-tidy (native_sim, unimoc_jacobi, unimoc_zuse, nucleo_h743zi)
         run: unimoc/scripts/twister_sca.sh
 
       # A failing pytest scenario only prints its command line in the twister
@@ -113,7 +113,7 @@ jobs:
           path: |
             twister-out/twister.json
             twister-out/twister_report.xml
-            twister-out/**/sca/codechecker/
+            twister-out/sca/codechecker/
             twister-out/**/twister_harness.log
             twister-out/**/handler.log
 

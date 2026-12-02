@@ -6,11 +6,11 @@
  *    \____/_/ |_/___/_/  /_/\____/\____/
  *
  *    @file main.cpp
- *    @brief Motor identification M1, M2 and M3 against the simulated motor.
+ *    @brief Motor identification M1, M2, M3 and M5 against the simulated motor.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include <zephyr/ztest.h>
@@ -266,6 +266,158 @@ ZTEST_F(sim_identification, test_abort_and_a_lost_enable_end_the_run) {
 
   zexpect_equal(identification.Start(0U), StartResult::kNoMeasurement);
   zexpect_equal(identification.Start(unimoc::identification::kMeasureResistance), StartResult::kNotReleased);
+}
+
+namespace {
+
+constexpr Angle kHallOffset = 0.7_rad;  // about 40 degrees of mounting misalignment
+
+/// The plant of Before() with the Hall sensors at kHallOffset, on a free shaft.
+void UseHallOffset(const sim_identification_fixture& fixture) {
+  unimoc::sim::SimulationParameters parameters = unimoc::sim::ParametersFromSettings(fixture.settings);
+  parameters.pmsm.stator_resistance = kResistance;
+  parameters.pmsm.l_d = kLd;
+  parameters.pmsm.l_q = kLq;
+  parameters.pmsm.flux_pm = kFlux;
+  parameters.mechanics.coulomb_friction = 0.025_Nm;
+  parameters.inverter.dead_time = kDeadTime * fixture.settings.pwm_frequency;
+  parameters.dc_link_voltage = kDcLink;
+  parameters.hall.offset = kHallOffset;
+  zassert_equal(sim::Plant().Configure(parameters), unimoc::sim::Status::kOk);
+  sim::Plant().SetShaftMode(unimoc::sim::ShaftMode::kFree);
+}
+
+/// Steps until the run waits for the shaft-free confirmation, then confirms.
+void ConfirmShaftFree(MotorIdentification& identification) {
+  for (uint32_t i = 0; i < 1000U; ++i) {
+    sim::StepCycle();
+    identification.RunOnce();
+  }
+  zassert_true(identification.GetStatus().needs_shaft_free);
+  zassert_equal(identification.Confirm(true), ConfirmResult::kAccepted);
+}
+
+}  // namespace
+
+ZTEST_F(sim_identification, test_m5_measures_the_hall_offset_by_a_forced_rotation) {
+  UseHallOffset(*fixture);
+  MotorIdentification identification{CurrentControlIsr::Instance(), SlowUpdate::Instance()};
+  identification.Configure(fixture->settings);
+  zassert_equal(identification.Start(unimoc::identification::kMeasureHall), StartResult::kStarted);
+  zassert_equal(identification.GetStatus().step, Step::kHall);
+  ConfirmShaftFree(identification);
+
+  zassert_true(RunToEnd(identification, 200000U));
+  const auto& results = identification.GetResults();
+  const auto kStatus = identification.GetStatus();
+  zassert_equal(kStatus.step, Step::kDone);
+  zassert_true(results.hall_valid);
+  zexpect_equal(results.hall_map, 0U, "as wired");
+  UNIMOC_EXPECT_NEAR(results.hall_offset, kHallOffset, 0.02_rad, "the lag of the rotor cancels");
+  zexpect_true(results.hall_deviation < 0.1_rad);
+  zexpect_true(results.hall_lag > Angle{}, "the rotor lags the field");
+  zexpect_true(results.hall_edges >= 22U, "two revolutions each way: 12 edges per direction");
+  zexpect_not_equal(kStatus.passed & (1U << static_cast<uint8_t>(Step::kHall)), 0U);
+  zexpect_equal(kStatus.failed, 0U);
+  zexpect_not_equal(kPowerStage.GetState(), PowerStageState::kEnabled, "the outputs are off again");
+}
+
+ZTEST_F(sim_identification, test_m5_then_m3_needs_one_confirmation) {
+  UseHallOffset(*fixture);
+  MotorIdentification identification{CurrentControlIsr::Instance(), SlowUpdate::Instance()};
+  identification.Configure(fixture->settings);
+  zassert_equal(identification.Start(unimoc::identification::kMeasureHall |
+                                     unimoc::identification::kMeasureFluxLinkage),
+                StartResult::kStarted);
+  ConfirmShaftFree(identification);
+
+  bool flux_step = false;
+  for (uint32_t i = 0; i < 800000U && identification.IsActive(); ++i) {
+    sim::StepCycle();
+    identification.RunOnce();
+    zassert_false(identification.GetStatus().needs_shaft_free, "no second confirmation");
+    flux_step = flux_step || identification.GetStatus().step == Step::kFluxLinkage;
+  }
+  zassert_false(identification.IsActive());
+  zexpect_true(flux_step);
+  const auto& results = identification.GetResults();
+  zexpect_equal(identification.GetStatus().step, Step::kDone);
+  zexpect_true(results.hall_valid);
+  zexpect_true(results.flux_valid);
+}
+
+ZTEST_F(sim_identification, test_m5_finds_the_map_of_swapped_hall_lines) {
+  UseHallOffset(*fixture);
+  sim::SetHallLinesSwapped(true);
+  MotorIdentification identification{CurrentControlIsr::Instance(), SlowUpdate::Instance()};
+  identification.Configure(fixture->settings);
+  zassert_equal(identification.Start(unimoc::identification::kMeasureHall), StartResult::kStarted);
+  ConfirmShaftFree(identification);
+  zassert_true(RunToEnd(identification, 200000U));
+  const auto& results = identification.GetResults();
+  zexpect_equal(identification.GetStatus().step, Step::kDone);
+  zassert_true(results.hall_valid, "no rewiring needed");
+  zexpect_equal(results.hall_map, 1U, "B and C swapped");
+  UNIMOC_EXPECT_NEAR(results.hall_offset, kHallOffset, 0.02_rad);
+  zexpect_not_equal(identification.GetStatus().passed & (1U << static_cast<uint8_t>(Step::kHall)), 0U);
+  sim::SetHallLinesSwapped(false);
+}
+
+ZTEST_F(sim_identification, test_m4_turns_one_revolution_at_the_set_pole_pairs) {
+  UseHallOffset(*fixture);
+  MotorIdentification identification{CurrentControlIsr::Instance(), SlowUpdate::Instance()};
+  identification.Configure(fixture->settings);
+  zassert_equal(identification.Start(unimoc::identification::kMeasureTurn), StartResult::kStarted);
+  zassert_equal(identification.GetStatus().step, Step::kTurn);
+  ConfirmShaftFree(identification);
+  // The alignment moves the rotor onto the field first: the turn starts after it.
+  for (uint32_t i = 0; i < 100000U && identification.GetStatus().progress < 10U; ++i) {
+    sim::StepCycle();
+    identification.RunOnce();
+  }
+  const Angle kStart = sim::Plant().Output().mechanical_angle.AbsoluteAngle();
+  zassert_true(RunToEnd(identification, 400000U));
+  const auto& results = identification.GetResults();
+  zexpect_equal(identification.GetStatus().step, Step::kDone);
+  zassert_true(results.turn_done);
+  zexpect_equal(results.turn_pole_pairs, fixture->settings.pole_pairs);
+  // One mechanical revolution forward. The dry friction of the test shaft holds the weak test
+  // motor up to about 0.5 rad off the field at the start and the end; a wrong pole-pair count
+  // would turn half or twice the revolution.
+  const Angle kTurned = sim::Plant().Output().mechanical_angle.AbsoluteAngle() - kStart;
+  UNIMOC_EXPECT_NEAR(kTurned, 2.0F * std::numbers::pi_v<float> * 1.0_rad, 0.6_rad);
+  zexpect_not_equal(identification.GetStatus().passed & (1U << static_cast<uint8_t>(Step::kTurn)), 0U);
+}
+
+ZTEST_F(sim_identification, test_m5_m4_and_m3_run_on_one_confirmation) {
+  UseHallOffset(*fixture);
+  MotorIdentification identification{CurrentControlIsr::Instance(), SlowUpdate::Instance()};
+  identification.Configure(fixture->settings);
+  zassert_equal(identification.Start(unimoc::identification::kMeasureHall |
+                                     unimoc::identification::kMeasureTurn |
+                                     unimoc::identification::kMeasureFluxLinkage),
+                StartResult::kStarted);
+  zassert_equal(identification.GetStatus().step, Step::kHall);
+  ConfirmShaftFree(identification);
+  uint32_t steps = 0U;
+  Step last = Step::kHall;
+  for (uint32_t i = 0; i < 1200000U && identification.IsActive(); ++i) {
+    sim::StepCycle();
+    identification.RunOnce();
+    zassert_false(identification.GetStatus().needs_shaft_free, "no second confirmation");
+    const Step kStep = identification.GetStatus().step;
+    if (kStep != last && identification.IsActive()) {
+      zexpect_equal(kStep, steps == 0U ? Step::kTurn : Step::kFluxLinkage, "M5, M4, M3");
+      ++steps;
+      last = kStep;
+    }
+  }
+  zassert_false(identification.IsActive());
+  zexpect_equal(steps, 2U);
+  const auto& results = identification.GetResults();
+  zexpect_true(results.hall_valid);
+  zexpect_true(results.turn_done);
+  zexpect_true(results.flux_valid);
 }
 
 ZTEST_SUITE(sim_identification, nullptr, Setup, Before, nullptr, nullptr);

@@ -8,9 +8,9 @@
  *    @file sim_control.hpp
  *    @brief Inputs of the native_sim hardware layer that a test or shell can set.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
@@ -53,6 +53,9 @@ void SetHallCodeOverride(uint8_t code) noexcept;
 
 /// Reports the Hall code of the plant again.
 void ClearHallCodeOverride() noexcept;
+
+/// Swaps the Hall lines B and C (a wiring fault: the codes run backward); sim::Reset() clears it.
+void SetHallLinesSwapped(bool swapped) noexcept;
 
 /**
  * @brief The simulated drive (inverter, motor, shaft, Hall sensors).

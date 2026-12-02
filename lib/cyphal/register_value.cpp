@@ -8,9 +8,9 @@
  *    @file register_value.cpp
  *    @brief Helpers for uavcan.register.Value.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 
@@ -65,6 +65,12 @@ void SetNatural8(RegisterValue& value, const uint8_t number) noexcept {
   uavcan_register_Value_1_0_select_natural8_(&value);
   value.natural8.value.elements[0] = number;
   value.natural8.value.count = 1U;
+}
+
+void SetInteger8(RegisterValue& value, const int8_t number) noexcept {
+  uavcan_register_Value_1_0_select_integer8_(&value);
+  value.integer8.value.elements[0] = number;
+  value.integer8.value.count = 1U;
 }
 
 void SetNatural16(RegisterValue& value, const uint16_t number) noexcept {

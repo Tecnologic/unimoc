@@ -8,9 +8,9 @@
  *    @file dc_link_model_test.cpp
  *    @brief ztest coverage of the DC link, the dead time and the body diodes of the plant.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 
@@ -191,6 +191,51 @@ ZTEST(dc_link_model, test_motoring_draws_from_the_battery) {
   UNIMOC_EXPECT_NEAR(simulation.Output().dc_link_current * simulation.Output().dc_link_voltage,
                      simulation.Output().phase_currents.a * simulation.Output().phase_voltages.a * 1.5F,
                      1.0_W);
+}
+
+ZTEST(dc_link_model, test_lipo_cell_voltage_follows_the_state_of_charge) {
+  UNIMOC_EXPECT_NEAR(unimoc::sim::LipoCellVoltage(1.0_ratio), 4.20_V, 1e-5_V);
+  UNIMOC_EXPECT_NEAR(unimoc::sim::LipoCellVoltage(0.5_ratio), 3.84_V, 1e-5_V);
+  UNIMOC_EXPECT_NEAR(unimoc::sim::LipoCellVoltage(0.05_ratio), 3.45_V, 1e-5_V);
+  UNIMOC_EXPECT_NEAR(unimoc::sim::LipoCellVoltage(0.0_ratio), 3.30_V, 1e-5_V);
+  UNIMOC_EXPECT_NEAR(unimoc::sim::LipoCellVoltage(2.0_ratio), 4.20_V, 1e-5_V);  // clamped
+}
+
+ZTEST(dc_link_model, test_hobby_lipo_sags_with_its_resistance_and_discharges) {
+  DcLinkModel dc_link(unimoc::sim::kHobbyLipo6s3000, 48.0_V);  // the voltage comes from the cells
+  zassert_equal(dc_link.Validate(), Status::kOk);
+  zassert_true(dc_link.HasCells());
+  UNIMOC_EXPECT_NEAR(dc_link.Voltage(), 25.2_V, 1e-4_V);
+  dc_link.SetBatteryVoltage(12.0_V);  // ignored with cells
+  UNIMOC_EXPECT_NEAR(dc_link.BatteryVoltage(), 25.2_V, 1e-4_V);
+
+  // 30 A (10C) for 0.1 s: the DC link sags by 30 A * 45 mOhm = 1.35 V.
+  constexpr Time kStep = 100.0e-6_s;
+  for (int step = 0; step < 1000; ++step) {
+    dc_link.Step(30.0_A, kStep);
+  }
+  UNIMOC_EXPECT_NEAR(dc_link.BatteryVoltage() - dc_link.Voltage(), 1.35_V, 0.01_V);
+  // 3 A s of the 10800 A s.
+  UNIMOC_EXPECT_NEAR(dc_link.StateOfCharge(), 1.0_ratio - ((3.0F / 10800.0F) * 1.0_ratio), 1e-5_ratio);
+
+  // Half charge: 6 x 3.84 V; charging moves the state up again.
+  dc_link.SetStateOfCharge(0.5_ratio);
+  UNIMOC_EXPECT_NEAR(dc_link.BatteryVoltage(), 23.04_V, 1e-3_V);
+  for (int step = 0; step < 1000; ++step) {
+    dc_link.Step(-15.0_A, kStep);
+  }
+  zexpect_true(dc_link.StateOfCharge() > 0.5_ratio);
+  zexpect_true(dc_link.Voltage() > dc_link.BatteryVoltage(), "charging lifts the DC link above the cells");
+
+  // Reset: the start charge again.
+  dc_link.Reset();
+  UNIMOC_EXPECT_NEAR(dc_link.StateOfCharge(), 1.0_ratio, 1e-6_ratio);
+}
+
+ZTEST(dc_link_model, test_lipo_needs_a_capacity) {
+  DcLinkParameters parameters = unimoc::sim::kHobbyLipo6s3000;
+  parameters.capacity = unimoc::sim::Charge{};
+  zexpect_equal(DcLinkModel(parameters, 24.0_V).Validate(), Status::kInvalidBattery);
 }
 
 ZTEST_SUITE(dc_link_model, nullptr, nullptr, nullptr, nullptr, nullptr);

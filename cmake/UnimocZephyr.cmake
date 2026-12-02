@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # CMake helpers of the UNIMOC Zephyr module. zephyr/CMakeLists.txt includes
 # this file and calls unimoc_zephyr_libraries() when CONFIG_UNIMOC=y; the

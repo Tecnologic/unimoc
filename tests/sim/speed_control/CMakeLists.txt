@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Outer loop on native_sim: the control thread's speed and position control
 # (docs/hotpath_plan.md, M7) drives the motor plant through the real control

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Motor identification on native_sim: M1 (stator resistance, dead time) and
 # M2 (L_d, L_q) against the simulated motor with known parameters.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # The e-bike build of the native_sim drive (CONFIG_UNIMOC_EBIKE, scenario
 # unimoc.app.drive.cyphal_integration.ebike in apps/drive/testcase.yaml), driven by the
@@ -64,6 +64,7 @@ def test_rider_registers_are_volatile_with_limits(sim: SimClient):
 def test_the_drive_reports_local_control(sim: SimClient):
     heartbeat = sim.next(sim.heartbeat)
     assert heartbeat.vendor_specific_status_code & VENDOR_LOCAL_CONTROL
+    assert sim.read("unimoc.drive.role") == "ebike"
 
 
 def test_the_readiness_of_the_bus_does_not_engage_the_drive(sim: SimClient):

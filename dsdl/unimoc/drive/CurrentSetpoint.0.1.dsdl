@@ -6,7 +6,7 @@
 # unimoc.control.setpoint_timeout the drive falls back to zero current.
 # The q current is limited by unimoc.motor.limits.i_max.
 #
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 
 float32 i_d
 # d-axis current [A]. Negative values weaken the field of a PMSM.

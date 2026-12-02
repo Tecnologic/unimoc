@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Portable vehicle logic of the vehicle dynamics controller (VDC, apps/vdc):
 # the wheels of the cart, the drive monitor and the torque split

@@ -1,0 +1,197 @@
+/*
+ * UNIMOC Drais: the pedal unit of the cart, STM32G473CBT6 (LQFP48, 128 KB
+ * flash, 128 KB SRAM), 70 x 50 mm between the pedals.
+ *
+ * Pins of the schematic rev 0.1 in Tecnologic/unimoc_drais (docs/zuse_plan.md,
+ * section 6.4); a pin change is made there and here. Nothing runs on it yet.
+ *
+ * Two bought pedals, each a three-wire Hall sensor (+5 V, GND, signal about
+ * 1 V released to 4.6 V pressed), one per short side of the board; CAN in,
+ * CAN out and the 12 V supply on the inner long side.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/dts-v1/;
+#include <st/g4/stm32g473Xb.dtsi>
+#include <st/g4/stm32g473c(b-c-e)tx-pinctrl.dtsi>
+#include <zephyr/dt-bindings/adc/adc.h>
+
+/ {
+	model = "UNIMOC Drais";
+	compatible = "unimoc,drais";
+
+	chosen {
+		zephyr,sram = &sram0;
+		zephyr,flash = &flash0;
+		zephyr,code-partition = &code_partition;
+		zephyr,canbus = &fdcan2;
+	};
+
+	aliases {
+		led0 = &led_run;
+		unimoc-led-run = &led_run;
+		unimoc-led-error = &led_error;
+		unimoc-led-can = &led_can;
+	};
+
+	/* Status LEDs, active high, seen through a window of transparent PETG. */
+	leds {
+		compatible = "gpio-leds";
+		led_run: led-run {
+			gpios = <&gpiob 10 GPIO_ACTIVE_HIGH>;
+			label = "RUN";
+		};
+		led_error: led-error {
+			gpios = <&gpiob 11 GPIO_ACTIVE_HIGH>;
+			label = "ERROR";
+		};
+		led_can: led-can {
+			gpios = <&gpiob 15 GPIO_ACTIVE_HIGH>;
+			label = "CAN";
+		};
+	};
+
+	zephyr,user {
+		/* CAN transceiver standby (low: normal mode). */
+		can-standby-gpios = <&gpiob 14 GPIO_ACTIVE_HIGH>;
+
+		/* Switched, current-limited 5 V of each pedal sensor. */
+		pedal-supply-gpios = <&gpiob 4 GPIO_ACTIVE_HIGH>, <&gpiob 5 GPIO_ACTIVE_HIGH>;
+
+		/*
+		 * ADC1: the pedal signals behind a 10k / 20k divider (5 V to 3.3 V,
+		 * the divider pulls an open wire to 0 V), the two sensor supplies
+		 * behind 10k / 15k, and the 12 V supply in behind 68k / 10k.
+		 */
+		io-channels = <&adc1 1>, <&adc1 2>, <&adc1 3>, <&adc1 4>, <&adc1 12>;
+		io-channel-names = "drive-pedal", "brake-pedal",
+				   "drive-pedal-supply", "brake-pedal-supply", "vin";
+	};
+};
+
+/* HSE: 24 MHz crystal on PF0/PF1 (as the NUCLEO-G474RE). */
+&clk_hse {
+	clock-frequency = <DT_FREQ_M(24)>;
+	status = "okay";
+};
+
+/* 24 MHz / 6 * 85 / 2 = 170 MHz. */
+&pll {
+	div-m = <6>;
+	mul-n = <85>;
+	div-p = <7>;
+	div-q = <2>;
+	div-r = <2>;
+	clocks = <&clk_hse>;
+	status = "okay";
+};
+
+&rcc {
+	clocks = <&pll>;
+	clock-frequency = <DT_FREQ_M(170)>;
+	ahb-prescaler = <1>;
+	apb1-prescaler = <1>;
+	apb2-prescaler = <1>;
+};
+
+/*
+ * CAN on FDCAN2 (PB12 RX, PB13 TX), clocked from the HSE, 1 Mbit/s in both
+ * phases like every node. FDCAN1 would take PA11/PA12 (the USB of the DFU)
+ * or PB8, which is BOOT0 (kept free for the DFU button).
+ */
+&fdcan2 {
+	pinctrl-0 = <&fdcan2_rx_pb12 &fdcan2_tx_pb13>;
+	pinctrl-names = "default";
+	clocks = <&rcc STM32_CLOCK(APB1, 25)>,
+		 <&rcc STM32_SRC_HSE FDCAN_SEL(0)>;
+	bitrate = <1000000>;
+	sample-point = <875>;
+	bitrate-data = <1000000>;
+	sample-point-data = <875>;
+	status = "okay";
+};
+
+&adc12_common {
+	st,adc-clock-source = "SYNC";
+	st,adc-prescaler = <4>;
+	status = "okay";
+};
+
+&adc1 {
+	pinctrl-0 = <&adc1_in1_pa0 &adc1_in2_pa1 &adc1_in3_pa2 &adc1_in4_pa3 &adc1_in12_pb1>;
+	pinctrl-names = "default";
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+
+	channel@1 {
+		reg = <1>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+
+	channel@2 {
+		reg = <2>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+
+	channel@3 {
+		reg = <3>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+
+	channel@4 {
+		reg = <4>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+
+	channel@c {
+		reg = <12>;
+		zephyr,gain = "ADC_GAIN_1";
+		zephyr,reference = "ADC_REF_INTERNAL";
+		zephyr,acquisition-time = <ADC_ACQ_TIME_DEFAULT>;
+		zephyr,resolution = <12>;
+	};
+};
+
+/* USB-C (PA11, PA12): the DFU of the ROM bootloader; the application leaves it off. */
+zephyr_udc0: &usb {
+	pinctrl-0 = <&usb_dm_pa11 &usb_dp_pa12>;
+	pinctrl-names = "default";
+	status = "disabled";
+};
+
+/*
+ * Flash: 128 KB in 2 KB pages. The application and its update staged in RAM
+ * (docs/zuse_plan.md, section 6.2) take the first 120 KB, the settings (ZMS)
+ * the last four pages.
+ */
+&flash0 {
+	partitions {
+		compatible = "fixed-partitions";
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		code_partition: partition@0 {
+			label = "image";
+			reg = <0x00000000 DT_SIZE_K(120)>;
+		};
+
+		storage_partition: partition@1e000 {
+			label = "storage";
+			reg = <0x0001e000 DT_SIZE_K(8)>;
+		};
+	};
+};

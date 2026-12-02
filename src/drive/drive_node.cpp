@@ -9,9 +9,9 @@
  *    @brief Cyphal application of the drive: arming, setpoints, telemetry,
  *           settings registers and node commands.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 
@@ -24,7 +24,7 @@
 #include <uavcan/si/unit/electric_current/Scalar_1_0.h>
 #include <uavcan/si/unit/torque/Scalar_1_0.h>
 #include <unimoc/cart/BatteryStatus_0_1.h>
-#include <unimoc/cart/DriveStatus_0_2.h>
+#include <unimoc/cart/DriveStatus_0_3.h>
 #include <unimoc/cart/PedalState_0_1.h>
 #include <unimoc/cart/WheelCommand_0_1.h>
 #include <unimoc/drive/CommissioningStatus_0_1.h>
@@ -76,7 +76,7 @@ constexpr std::array<InfoRegister, 24> kInfoRegisters{{
     {cyphal::reg::kSubWheelCommandType, "unimoc.cart.WheelCommand.0.1"},
     {cyphal::reg::kSubPedalStateType, "unimoc.cart.PedalState.0.1"},
     {cyphal::reg::kSubBatteryStatusType, "unimoc.cart.BatteryStatus.0.1"},
-    {cyphal::reg::kPubDriveStatusType, "unimoc.cart.DriveStatus.0.2"},
+    {cyphal::reg::kPubDriveStatusType, "unimoc.cart.DriveStatus.0.3"},
     {cyphal::reg::kPubCommissioningType, "unimoc.drive.CommissioningStatus.0.1"},
     {cyphal::reg::kPubHomingStateType, "uavcan.primitive.scalar.Natural8.1.0"},
     {cyphal::reg::kPubExcitationCommandType, "unimoc.excitation.Command.0.1"},
@@ -228,6 +228,7 @@ enum class StateRegister : uint8_t {
   kRsTemperature,
   kThermalCurrent,
   kRsRejected,
+  kRole,
 };
 
 struct StateRegisterEntry {
@@ -236,7 +237,7 @@ struct StateRegisterEntry {
   const char* unit;
 };
 
-constexpr std::array<StateRegisterEntry, 12> kStateRegisters{{
+constexpr std::array<StateRegisterEntry, 13> kStateRegisters{{
     {cyphal::reg::kSettingsPending, "1 while written settings wait for the disengage", nullptr},
     {cyphal::reg::kCanBusOffCount, "CAN bus-off events since the start", nullptr},
     {cyphal::reg::kBoardPowerBoard,
@@ -260,6 +261,7 @@ constexpr std::array<StateRegisterEntry, 12> kStateRegisters{{
      "1: the last stator resistance estimate lay outside the plausibility gates (a wrong dead-time "
      "compensation) and was not used",
      nullptr},
+    {cyphal::reg::kDriveRole, "Role of the firmware build: drive, ebike (later generator)", nullptr},
 }};
 
 [[nodiscard]] float VoltageOrNaN(const std::optional<unit::Voltage>& voltage) noexcept {
@@ -326,6 +328,9 @@ cyphal::RegisterFlags DriveInfoRegisters::Read(const std::size_t index,
       case StateRegister::kRsRejected:
         cyphal::SetBit(value, OuterLoop::Instance().Status().rs_rejected);
         break;
+      case StateRegister::kRole:
+        cyphal::SetString(value, role_);
+        break;
       default:
         cyphal::SetEmpty(value);
         break;
@@ -380,7 +385,7 @@ DriveNode::DriveNode(cyphal::CyphalNode& node,
       motor_{&motor},
       hooks_{hooks},
       settings_registers_{store},
-      info_registers_{unique_id, settings_waiting_, bus_off_count_, board_},
+      info_registers_{unique_id, settings_waiting_, bus_off_count_, board_, hooks.role},
       startup_{CurrentControlIsr::Instance(), store.GetOperations()},
       identification_{CurrentControlIsr::Instance(), current_control::SlowUpdate::Instance()},
       commissioning_{startup_, identification_, engaged_, emergency_stop_},
@@ -924,7 +929,13 @@ void DriveNode::OnServoSetpoint(const cyphal::Transfer& transfer, const uint64_t
   }
   switch (*kMode) {
     case cyphal::ControlMode::kPosition:
-      SetPositionSetpoint(kPosition, now_us);
+      // With a speed the master plans the trajectory (the torque, if given, is
+      // its feedforward); a position alone is a move the drive plans itself.
+      if (std::isfinite(kSpeed)) {
+        SetTrajectorySetpoint(kPosition, kSpeed, kTorque, now_us);
+      } else {
+        SetPositionSetpoint(kPosition, now_us);
+      }
       break;
     case cyphal::ControlMode::kSpeed:
       SetSpeedSetpoint(kSpeed, now_us);
@@ -1110,6 +1121,23 @@ void DriveNode::SetPositionSetpoint(const float position, const uint64_t now_us)
   setpoint_ = OuterSetpoint{};
   setpoint_.mode = cyphal::ControlMode::kPosition;
   setpoint_.position = unit::Angle{position};
+  last_setpoint_us_ = now_us;
+  setpoint_active_ = true;
+}
+
+void DriveNode::SetTrajectorySetpoint(const float position,
+                                      const float speed,
+                                      const float torque,
+                                      const uint64_t now_us) noexcept {
+  if (!std::isfinite(position) || !std::isfinite(speed)) {
+    return;
+  }
+  setpoint_ = OuterSetpoint{};
+  setpoint_.mode = cyphal::ControlMode::kPosition;
+  setpoint_.trajectory = true;
+  setpoint_.position = unit::Angle{position};
+  setpoint_.speed = unit::AngularVelocity{speed};  // limited by the outer loop
+  setpoint_.torque = std::isfinite(torque) ? unit::Torque{torque} : unit::Torque{};
   last_setpoint_us_ = now_us;
   setpoint_active_ = true;
 }
@@ -1307,7 +1335,7 @@ void DriveNode::PublishDriveStatus() noexcept {
   const unit::Torque kBrakeLimit = unit::Max(kForward ? -kCartMin : kCartMax, unit::Torque{});
   const hardware::TemperatureMeasurements kTemperatures = motor_->GetTemperatureMeasurements();
 
-  unimoc_cart_DriveStatus_0_2 status{};
+  unimoc_cart_DriveStatus_0_3 status{};
   status.wheel_speed = kSpeed.Value();
   status.estimated_torque = cart_.ToCart(kTorque).Value();
   status.drive_torque_limit = kDriveLimit.Value();
@@ -1325,12 +1353,13 @@ void DriveNode::PublishDriveStatus() noexcept {
   status.limp_home = cart_mode_ == CartMode::kLimpHome;
   status.regen_derated = kOuter.regen_derated;
   status.thermally_derated = kOuter.thermally_derated;
+  status.undervoltage_derated = kOuter.undervoltage_derated;
   status.overcurrent_tripped = state.overcurrent_tripped;
   status.overvoltage_tripped = state.overvoltage_tripped;
 
-  std::array<std::byte, unimoc_cart_DriveStatus_0_2_SERIALIZATION_BUFFER_SIZE_BYTES_> buffer{};
+  std::array<std::byte, unimoc_cart_DriveStatus_0_3_SERIALIZATION_BUFFER_SIZE_BYTES_> buffer{};
   std::size_t size = buffer.size();
-  if (unimoc_cart_DriveStatus_0_2_serialize_(&status, reinterpret_cast<uint8_t*>(buffer.data()), &size) >=
+  if (unimoc_cart_DriveStatus_0_3_serialize_(&status, reinterpret_cast<uint8_t*>(buffer.data()), &size) >=
       0) {
     (void)node_->Publish(drive_status_, std::span<const std::byte>{buffer.data(), size});
   }

@@ -8,9 +8,9 @@
  *    @file hall_fusion_test.cpp
  *    @brief ztest coverage of the Hall fusion with generated Hall edges (M5, M6).
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #include "hall_fusion.hpp"
@@ -63,10 +63,10 @@ struct Rig {
   }
 
   /// One observer cycle: the events since the last cycle, reference time `now`.
-  void Cycle(const std::vector<HallEvent>& events) {
+  void Cycle(const std::vector<HallEvent>& events, const system::Rotor<Current>& current = kNoCurrent) {
     observer.PredictCovariance(kDt);
     fusion.Update(events, now, kTickPeriod, observer);
-    observer.Predict(kNoCurrent, kDt);
+    observer.Predict(current, kDt);
     now += kCycleTicks;
   }
 
@@ -118,6 +118,29 @@ ZTEST(hall_fusion, test_standstill_estimate_moves_into_the_sector_and_stays) {
                  static_cast<double>((kSettled / kDegree).Value()),
                  static_cast<double>(rig.observer.omega.Value()));
   UNIMOC_EXPECT_NEAR(rig.observer.omega, 0.0_rad_per_s, 1.0_rad_per_s);
+  zexpect_equal(rig.fusion.Edges(), 0U);
+}
+
+ZTEST(hall_fusion, test_standstill_lets_the_model_move_the_estimate) {
+  // A position controller holds the shaft inside a sector: the standstill is
+  // taken once, then the torque it applies moves the estimate as the shaft.
+  Rig rig;
+  rig.observer.psi = 0.01_Wb;  // 0.015 N m per ampere
+  rig.observer.pole_pairs = 1U;
+  const Angle kTrue = 90.0F * kDegree;
+  rig.Cycle({HallEvent{CodeOf(kTrue), 0U}});
+  for (int i = 0; i < 12000; ++i) {  // 0.75 s: past the standstill time
+    rig.Cycle({});
+  }
+  const Angle kStill = rig.observer.theta;
+  UNIMOC_EXPECT_NEAR(rig.observer.omega, 0.0_rad_per_s, 1e-6_rad_per_s);
+  const system::Rotor<Current> kTorqueCurrent{Current{}, 1.0_A};
+  for (int i = 0; i < 1600; ++i) {  // 0.1 s at 15 rad/s^2 on 1e-3 kg m^2
+    rig.Cycle({}, kTorqueCurrent);
+  }
+  // 1.5 rad/s and 0.075 rad (4.3 degrees) on the model; still inside the sector.
+  UNIMOC_EXPECT_NEAR(rig.observer.omega, 1.5_rad_per_s, 0.05_rad_per_s);
+  UNIMOC_EXPECT_NEAR(rig.observer.theta - kStill, 0.075_rad, 0.005_rad);
   zexpect_equal(rig.fusion.Edges(), 0U);
 }
 
@@ -194,6 +217,44 @@ ZTEST(hall_fusion, test_edge_noise_weights_the_edge) {
   const Angle kNoisyStep = noisy.observer.theta - kBefore;
   zexpect_true(kNoisyStep > 0.0_rad);
   zexpect_true(kPreciseStep > 10.0F * kNoisyStep);
+}
+
+ZTEST(hall_fusion, test_the_map_takes_swapped_hall_lines) {
+  // The sensors are wired with B and C swapped; map 1 swaps them back.
+  settings::NvmSettings settings{};
+  settings.motor_j = 1e-3_kg_m2;
+  settings.motor_omega_max = 10000.0_rad_per_s;
+  settings.motor_omega_min = -10000.0_rad_per_s;
+  settings.mech_obs_q = 1e-5F;
+  settings.hall_enable = 1U;
+  settings.hall_map = 1U;
+  MechanicalObserver<float> observer;
+  HallFusion<float> fusion;
+  observer.Init(settings);
+  fusion.Init(settings);
+  constexpr AngularVelocity kSpeed = 300.0_rad_per_s;
+  constexpr Time kSubStep{1e-6F};
+  const auto kWired = [](const Angle angle) { return MapHallCode(1U, CodeOf(angle)); };
+  Angle angle = 0.3_rad;
+  uint32_t now = kCycleTicks;
+  for (int i = 0; i < 3200; ++i) {
+    std::vector<HallEvent> events;
+    for (uint32_t tick = 1000U; tick <= kCycleTicks; tick += 1000U) {
+      const Angle kNext = angle + (kSpeed * kSubStep);
+      if (kWired(kNext) != kWired(angle)) {
+        events.push_back(HallEvent{kWired(kNext), now - kCycleTicks + tick});
+      }
+      angle = kNext;
+    }
+    observer.PredictCovariance(kDt);
+    fusion.Update(events, now, kTickPeriod, observer);
+    observer.Predict(kNoCurrent, kDt);
+    now += kCycleTicks;
+  }
+  zexpect_true(fusion.Edges() > 50U);
+  zexpect_equal(fusion.InvalidTransitions(), 0U);
+  UNIMOC_EXPECT_NEAR(observer.omega, kSpeed, 0.03F * kSpeed);
+  UNIMOC_EXPECT_NEAR(WrapAngle(observer.theta - (angle + (kSpeed * kDt))), 0.0_rad, 3.0F * kDegree);
 }
 
 ZTEST(hall_fusion, test_init_loads_the_hall_settings) {

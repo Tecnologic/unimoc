@@ -1,5 +1,5 @@
 /*
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: Apache-2.0
  *
  * Cyphal interfaces of the simulated drive:
  * - can0: SocketCAN on the host interface vcan0 (CAN FD, MTU 72), override

@@ -49,16 +49,16 @@
             }
         },
         {
-            "name": "Debug NUCLEO-H743ZI (Zephyr)",
+            "name": "Debug VDC on the NUCLEO-H743ZI (Zephyr)",
             "type": "cortex-debug",
             "request": "launch",
-            "cwd": "${workspaceFolder}/apps/drive/build/h743",
-            "executable": "${workspaceFolder}/apps/drive/build/h743/zephyr/zephyr.elf",
-            "preLaunchTask": "Zephyr: build h743",
+            "cwd": "${workspaceFolder}/apps/vdc/build/h743",
+            "executable": "${workspaceFolder}/apps/vdc/build/h743/zephyr/zephyr.elf",
+            "preLaunchTask": "Zephyr: build vdc h743",
             "servertype": "openocd",
             "showDevDebugOutput": "raw",
             "configFiles": [
-                "${workspaceFolder}/apps/drive/boards/nucleo_h743zi_openocd.cfg"
+                "${workspaceFolder}/apps/vdc/boards/nucleo_h743zi_openocd.cfg"
             ],
             "device": "STM32H743ZI",
             "interface": "swd",

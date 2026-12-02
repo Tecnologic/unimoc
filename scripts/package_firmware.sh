@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: Apache-2.0
 #
 # Collect the files of one firmware build for upload (CI and release).
 #   package_firmware.sh <target> <build-dir> <name-suffix> <out-dir>
-# <target> is jacobi, nucleo_h743zi or sim; the files are named unimoc-<target>-<name-suffix>.*
-# jacobi and nucleo_h743zi are sysbuild builds (MCUboot and the drive): .elf/.hex/.bin/.map of the drive,
+# <target> is jacobi or sim; the files are named unimoc-<target>-<name-suffix>.*
+# jacobi is a sysbuild build (MCUboot and the drive): .elf/.hex/.bin/.map of the drive,
 # -bootloader.hex of MCUboot and -signed.hex (the image MCUboot runs; both for a first flash),
 # -signed.bin (the same as binary) and -update.bin (the same with the UNIMOC header: the file that BEGIN_SOFTWARE_UPDATE
 # downloads, `docs/zephyr_workflow.md`, "Bootloader and firmware update").
@@ -22,7 +22,7 @@ out="$4"
 mkdir -p "$out"
 
 case "$target" in
-jacobi | nucleo_h743zi)
+jacobi)
   app="$build/drive/zephyr"
   for ext in elf hex bin map; do
     cp "$app/zephyr.$ext" "$out/unimoc-$target-$suffix.$ext"

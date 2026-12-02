@@ -8,20 +8,22 @@
  *    @file slow_update.hpp
  *    @brief Background current-control update interface.
  *
- *    SPDX-License-Identifier: GPL-3.0-or-later
+ *    SPDX-License-Identifier: Apache-2.0
  *
- *    This file is part of UNIMOC and is licensed under GPL-3.0-or-later.
+ *    This file is part of UNIMOC and is licensed under Apache-2.0.
  *    See the repository LICENSE file for details.
  */
 #pragma once
 
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include "asm_flux_observer.hpp"
 #include "back_emf_speed.hpp"
 #include "coast_down_meter.hpp"
 #include "current_control_isr.hpp"
 #include "hall_fusion.hpp"
+#include "hall_sweep.hpp"
 #include "hardware_interface.hpp"
 #include "mailbox.hpp"
 #include "motor_thermal_model.hpp"
@@ -252,6 +254,9 @@ class SlowUpdate {
   /// Speed of the forced angle of the last cycle (zero while it is off).
   [[nodiscard]] unit::AngularVelocity ForcedSpeed() const noexcept { return forced_published_.Read().speed; }
 
+  /// Angle of the forced angle of the last cycle (zero while it is off).
+  [[nodiscard]] unit::Angle ForcedAngleNow() const noexcept { return forced_published_.Read().angle; }
+
   /// Back to the observer's angle from the next cycle on.
   void ReleaseForcedAngle() noexcept { forced_state_.store(kForcedOff, std::memory_order_release); }
 
@@ -318,6 +323,41 @@ class SlowUpdate {
   /// The coast-down meter's state, last published by the observer.
   [[nodiscard]] CoastStatus GetCoast() const noexcept { return coast_status_.Read(); }
 
+  /// State of the Hall sweep of M5 (StartHallSweep()).
+  struct HallSweepStatus {
+    uint32_t generation{0U};            ///< The StartHallSweep() this status belongs to.
+    identification::HallSweep sweep{};  ///< The edges recorded so far.
+  };
+
+  /**
+   * @brief Starts a Hall sweep (M5): forgets the recorded edges, records from the next cycle on.
+   *
+   * While the forced angle runs and recording is on (SetHallSweepRecording()),
+   * every Hall edge goes into the sweep with the forced angle and its
+   * direction; GetHallSweep() returns it. One thread starts, pauses and reads.
+   *
+   * @return The generation of this sweep (see StartCoast()).
+   */
+  uint32_t StartHallSweep() noexcept {
+    hall_sweep_recording_.store(true, std::memory_order_relaxed);
+    uint32_t generation = hall_sweep_generation_.fetch_add(1U, std::memory_order_release) + 1U;
+    if (generation == 0U) {
+      generation = hall_sweep_generation_.fetch_add(1U, std::memory_order_release) + 1U;  // 0 means none
+    }
+    return generation;
+  }
+
+  /// Pauses (false) or resumes (true) the recording of the running sweep; the edges stay.
+  void SetHallSweepRecording(const bool recording) noexcept {
+    hall_sweep_recording_.store(recording, std::memory_order_release);
+  }
+
+  /// Ends the sweep; its last state stays readable.
+  void StopHallSweep() noexcept { hall_sweep_recording_.store(false, std::memory_order_release); }
+
+  /// The Hall sweep's state, last published by the observer.
+  [[nodiscard]] HallSweepStatus GetHallSweep() const noexcept { return hall_sweep_status_.Read(); }
+
   // =========================================================================
   // Observer instance (public so outer loop can read psi_pm_d etc.)
   // =========================================================================
@@ -347,6 +387,8 @@ class SlowUpdate {
 
   /// Fuses the Hall events of the platform; drains them when Hall is off.
   void FuseHall(const CycleRecord& cycle) noexcept;
+  /// Records the Hall events of the cycle in the sweep of M5 while it runs.
+  void RecordHallSweep(std::span<const observer::HallEvent> events) noexcept;
 
   /// ASM: runs the rotor flux observer over the steps of the cycle and updates the angle with its flux angle.
   void UpdateAsm(const CycleRecord& cycle, bool powered) noexcept;
@@ -411,6 +453,14 @@ class SlowUpdate {
   uint32_t coast_running_{0U};  ///< Observer only: the generation being measured.
   identification::CoastDownMeter coast_meter_;
   SeqLock<CoastStatus> coast_status_{};
+
+  /// Hall sweep of M5: started by generation, recording while the flag is set.
+  std::atomic<uint32_t> hall_sweep_generation_{0U};
+  std::atomic<bool> hall_sweep_recording_{false};
+  uint32_t hall_sweep_running_{0U};         ///< Observer only: the generation being recorded.
+  uint8_t hall_sweep_code_{0U};             ///< Observer only: the last Hall code (0: none yet).
+  identification::HallSweep hall_sweep_{};  ///< Observer only: the edges of the running sweep.
+  SeqLock<HallSweepStatus> hall_sweep_status_{};
 
   /// Pointer to the ISR instance set by Init().
   CurrentControlIsr* isr_{nullptr};
