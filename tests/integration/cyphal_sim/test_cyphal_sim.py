@@ -809,6 +809,31 @@ def test_identification_measures_the_simulated_motor(sim: SimClient):
     assert sim.read("unimoc.identify.result.L_q") == pytest.approx(sim.read("unimoc.motor.pmsm.L_q"), rel=0.03)
     assert sim.read("unimoc.identify.result.dead_time") == pytest.approx(0.0, abs=2e-8)
 
+    # APPLY_IDENTIFICATION: the drive's own results into the settings, all or none.
+    apply = status_type.COMMAND_APPLY_IDENTIFICATION
+    settings = {"R": "unimoc.motor.stator.R", "dead_time": "unimoc.control.dtc.dead_time",
+                "L_d": "unimoc.motor.pmsm.L_d", "L_q": "unimoc.motor.pmsm.L_q", "L": "unimoc.motor.stator.L"}
+    before = {name: sim.read(register) for name, register in settings.items()}
+    assert sim.command_output(apply, "R,psi") == (4, "expected R,dead_time,L_d,L_q,L,flux_pm,hall")
+    assert sim.command_output(apply, "R,flux_pm") == (5, "flux_pm: M3 has not passed")
+    assert sim.command_output(apply, "hall") == (5, "hall: M5 has not passed")
+    assert sim.read(settings["R"]) == before["R"]  # nothing applied
+    try:
+        # Changes to the plant's motor (0.1 Ohm and 1 mH as the settings): the results stay apart.
+        assert sim.write(settings["R"], real(0.2)) == pytest.approx(0.2)
+        assert sim.write(settings["L_d"], real(2e-3)) == pytest.approx(2e-3)
+        assert sim.command(apply, "R,L_d") == 0
+        assert sim.read(settings["R"]) == sim.read("unimoc.identify.result.R")
+        assert sim.read(settings["L_d"]) == sim.read("unimoc.identify.result.L_d")
+        assert sim.write(settings["R"], real(0.2)) == pytest.approx(0.2)
+        assert sim.write(settings["L_q"], real(2e-3)) == pytest.approx(2e-3)
+        assert sim.command(apply) == 0  # empty: every passed result, M1 and M2 here
+        for name, register in settings.items():
+            assert sim.read(register) == sim.read(f"unimoc.identify.result.{name}"), name
+    finally:
+        for name, register in settings.items():
+            assert sim.write(register, real(before[name])) == pytest.approx(before[name])
+
 
 def test_identification_m3_measures_the_flux_by_a_coast_down(sim: SimClient):
     status_type = unimoc.drive.CommissioningStatus_0_1
