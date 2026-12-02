@@ -746,99 +746,10 @@ inline constexpr const char* kCartStandstillSpeed = "unimoc.cart.standstill_spee
 /// Type: real32[1] (read/write, persistent)
 inline constexpr const char* kCartBatteryShare = "unimoc.cart.battery_share";
 
-/// Cadence pulses per crank revolution (poles of the sensor ring), 2 to 64.
-/// Type: uint8[1] (read/write, persistent)
-inline constexpr const char* kEbikePulsesPerRev = "unimoc.ebike.pulses_per_rev";
-
-/// Rolling circumference of the wheel [m]; the wheel size of the display has to match it.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeWheelCircumference = "unimoc.ebike.wheel_circumference";
-
-/// Motor shaft revolutions per wheel revolution (1: hub motor).
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeGearRatio = "unimoc.ebike.gear_ratio";
-
-/// Series cells of the battery (battery bars of the display), 1 to 30.
-/// Type: uint8[1] (read/write, persistent)
-inline constexpr const char* kEbikeBatteryCells = "unimoc.ebike.battery_cells";
-
-/// Nominal battery voltage [V] the display is set to (24, 36, 48).
-/// Type: uint8[1] (read/write, persistent)
-inline constexpr const char* kEbikeNominalVoltage = "unimoc.ebike.nominal_voltage";
-
-/// Assist ratio (motor power / pedal power) of display level 1.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeGain1 = "unimoc.ebike.gain_1";
-
-/// Assist ratio of display level 2.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeGain2 = "unimoc.ebike.gain_2";
-
-/// Assist ratio of display level 3.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeGain3 = "unimoc.ebike.gain_3";
-
-/// Assist ratio of display level 4.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeGain4 = "unimoc.ebike.gain_4";
-
-/// Assist ratio of display level 5; levels 6 and 7 use it too.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeGain5 = "unimoc.ebike.gain_5";
-
-/// The assist ratio grows with exp(pedal power / power_scale).
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikePowerScale = "unimoc.ebike.power_scale";
-
-/// Upper limit of the total assist ratio.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeMaxRatio = "unimoc.ebike.max_ratio";
-
-/// Motor torque per pedal torque at a standing motor (low-speed torque assist).
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeTorqueRatio = "unimoc.ebike.torque_ratio";
-
-/// Pedal torque below this gives no assist.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeTorqueDeadband = "unimoc.ebike.torque_deadband";
-
-/// No assist below this crank speed.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeMinCadence = "unimoc.ebike.min_cadence";
-
-/// The assist fades out over this motor speed range below the speed limit of the display.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeSpeedTaper = "unimoc.ebike.speed_taper";
-
-/// Time to ramp the assist torque from zero to the torque limit.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeRiseTime = "unimoc.ebike.rise_time";
-
-/// Time to ramp the assist torque from the torque limit to zero.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeFallTime = "unimoc.ebike.fall_time";
-
-/// The drive stays engaged this long after the assist ended.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeEngageHold = "unimoc.ebike.engage_hold";
-
-/// After a fault the pedals must stand still this long before the drive engages again.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeRearmTime = "unimoc.ebike.rearm_time";
-
-/// Without a display request for this long the display counts as lost: no assist.
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeDisplayTimeout = "unimoc.ebike.display_timeout";
-
-/// Torque sensor reading at zero load [N m]; the pedal observer learns it while the crank stands still
-/// and the drive stores the learned value (docs/ebike_plan.md, section 4).
-/// Type: real32[1] (read/write, persistent)
-inline constexpr const char* kEbikeTorqueOffset = "unimoc.ebike.torque_offset";
-
 // ---- Accelerator and brake lever (docs/jacobi_plan.md, section 3) ----
 
-/// 0 off, 1 accelerator, 2 accelerator and brake lever: the local torque setpoint of a drive without the
-/// e-bike. Type: natural8[1] (read/write, persistent)
+/// 0 off, 1 accelerator, 2 accelerator and brake lever: the local torque setpoint of the drive.
+/// Type: natural8[1] (read/write, persistent)
 inline constexpr const char* kAccelMode = "unimoc.accel.mode";
 /// Accelerator sensor voltage when released [V]. Type: real32[1] (read/write, persistent)
 inline constexpr const char* kAccelThrottleMin = "unimoc.accel.throttle_min";
@@ -871,11 +782,6 @@ inline constexpr const char* kBoardBrake = "unimoc.board.brake";
 /// The board inputs allow the engage (power board present, gate supply above its engage limit).
 /// Type: bit[1] (read-only)
 inline constexpr const char* kBoardReady = "unimoc.board.ready";
-
-/// Role of the drive firmware, fixed by the build: "drive" (wheel or servo
-/// drive), "ebike" (CONFIG_UNIMOC_EBIKE); later "generator" (Gramme).
-/// Type: string (read-only)
-inline constexpr const char* kDriveRole = "unimoc.drive.role";
 
 /// Bus-off events of the CAN interfaces since start.
 /// Type: natural32[1] (read-only)
@@ -956,7 +862,7 @@ inline constexpr const char* kSubDriveStatusId = "uavcan.sub.drive_status.id";
 inline constexpr const char* kSubDriveStatusType = "uavcan.sub.drive_status.type";
 
 /// Readiness publications of the VDC, one per wheel: kSubReadinessBase plus
-/// the node-ID of the wheel's drive (unimoc.vdc.drive_node_ids), kUnsetPortId
+/// the node-ID of the wheel's drive (unimoc.vehicle.drive_node_ids), kUnsetPortId
 /// without a drive.
 /// Data type: reg.udral.service.common.Readiness.0.1
 /// Type: natural16[1] (read-only)
@@ -973,124 +879,223 @@ inline constexpr const char* kPubReadinessRearRightType = "uavcan.pub.readiness_
 /// Node-ID of the drive of each wheel (front left, front right, rear left,
 /// rear right); 255: no drive on that wheel.
 /// Type: natural8[4] (read/write)
-inline constexpr const char* kVdcDriveNodeIds = "unimoc.vdc.drive_node_ids";
+inline constexpr const char* kVehicleDriveNodeIds = "unimoc.vehicle.drive_node_ids";
 
 /// 1: the VDC arms its drives (readiness ENGAGED); 0: STANDBY.
 /// Type: bit[1] (read/write)
-inline constexpr const char* kVdcEngage = "unimoc.vdc.engage";
+inline constexpr const char* kVehicleEngage = "unimoc.vehicle.engage";
 
 /// Total wheel torque the VDC distributes, positive forward [N m].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcTorqueRequest = "unimoc.vdc.torque_request";
+inline constexpr const char* kVehicleTorqueRequest = "unimoc.vehicle.torque_request";
 
 /// Share of the torque request on the front axle, 0 to 1.
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcFrontShare = "unimoc.vdc.front_share";
+inline constexpr const char* kVehicleFrontShare = "unimoc.vehicle.front_share";
 
 /// Rate of the wheel command [Hz].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcCycleRate = "unimoc.vdc.cycle_rate";
+inline constexpr const char* kVehicleCycleRate = "unimoc.vehicle.cycle_rate";
 
 /// Rate of the readiness of each drive [Hz].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcReadinessRate = "unimoc.vdc.readiness_rate";
+inline constexpr const char* kVehicleReadinessRate = "unimoc.vehicle.readiness_rate";
 
 /// Age after which the drive status of a wheel counts as lost [s].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcStatusTimeout = "unimoc.vdc.status_timeout";
+inline constexpr const char* kVehicleStatusTimeout = "unimoc.vehicle.status_timeout";
 
 /// 1 per wheel whose drive follows the VDC (fresh status, engaged, no trip, not in limp-home).
 /// Type: natural8[4] (read-only)
-inline constexpr const char* kVdcDriveAvailable = "unimoc.vdc.drive_available";
+inline constexpr const char* kVehicleDriveAvailable = "unimoc.vehicle.drive_available";
 
 /// Wheel speed of each drive status, cart frame [rad/s].
 /// Type: real32[4] (read-only)
-inline constexpr const char* kVdcWheelSpeed = "unimoc.vdc.wheel_speed";
+inline constexpr const char* kVehicleWheelSpeed = "unimoc.vehicle.wheel_speed";
 
 /// Torque estimate of each drive status, cart frame [N m].
 /// Type: real32[4] (read-only)
-inline constexpr const char* kVdcEstimatedTorque = "unimoc.vdc.estimated_torque";
+inline constexpr const char* kVehicleEstimatedTorque = "unimoc.vehicle.estimated_torque";
 
 /// Torque of each wheel in the last wheel command [N m].
 /// Type: real32[4] (read-only)
-inline constexpr const char* kVdcWheelTorque = "unimoc.vdc.wheel_torque";
+inline constexpr const char* kVehicleWheelTorque = "unimoc.vehicle.wheel_torque";
 
 // The pedal map of the VDC (lib/vehicle/src/pedal_map.hpp). The VDC
 // subscribes the pedal state on kSubPedalState (registers kSubPedalStateId
 // and kSubPedalStateType, read-only on the VDC). Speeds are speeds of the
 // cart [m/s]: the wheel speed of unimoc.cart.DriveStatus times the rolling
-// radius kVdcRollingRadius.
+// radius kVehicleRollingRadius.
 
 /// 1: the torque request comes from the pedal state (pedal map, gear,
-/// speed limit); 0: from unimoc.vdc.torque_request.
+/// speed limit); 0: from unimoc.vehicle.torque_request.
 /// Type: bit[1] (read/write)
-inline constexpr const char* kVdcPedalControl = "unimoc.vdc.pedal_control";
+inline constexpr const char* kVehiclePedalControl = "unimoc.vehicle.pedal_control";
 
 /// Age after which the pedal state counts as lost; the VDC then brakes gently [s].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcPedalTimeout = "unimoc.vdc.pedal_timeout";
+inline constexpr const char* kVehiclePedalTimeout = "unimoc.vehicle.pedal_timeout";
 
 /// Requested gear: -1 reverse, 0 neutral, 1 to 3 forward. A forward gear above
-/// kVdcGearRelease is refused; a gear of the other direction applies at standstill.
+/// kVehicleGearRelease is refused; a gear of the other direction applies at standstill.
 /// Type: integer8[1] (read/write)
-inline constexpr const char* kVdcGear = "unimoc.vdc.gear";
+inline constexpr const char* kVehicleGear = "unimoc.vehicle.gear";
 
 /// Gear in effect (neutral while a change of direction waits for the standstill).
 /// Type: integer8[1] (read-only)
-inline constexpr const char* kVdcActiveGear = "unimoc.vdc.active_gear";
+inline constexpr const char* kVehicleActiveGear = "unimoc.vehicle.active_gear";
 
 /// Highest released forward gear, 1 to 3. Volatile: back to 1 at every start;
 /// set from the display or a phone. Lowering it lowers the gear at once.
 /// Type: natural8[1] (read/write)
-inline constexpr const char* kVdcGearRelease = "unimoc.vdc.gear_release";
+inline constexpr const char* kVehicleGearRelease = "unimoc.vehicle.gear_release";
 
 /// Total wheel torque at the fully pressed drive pedal, every gear [N m].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcDriveTorque = "unimoc.vdc.drive_torque";
+inline constexpr const char* kVehicleDriveTorque = "unimoc.vehicle.drive_torque";
 
 /// Total wheel torque at the fully pressed brake pedal, every gear [N m].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcBrakeTorque = "unimoc.vdc.brake_torque";
+inline constexpr const char* kVehicleBrakeTorque = "unimoc.vehicle.brake_torque";
 
 /// Speed limit of the reverse gear [m/s].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcReverseSpeedLimit = "unimoc.vdc.reverse.speed_limit";
+inline constexpr const char* kVehicleReverseSpeedLimit = "unimoc.vehicle.reverse.speed_limit";
 
 /// Speed ramp of the reverse gear, 0: none [m/s^2].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcReverseAcceleration = "unimoc.vdc.reverse.acceleration";
+inline constexpr const char* kVehicleReverseAcceleration = "unimoc.vehicle.reverse.acceleration";
 
 /// Speed limit of the first gear [m/s].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcGear1SpeedLimit = "unimoc.vdc.gear1.speed_limit";
+inline constexpr const char* kVehicleGear1SpeedLimit = "unimoc.vehicle.gear1.speed_limit";
 
 /// Speed ramp of the first gear, 0: none [m/s^2].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcGear1Acceleration = "unimoc.vdc.gear1.acceleration";
+inline constexpr const char* kVehicleGear1Acceleration = "unimoc.vehicle.gear1.acceleration";
 
 /// Speed limit of the second gear [m/s].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcGear2SpeedLimit = "unimoc.vdc.gear2.speed_limit";
+inline constexpr const char* kVehicleGear2SpeedLimit = "unimoc.vehicle.gear2.speed_limit";
 
 /// Speed ramp of the second gear, 0: none [m/s^2].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcGear2Acceleration = "unimoc.vdc.gear2.acceleration";
+inline constexpr const char* kVehicleGear2Acceleration = "unimoc.vehicle.gear2.acceleration";
 
 /// Speed limit of the third gear [m/s].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcGear3SpeedLimit = "unimoc.vdc.gear3.speed_limit";
+inline constexpr const char* kVehicleGear3SpeedLimit = "unimoc.vehicle.gear3.speed_limit";
 
 /// Speed ramp of the third gear, 0: none [m/s^2].
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcGear3Acceleration = "unimoc.vdc.gear3.acceleration";
+inline constexpr const char* kVehicleGear3Acceleration = "unimoc.vehicle.gear3.acceleration";
 
 /// Speed of the cart: the mean wheel speed of the fresh drive reports times the rolling radius, cart frame
 /// [m/s]. Type: real32[1] (read-only)
-inline constexpr const char* kVdcCartSpeed = "unimoc.vdc.cart_speed";
+inline constexpr const char* kVehicleCartSpeed = "unimoc.vehicle.cart_speed";
 
 /// Rolling radius of the wheels: ground travel per wheel radian [m/rad] (0.165 for the 4.00-6 tyre).
 /// Type: real32[1] (read/write)
-inline constexpr const char* kVdcRollingRadius = "unimoc.vdc.rolling_radius";
+inline constexpr const char* kVehicleRollingRadius = "unimoc.vehicle.rolling_radius";
+
+// The e-bike control of the VDC (CONFIG_UNIMOC_EBIKE, docs/ebike_plan.md):
+// the crank torque and cadence sensor and the display (Kunteng protocol)
+// feed the assist law; its torque is the torque request of the VDC. Only
+// with the e-bike. Untuned starting values.
+
+/// Role of the VDC firmware, fixed by the build: "cart" (wheel drives,
+/// pedal unit, gears), "ebike" (CONFIG_UNIMOC_EBIKE).
+/// Type: string (read-only)
+inline constexpr const char* kVehicleRole = "unimoc.vehicle.role";
+
+/// Cadence pulses per crank revolution (poles of the sensor ring), 2 to 64.
+/// Type: uint8[1] (read/write)
+inline constexpr const char* kVehicleEbikePulsesPerRev = "unimoc.vehicle.ebike.pulses_per_rev";
+
+/// Rolling circumference of the wheel [m]; the wheel size of the display has to match it.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeWheelCircumference = "unimoc.vehicle.ebike.wheel_circumference";
+
+/// Revolutions of the drive's wheel speed per wheel revolution (1: hub motor).
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeGearRatio = "unimoc.vehicle.ebike.gear_ratio";
+
+/// Series cells of the battery (battery bars of the display), 1 to 30.
+/// Type: uint8[1] (read/write)
+inline constexpr const char* kVehicleEbikeBatteryCells = "unimoc.vehicle.ebike.battery_cells";
+
+/// Nominal battery voltage [V] the display is set to (24, 36, 48).
+/// Type: uint8[1] (read/write)
+inline constexpr const char* kVehicleEbikeNominalVoltage = "unimoc.vehicle.ebike.nominal_voltage";
+
+/// Assist ratio (motor power / pedal power) of display level 1.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeGain1 = "unimoc.vehicle.ebike.gain_1";
+
+/// Assist ratio of display level 2.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeGain2 = "unimoc.vehicle.ebike.gain_2";
+
+/// Assist ratio of display level 3.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeGain3 = "unimoc.vehicle.ebike.gain_3";
+
+/// Assist ratio of display level 4.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeGain4 = "unimoc.vehicle.ebike.gain_4";
+
+/// Assist ratio of display level 5; levels 6 and 7 use it too.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeGain5 = "unimoc.vehicle.ebike.gain_5";
+
+/// The assist ratio grows with exp(pedal power / power_scale).
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikePowerScale = "unimoc.vehicle.ebike.power_scale";
+
+/// Upper limit of the total assist ratio.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeMaxRatio = "unimoc.vehicle.ebike.max_ratio";
+
+/// Motor torque per pedal torque at a standing motor (low-speed torque assist).
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeTorqueRatio = "unimoc.vehicle.ebike.torque_ratio";
+
+/// Pedal torque below this gives no assist.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeTorqueDeadband = "unimoc.vehicle.ebike.torque_deadband";
+
+/// No assist below this crank speed.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeMinCadence = "unimoc.vehicle.ebike.min_cadence";
+
+/// The assist fades out over this motor speed range below the speed limit of the display.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeSpeedTaper = "unimoc.vehicle.ebike.speed_taper";
+
+/// Time to ramp the assist torque from zero to the torque limit.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeRiseTime = "unimoc.vehicle.ebike.rise_time";
+
+/// Time to ramp the assist torque from the torque limit to zero.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeFallTime = "unimoc.vehicle.ebike.fall_time";
+
+/// The drive stays engaged this long after the assist ended.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeEngageHold = "unimoc.vehicle.ebike.engage_hold";
+
+/// After a fault the pedals must stand still this long before the drives engage again.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeRearmTime = "unimoc.vehicle.ebike.rearm_time";
+
+/// Without a display request for this long the display counts as lost: no assist.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeDisplayTimeout = "unimoc.vehicle.ebike.display_timeout";
+
+/// Torque sensor reading at zero load [N m]: the start value of the offset the pedal observer learns
+/// while the crank stands still (docs/ebike_plan.md, section 4).
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleEbikeTorqueOffset = "unimoc.vehicle.ebike.torque_offset";
 
 }  // namespace reg
 

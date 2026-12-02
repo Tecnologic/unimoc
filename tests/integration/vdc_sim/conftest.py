@@ -46,6 +46,11 @@ def wait_for_pty(dut) -> str:
     raise AssertionError("the simulation did not report its slcan pseudo terminal")
 
 
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers", "ebike: needs the e-bike build (CONFIG_UNIMOC_EBIKE, scenario unimoc.app.vdc.cyphal_integration.ebike)")
+
+
 @pytest.fixture(scope="session")
 def loop():
     event_loop = asyncio.new_event_loop()

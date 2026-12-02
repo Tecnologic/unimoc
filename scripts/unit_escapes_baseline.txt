@@ -28,11 +28,12 @@
 41 src/drive/drive_node.cpp
 1 src/drive/settings_register_provider.cpp
 7 src/drive/timing_registers.cpp
-8 src/ebike/ebike_control.cpp
+7 src/ebike/ebike_control.cpp
 2 src/identification/motor_identification.cpp
 8 src/startup/hw_startup.cpp
 16 src/trace/trace_signals.cpp
-35 src/vdc/vdc_node.cpp
+27 src/vdc/ebike_registers.cpp
+38 src/vdc/vdc_node.cpp
 5 tests/common/unimoc_test.hpp
 4 tests/drive/cart_control/src/main.cpp
 2 tests/ebike/ebike_control/src/main.cpp

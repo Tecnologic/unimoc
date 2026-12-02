@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <span>
 #include "cyphal/can_media.hpp"
+#include "cyphal/node.hpp"
 
 namespace unimoc::hardware {
 
@@ -32,6 +33,9 @@ void VdcPlatformInit() noexcept;
 
 /// CAN interfaces of the platform besides the chosen `zephyr,canbus`; null entries are skipped.
 [[nodiscard]] std::span<cyphal::CanMedia* const> VdcPlatformInterfaces() noexcept;
+
+/// Adds the registers of the platform (native_sim with the e-bike: the simulated rider and display).
+void VdcPlatformStart(cyphal::CyphalNode& node) noexcept;
 
 /**
  * @brief The node-ID of the VDC.

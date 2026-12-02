@@ -21,7 +21,6 @@
 #include "assist_controller.hpp"
 #include "ebike_interface.hpp"
 #include "kunteng_protocol.hpp"
-#include "nvm_settings.hpp"
 #include "pedal_observer.hpp"
 #include "units.hpp"
 
@@ -39,69 +38,67 @@ struct EbikeParameters {
   unit::Time display_timeout{2.0_s};
   /// Rolling circumference of the wheel [m]; the display of the wheel size has to match it.
   float wheel_circumference_m{2.1F};
-  /// Motor shaft revolutions per wheel revolution (1: hub motor).
+  /// Revolutions of the drive's wheel speed per wheel revolution (1: hub motor).
   float gear_ratio{1.0F};
   /// Series cells of the battery (battery bars of the display).
   uint8_t battery_cells{10U};
   /// Nominal battery voltage the display is set to (24, 36, 48).
   uint8_t nominal_voltage{36U};
-  /// Positive rotor torque and speed drive backward.
-  bool reversed{false};
   /// The learned torque offset is worth storing once it moved this far from the stored one.
   unit::Torque offset_store_step{0.1_Nm};
   /// At most one store of the learned torque offset in this time (flash wear).
   unit::Time offset_store_interval{60.0_s};
-
-  /// The parameters of the settings (`unimoc.ebike.*`, and `unimoc.cart.reversed` for the direction).
-  [[nodiscard]] static EbikeParameters From(const settings::NvmSettings& settings) noexcept;
 };
 
-/// What the drive tells the e-bike control about the vehicle.
+/**
+ * @brief What the VDC tells the e-bike control about its drives (unimoc.cart.DriveStatus).
+ *
+ * Directions are those of the cart (bike) frame: positive drives forward. The drives map them to their rotor
+ * direction (`unimoc.cart.reversed`).
+ */
 struct EbikeVehicle {
-  /// Mechanical speed of the rotor.
+  /// Wheel speed of the drives as they report it (the motor shaft speed of a mid drive).
   unit::AngularVelocity motor_speed;
-  /// Shaft torque window the drive can apply now (motor and battery limits), rotor frame: the most negative
-  /// and the most positive torque.
-  unit::Torque torque_min;
-  unit::Torque torque_max;
+  /// Forward torque the drives can apply now (motor and battery limits), >= 0.
+  unit::Torque torque_limit;
   /// DC link voltage (battery bars).
   unit::Voltage dc_link;
   /// Battery current, positive when discharging (display power).
   unit::Current battery_current;
   unit::Temperature motor_temperature;
-  /// The power stage is released for the setpoint.
+  /// A drive follows the wheel command of the VDC.
   bool engaged{false};
-  /// A fault or trip is latched, or an engage was refused (the drive waits for a re-arm).
+  /// A drive reports a trip or a power stage fault.
   bool faulted{false};
 };
 
 /// Result of one EbikeControl::Update().
 struct EbikeOutput {
-  /// The drive is to be engaged (the e-bike's readiness). False disengages it and re-arms it.
+  /// The drives are to be engaged (the readiness of the VDC). False disengages them and re-arms the e-bike.
   bool engage{false};
-  /// Shaft torque in the rotor direction; applies while engaged.
+  /// Forward torque at the drives' wheel speed; applies while engaged.
   unit::Torque torque;
   /// The display asks for the light.
   bool light{false};
 };
 
 /**
- * @brief The pedal-assist e-bike control of a drive (docs/ebike_plan.md).
+ * @brief The pedal-assist e-bike control of the VDC (docs/ebike_plan.md).
  *
  * Per update (at most every millisecond):
  *
  * - Reads the crank torque and the cadence pulses and runs the PedalObserver.
  * - Reads the display line, decodes the requests (assist level, speed limit, light) and answers each valid
  *   request with the status frame (battery bars, wheel period, current, temperature).
- * - Runs the AssistController on the observer outputs, the display's level and speed limit and the drive's
+ * - Runs the AssistController on the observer outputs, the display's level and speed limit and the drives'
  *   torque limit.
  *
- * Engagement on demand: the e-bike asks for the engaged drive while the crank turns at an assist level above
- * 0, and for the engage hold afterwards, then releases it. A fault or an engage the drive refused latches
- * until the pedals have stood still for the re-arm time, so a persistent fault cannot re-engage the drive in
- * a loop. Without a display request for the display timeout the level counts as 0.
+ * Engagement on demand: the e-bike asks for the engaged drives while the crank turns at an assist level
+ * above 0, and for the engage hold afterwards, then releases them. A fault of a drive latches until the
+ * pedals have stood still for the re-arm time, so a persistent fault cannot re-engage the drives in a loop.
+ * Without a display request for the display timeout the level counts as 0.
  *
- * Pure logic in the Cyphal thread; all hardware access goes through hardware::EbikeIo.
+ * Pure logic in the Cyphal thread of the VDC; all hardware access goes through hardware::EbikeIo.
  */
 class EbikeControl {
  public:
@@ -121,26 +118,15 @@ class EbikeControl {
   /**
    * @brief Advances the control.
    * @param now_us Monotonic time [us].
-   * @param vehicle State of the vehicle.
-   * @return What the drive is to do.
+   * @param vehicle State of the drives.
+   * @return What the drives are to do.
    */
   EbikeOutput Update(uint64_t now_us, const EbikeVehicle& vehicle) noexcept;
 
   /**
-   * @brief Takes the drive off the e-bike: a readiness other than ENGAGED on the bus (a service tool, a
-   * master).
+   * @brief The learned torque offset when it is worth storing (`unimoc.vehicle.ebike.torque_offset`).
    *
-   * Latches like a fault: no engagement until the pedals stood still for the re-arm time.
-   */
-  void Inhibit() noexcept {
-    latched_ = true;
-    wanting_ = false;
-  }
-
-  /**
-   * @brief The learned torque offset when it is worth storing (`unimoc.ebike.torque_offset`).
-   *
-   * Only while the drive is not requested and the crank stands still, once the offset moved the store step
+   * Only while the drives are not requested and the crank stands still, once the offset moved the store step
    * away from the stored one, and at most once per store interval (the first one interval after the
    * start). The caller stores it and confirms with OffsetStored().
    *
@@ -148,7 +134,7 @@ class EbikeControl {
    */
   [[nodiscard]] std::optional<unit::Torque> OffsetToStore(uint64_t now_us) const noexcept;
 
-  /// The drive stored @p offset at @p now_us; the next store waits for the store interval.
+  /// The VDC stored @p offset at @p now_us; the next store waits for the store interval.
   void OffsetStored(unit::Torque offset, uint64_t now_us) noexcept {
     stored_offset_ = offset;
     last_offset_store_us_ = now_us;
@@ -168,7 +154,7 @@ class EbikeControl {
 
   const hardware::EbikeIo* io_;
   EbikeParameters parameters_;
-  /// Motor shaft speed of one km/h of vehicle speed.
+  /// Drive wheel speed of one km/h of vehicle speed.
   unit::AngularVelocity motor_speed_per_kmh_;
   PedalObserver pedal_;
   AssistController assist_;

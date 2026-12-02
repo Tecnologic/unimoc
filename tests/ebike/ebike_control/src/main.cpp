@@ -83,8 +83,7 @@ class Rig {
     parameters.display_timeout = 1.0_s;
     parameters.pedal.zero_offset = 0.0_Nm;
     control_.Configure(parameters);
-    vehicle_.torque_min = -40.0_Nm;
-    vehicle_.torque_max = 40.0_Nm;
+    vehicle_.torque_limit = 40.0_Nm;
     vehicle_.dc_link = 38.0_V;
     vehicle_.motor_temperature = 40.0_degC;
   }
@@ -163,54 +162,13 @@ void Riding(Rig& rig, const uint8_t level = 3U, const Torque pedal_torque = 20.0
 
 }  // namespace
 
-ZTEST(ebike_control, test_the_settings_defaults_are_the_parameter_defaults) {
-  const EbikeParameters kFromSettings = EbikeParameters::From(unimoc::settings::NvmSettings{});
-  const EbikeParameters kDefaults;
-  zexpect_equal(kFromSettings.pedal.pulses_per_rev, kDefaults.pedal.pulses_per_rev);
-  for (std::size_t level = 0U; level < kAssistLevels; ++level) {
-    UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.level_gain[level], kDefaults.assist.level_gain[level]);
-  }
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.power_scale, kDefaults.assist.power_scale);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.max_ratio, kDefaults.assist.max_ratio);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.torque_ratio, kDefaults.assist.torque_ratio);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.torque_deadband, kDefaults.assist.torque_deadband);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.min_cadence, kDefaults.assist.min_cadence);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.speed_taper, kDefaults.assist.speed_taper);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.rise_time, kDefaults.assist.rise_time);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.assist.fall_time, kDefaults.assist.fall_time);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.engage_hold, kDefaults.engage_hold);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.rearm_pedal_stop, kDefaults.rearm_pedal_stop);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.display_timeout, kDefaults.display_timeout);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.wheel_circumference_m, kDefaults.wheel_circumference_m);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.gear_ratio, kDefaults.gear_ratio);
-  zexpect_equal(kFromSettings.battery_cells, kDefaults.battery_cells);
-  zexpect_equal(kFromSettings.nominal_voltage, kDefaults.nominal_voltage);
-  zexpect_equal(kFromSettings.reversed, kDefaults.reversed);
-  UNIMOC_EXPECT_FLOAT_EQ(kFromSettings.pedal.zero_offset, kDefaults.pedal.zero_offset);
-}
-
-ZTEST(ebike_control, test_the_parameters_follow_the_settings) {
-  unimoc::settings::NvmSettings settings;
-  settings.ebike_gain_3 = 1.25_ratio;
-  settings.ebike_gain_5 = 2.5_ratio;
-  settings.cart_reversed = 1U;
-  settings.ebike_battery_cells = 13U;
-  const EbikeParameters kParameters = EbikeParameters::From(settings);
-  UNIMOC_EXPECT_FLOAT_EQ(kParameters.assist.level_gain[0], 0.0_ratio);
-  UNIMOC_EXPECT_FLOAT_EQ(kParameters.assist.level_gain[3], 1.25_ratio);
-  // Levels 6 and 7 use the gain of level 5.
-  UNIMOC_EXPECT_FLOAT_EQ(kParameters.assist.level_gain[7], 2.5_ratio);
-  zexpect_true(kParameters.reversed);
-  zexpect_equal(kParameters.battery_cells, 13U);
-}
-
-ZTEST(ebike_control, test_the_stored_torque_offset_is_the_initial_offset) {
-  unimoc::settings::NvmSettings settings;
-  settings.ebike_torque_offset = 1.5_Nm;
+ZTEST(ebike_control, test_the_configured_torque_offset_is_the_initial_offset) {
   Rig rig;
-  rig.Control().Configure(EbikeParameters::From(settings));
+  EbikeParameters parameters;
+  parameters.pedal.zero_offset = 1.5_Nm;
+  rig.Control().Configure(parameters);
   UNIMOC_EXPECT_FLOAT_EQ(rig.Control().Pedal().ZeroOffset(), 1.5_Nm);
-  // A sensor that reads the stored offset at standstill gives no torque and no reason to store.
+  // A sensor that reads the offset at standstill gives no torque and no reason to store.
   rig.Pedal(0.0_rad_per_s, 1.5_Nm);
   rig.Step(5000);
   UNIMOC_EXPECT_NEAR(rig.Control().Pedal().ZeroOffset(), 1.5_Nm, 1e-4_Nm);
@@ -281,7 +239,7 @@ ZTEST(ebike_control, test_assist_follows_the_pedals_at_the_display_level) {
 
 ZTEST(ebike_control, test_torque_limit_of_the_drive) {
   Rig rig;
-  rig.Vehicle().torque_max = 4.0_Nm;
+  rig.Vehicle().torque_limit = 4.0_Nm;
   Riding(rig);
   UNIMOC_EXPECT_NEAR(rig.Output().torque, 4.0_Nm, 1e-3_Nm);
 }
@@ -317,7 +275,7 @@ ZTEST(ebike_control, test_a_fault_latches_until_the_pedals_stood_still) {
   // The drive tripped and waits for a re-arm; the rider keeps pedaling.
   rig.Vehicle().faulted = true;
   rig.Step(5);
-  rig.Vehicle().faulted = false;  // the drive's re-arm flag clears once the engage request ends
+  rig.Vehicle().faulted = false;  // the drive is re-armed by the next engage
   rig.Step(3000);
   zexpect_false(rig.Output().engage);
   UNIMOC_EXPECT_NEAR(rig.Output().torque, 0.0_Nm, 1e-6_Nm);
@@ -328,21 +286,6 @@ ZTEST(ebike_control, test_a_fault_latches_until_the_pedals_stood_still) {
   rig.Step(1500);
   zexpect_true(rig.Output().engage);
   UNIMOC_EXPECT_NEAR(rig.Output().torque, 10.0_Nm, 0.5_Nm);
-}
-
-ZTEST(ebike_control, test_inhibit_takes_the_drive_off_until_the_pedals_stood_still) {
-  Rig rig;
-  Riding(rig);
-  zexpect_true(rig.Output().engage);
-  rig.Control().Inhibit();
-  rig.Step(3000);  // the rider keeps pedaling
-  zexpect_false(rig.Output().engage);
-  UNIMOC_EXPECT_NEAR(rig.Output().torque, 0.0_Nm, 1e-6_Nm);
-  rig.Pedal(0.0_rad_per_s, 0.0_Nm);
-  rig.Step(1500);
-  rig.Pedal(kCadence, 20.0_Nm);
-  rig.Step(1500);
-  zexpect_true(rig.Output().engage);
 }
 
 ZTEST(ebike_control, test_a_lost_display_ends_the_assist) {
@@ -370,32 +313,6 @@ ZTEST(ebike_control, test_speed_limit_of_the_display) {
   rig.Request(3U);
   rig.Step(1200);
   UNIMOC_EXPECT_NEAR(rig.Output().torque, 0.0_Nm, 1e-6_Nm);
-}
-
-ZTEST(ebike_control, test_reversed_drive_flips_the_sign) {
-  Rig rig;
-  EbikeParameters parameters;
-  parameters.assist.power_scale = 1.0e9_W;
-  parameters.assist.torque_deadband = 0.0_Nm;
-  parameters.pedal.zero_offset = 0.0_Nm;
-  parameters.reversed = true;
-  rig.Control().Configure(parameters);
-  Riding(rig);
-  UNIMOC_EXPECT_NEAR(rig.Output().torque, -10.0_Nm, 0.3_Nm);
-}
-
-ZTEST(ebike_control, test_reversed_drive_is_limited_by_the_negative_torque_limit) {
-  Rig rig;
-  EbikeParameters parameters;
-  parameters.assist.power_scale = 1.0e9_W;
-  parameters.assist.torque_deadband = 0.0_Nm;
-  parameters.pedal.zero_offset = 0.0_Nm;
-  parameters.reversed = true;
-  rig.Control().Configure(parameters);
-  rig.Vehicle().torque_min = -3.0_Nm;
-  rig.Vehicle().torque_max = 40.0_Nm;
-  Riding(rig);
-  UNIMOC_EXPECT_NEAR(rig.Output().torque, -3.0_Nm, 1e-3_Nm);
 }
 
 ZTEST(ebike_control, test_every_request_is_answered_with_the_status_frame) {

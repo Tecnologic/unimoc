@@ -24,6 +24,8 @@
 #include "cyphal/node.hpp"
 #include "cyphal/sw_version.hpp"
 #include "cyphal_log_backend.h"
+#include "ebike_control.hpp"
+#include "ebike_interface.hpp"
 #include "hardware_interface_config.hpp"
 #include "vdc_gear_io.hpp"
 #include "vdc_node.hpp"
@@ -119,6 +121,14 @@ void CyphalThread(void* /*unused*/, void* /*unused*/, void* /*unused*/) {
   node.SetInfo(info);
 
   static vdc::VdcNode vdc{node};
+  // The e-bike control decides the torque request and engages the drives (docs/ebike_plan.md).
+  static ebike::EbikeControl ebike_control{GetEbikeIo()};
+  if (IS_ENABLED(CONFIG_UNIMOC_EBIKE)) {
+    StartEbikeIo();
+    vdc.AttachEbike(ebike_control);
+    LOG_INF("e-bike control on");
+  }
+  VdcPlatformStart(node);
   if (!vdc.Start(VdcPlatformNodeId(CONFIG_UNIMOC_VDC_NODE_ID), NowUs())) {
     LOG_WRN("not all Cyphal ports could be added");
   }

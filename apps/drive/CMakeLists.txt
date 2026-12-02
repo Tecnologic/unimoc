@@ -10,11 +10,11 @@ set(UNIMOC_ROOT ${ZEPHYR_UNIMOC_MODULE_DIR})
 # --- Platform selection (Kconfig symbol chosen by the board) ----------------
 if(CONFIG_UNIMOC_PLATFORM_SIM)
   set(UNIMOC_PLATFORM_DIR ${UNIMOC_ROOT}/hardware/zephyr_sim)
-  set(UNIMOC_PLATFORM_EXTRA_SOURCES cyphal_platform.cpp register_file.cpp slcan_media.cpp slcan_ports.cpp sim_cmdline.c ebike_io.cpp board_inputs.cpp sim_excitation.cpp)
+  set(UNIMOC_PLATFORM_EXTRA_SOURCES cyphal_platform.cpp register_file.cpp slcan_media.cpp slcan_ports.cpp sim_cmdline.c board_inputs.cpp sim_excitation.cpp)
   set(UNIMOC_PLATFORM_LIBRARIES unimoc_sim)
 elseif(CONFIG_UNIMOC_PLATFORM_STM32H7)
   set(UNIMOC_PLATFORM_DIR ${UNIMOC_ROOT}/hardware/zephyr_stm32h7)
-  set(UNIMOC_PLATFORM_EXTRA_SOURCES foc_stm32h7.cpp cyphal_platform.cpp bench_registers.cpp can_transceiver.cpp ebike_io.cpp board_inputs.cpp)
+  set(UNIMOC_PLATFORM_EXTRA_SOURCES foc_stm32h7.cpp cyphal_platform.cpp bench_registers.cpp can_transceiver.cpp board_inputs.cpp)
   if(CONFIG_UNIMOC_FIRMWARE_UPDATE_FLASH)
     list(APPEND UNIMOC_PLATFORM_EXTRA_SOURCES firmware_bank.cpp)
   endif()
@@ -36,7 +36,6 @@ target_sources(unimoc_core PRIVATE
   ${UNIMOC_ROOT}/src/identification/motor_identification.cpp
   ${UNIMOC_ROOT}/src/drive/accelerator_control.cpp
   ${UNIMOC_ROOT}/src/drive/cart_control.cpp
-  ${UNIMOC_ROOT}/src/ebike/ebike_control.cpp
   ${UNIMOC_ROOT}/src/drive/drive_node.cpp
   ${UNIMOC_ROOT}/src/drive/settings_register_provider.cpp
   ${UNIMOC_ROOT}/src/drive/commissioning.cpp
@@ -46,7 +45,6 @@ target_sources(unimoc_core PRIVATE
 target_include_directories(unimoc_core PUBLIC
   ${UNIMOC_ROOT}/src/current_control
   ${UNIMOC_ROOT}/src/drive
-  ${UNIMOC_ROOT}/src/ebike
   ${UNIMOC_ROOT}/src/trace
   ${UNIMOC_ROOT}/src/startup
   ${UNIMOC_ROOT}/src/identification

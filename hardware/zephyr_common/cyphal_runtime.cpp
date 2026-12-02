@@ -34,8 +34,6 @@
 #include "cyphal_log_backend.h"
 #include "cyphal_platform.hpp"
 #include "drive_node.hpp"
-#include "ebike_control.hpp"
-#include "ebike_interface.hpp"
 #include "hardware_interface.hpp"
 #include "hardware_interface_config.hpp"
 #include "outer_loop.hpp"
@@ -162,16 +160,8 @@ void CyphalThread(void* /*unused*/, void* /*unused*/, void* /*unused*/) {
   StartBoardInputs();  // power board detect, gate supply, accelerator and brake (board_inputs_interface.hpp)
   drive::DriveHooks hooks{Restart, SettingsApplied};
   hooks.board = CONFIG_BOARD;  // the board name an update image must carry
-  hooks.role = IS_ENABLED(CONFIG_UNIMOC_EBIKE) ? "ebike" : "drive";  // unimoc.drive.role
   CyphalPlatformDriveHooks(hooks);
   static drive::DriveNode drive{node, *g_store, kMotors[0], hooks, std::span<const uint8_t>{g_unique_id}};
-  // The e-bike control engages the drive and sets its torque (docs/ebike_plan.md).
-  static ebike::EbikeControl ebike_control{GetEbikeIo()};
-  if (IS_ENABLED(CONFIG_UNIMOC_EBIKE)) {
-    StartEbikeIo();
-    drive.SetLocalControl(&ebike_control);
-    LOG_INF("e-bike control on");
-  }
   CyphalPlatformStart(node, kSnapshot.Get());
 
   // Traces: the control signals first (IDs 0..15), then the platform's.

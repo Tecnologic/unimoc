@@ -2,9 +2,9 @@
 
 The motor drive of UNIMOC: field-oriented control in the zero-latency hot
 path, everything else (Cyphal node, settings, startup aid, identification,
-traces) in Zephyr threads. In the cart it is a wheel drive (and later the
-pedal generator); on its own it runs from the bus, the accelerator input or
-the e-bike control.
+traces) in Zephyr threads. The vehicle (`apps/vdc/`) decides what it drives:
+a wheel of the cart, later the pedal generator, or the motor of an e-bike;
+on its own it runs from the bus or the accelerator input.
 
 ## Boards
 
@@ -25,7 +25,7 @@ west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/
 west build --sysbuild -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/build/jacobi   # with MCUboot
 ```
 
-Variants: `boards/variants/` (low-side shunts), `CONFIG_UNIMOC_EBIKE=y` for the e-bike control. The twister
+Variants: `boards/variants/` (low-side shunts). The twister
 scenarios are in `testcase.yaml` (`unimoc.app.drive.*`).
 
 ## More

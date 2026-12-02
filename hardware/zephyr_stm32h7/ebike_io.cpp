@@ -8,8 +8,8 @@
  *    @file ebike_io.cpp
  *    @brief E-bike hardware of the STM32H7 platform: none.
  *
- *    The Jacobi drive has no crank sensor and no
- *    display. The e-bike control is off (CONFIG_UNIMOC_EBIKE depends on the
+ *    No VDC board (NUCLEO-H743ZI, Zuse) has a crank sensor or a display
+ *    port yet. The e-bike control is off (CONFIG_UNIMOC_EBIKE depends on the
  *    simulation); these functions only satisfy the interface.
  *
  *    SPDX-License-Identifier: Apache-2.0

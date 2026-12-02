@@ -42,37 +42,6 @@ constexpr unit::Time kMaxWheelPeriod = 65'535.0_ms;
 
 }  // namespace
 
-EbikeParameters EbikeParameters::From(const settings::NvmSettings& settings) noexcept {
-  EbikeParameters parameters;
-  parameters.pedal.pulses_per_rev = settings.ebike_pulses_per_rev;
-  parameters.assist.level_gain = {0.0_ratio,
-                                  settings.ebike_gain_1,
-                                  settings.ebike_gain_2,
-                                  settings.ebike_gain_3,
-                                  settings.ebike_gain_4,
-                                  settings.ebike_gain_5,
-                                  settings.ebike_gain_5,
-                                  settings.ebike_gain_5};
-  parameters.assist.power_scale = settings.ebike_power_scale;
-  parameters.assist.max_ratio = settings.ebike_max_ratio;
-  parameters.assist.torque_ratio = settings.ebike_torque_ratio;
-  parameters.assist.torque_deadband = settings.ebike_torque_deadband;
-  parameters.assist.min_cadence = settings.ebike_min_cadence;
-  parameters.assist.speed_taper = settings.ebike_speed_taper;
-  parameters.assist.rise_time = settings.ebike_rise_time;
-  parameters.assist.fall_time = settings.ebike_fall_time;
-  parameters.engage_hold = settings.ebike_engage_hold;
-  parameters.rearm_pedal_stop = settings.ebike_rearm_time;
-  parameters.display_timeout = settings.ebike_display_timeout;
-  parameters.wheel_circumference_m = settings.ebike_wheel_circumference;
-  parameters.gear_ratio = settings.ebike_gear_ratio.Value();
-  parameters.battery_cells = settings.ebike_battery_cells;
-  parameters.nominal_voltage = settings.ebike_nominal_voltage;
-  parameters.reversed = settings.cart_reversed != 0U;
-  parameters.pedal.zero_offset = settings.ebike_torque_offset;
-  return parameters;
-}
-
 void EbikeControl::Configure(const EbikeParameters& parameters) noexcept {
   parameters_ = parameters;
   pedal_ = PedalObserver(parameters.pedal);
@@ -121,17 +90,13 @@ EbikeOutput EbikeControl::Update(const uint64_t now_us, const EbikeVehicle& vehi
 
   ServiceDisplay(now_us, vehicle);
 
-  // Directions: the pedals and the display speed limit are in the cart frame, the rotor frame flips with
-  // `reversed`.
-  const unit::AngularVelocity kForwardSpeed =
-      parameters_.reversed ? -vehicle.motor_speed : vehicle.motor_speed;
   AssistInput input;
   input.pedaling = pedal_.Pedaling();
   input.cadence = pedal_.Cadence();
   input.pedal_torque = pedal_.MeanTorque();
-  input.motor_speed = kForwardSpeed;
+  input.motor_speed = vehicle.motor_speed;
   input.speed_limit = motor_speed_per_kmh_ * static_cast<float>(request_.max_speed);
-  input.torque_limit = parameters_.reversed ? -vehicle.torque_min : vehicle.torque_max;
+  input.torque_limit = vehicle.torque_limit;
   input.level = display_alive_ ? request_.assist_level : 0U;
 
   // Engagement on demand.
@@ -155,7 +120,7 @@ EbikeOutput EbikeControl::Update(const uint64_t now_us, const EbikeVehicle& vehi
   }
   was_engaged_ = vehicle.engaged;
 
-  // The assist torque is zero until the drive is engaged, and the ramp restarts from zero when it is not
+  // The assist torque is zero until the drives are engaged, and the ramp restarts from zero when it is not
   // wanted.
   if (!wanting_ || latched_) {
     input.level = 0U;
@@ -163,7 +128,7 @@ EbikeOutput EbikeControl::Update(const uint64_t now_us, const EbikeVehicle& vehi
   const unit::Torque kTorque = assist_.Step(kDt, input);
 
   output_.engage = wanting_ && !latched_;
-  output_.torque = parameters_.reversed ? -kTorque : kTorque;
+  output_.torque = kTorque;
   output_.light = display_alive_ && request_.light;
   return output_;
 }
@@ -225,7 +190,7 @@ unit::Time EbikeControl::WheelPeriod(const unit::AngularVelocity motor_speed) co
   if (kSpeed <= unit::AngularVelocity{}) {
     return kMaxWheelPeriod;
   }
-  // One wheel revolution is 2 pi * gear ratio radians of the motor shaft.
+  // One wheel revolution is 2 pi * gear ratio radians of the drive's wheel speed.
   const unit::Angle kWheelTurn = unit::Angle{2.0F * std::numbers::pi_v<float> * parameters_.gear_ratio};
   return std::min(kWheelTurn / kSpeed, kMaxWheelPeriod);
 }

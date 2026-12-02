@@ -20,7 +20,6 @@ target_sources(app PRIVATE
   ${UNIMOC_ROOT}/src/drive/accelerator_control.cpp
   ${UNIMOC_ROOT}/src/drive/cart_control.cpp
   ${UNIMOC_ROOT}/src/drive/drive_node.cpp
-  ${UNIMOC_ROOT}/src/ebike/ebike_control.cpp
   ${UNIMOC_ROOT}/src/drive/settings_register_provider.cpp
   ${UNIMOC_ROOT}/src/drive/commissioning.cpp
   ${UNIMOC_ROOT}/src/drive/timing_registers.cpp
@@ -29,7 +28,6 @@ target_sources(app PRIVATE
   ${UNIMOC_ROOT}/hardware/zephyr_common/system_interface.cpp
   ${UNIMOC_ROOT}/hardware/zephyr_common/zephyr_settings_storage.cpp
   ${UNIMOC_ROOT}/hardware/zephyr_sim/board_inputs.cpp
-  ${UNIMOC_ROOT}/hardware/zephyr_sim/ebike_io.cpp
   ${UNIMOC_ROOT}/hardware/zephyr_sim/sim_excitation.cpp
   ${UNIMOC_ROOT}/hardware/zephyr_sim/hardware_interface.cpp
   ${UNIMOC_ROOT}/hardware/zephyr_sim/slcan_media.cpp)
@@ -37,7 +35,6 @@ target_include_directories(app PRIVATE
   ${UNIMOC_ROOT}/src
   ${UNIMOC_ROOT}/src/current_control
   ${UNIMOC_ROOT}/src/drive
-  ${UNIMOC_ROOT}/src/ebike
   ${UNIMOC_ROOT}/src/startup
   ${UNIMOC_ROOT}/src/identification
   ${UNIMOC_ROOT}/hardware/zephyr_sim

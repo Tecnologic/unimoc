@@ -228,7 +228,6 @@ enum class StateRegister : uint8_t {
   kRsTemperature,
   kThermalCurrent,
   kRsRejected,
-  kRole,
 };
 
 struct StateRegisterEntry {
@@ -237,7 +236,7 @@ struct StateRegisterEntry {
   const char* unit;
 };
 
-constexpr std::array<StateRegisterEntry, 13> kStateRegisters{{
+constexpr std::array<StateRegisterEntry, 12> kStateRegisters{{
     {cyphal::reg::kSettingsPending, "1 while written settings wait for the disengage", nullptr},
     {cyphal::reg::kCanBusOffCount, "CAN bus-off events since the start", nullptr},
     {cyphal::reg::kBoardPowerBoard,
@@ -261,7 +260,6 @@ constexpr std::array<StateRegisterEntry, 13> kStateRegisters{{
      "1: the last stator resistance estimate lay outside the plausibility gates (a wrong dead-time "
      "compensation) and was not used",
      nullptr},
-    {cyphal::reg::kDriveRole, "Role of the firmware build: drive, ebike (later generator)", nullptr},
 }};
 
 [[nodiscard]] float VoltageOrNaN(const std::optional<unit::Voltage>& voltage) noexcept {
@@ -328,9 +326,6 @@ cyphal::RegisterFlags DriveInfoRegisters::Read(const std::size_t index,
       case StateRegister::kRsRejected:
         cyphal::SetBit(value, OuterLoop::Instance().Status().rs_rejected);
         break;
-      case StateRegister::kRole:
-        cyphal::SetString(value, role_);
-        break;
       default:
         cyphal::SetEmpty(value);
         break;
@@ -385,7 +380,7 @@ DriveNode::DriveNode(cyphal::CyphalNode& node,
       motor_{&motor},
       hooks_{hooks},
       settings_registers_{store},
-      info_registers_{unique_id, settings_waiting_, bus_off_count_, board_, hooks.role},
+      info_registers_{unique_id, settings_waiting_, bus_off_count_, board_},
       startup_{CurrentControlIsr::Instance(), store.GetOperations()},
       identification_{CurrentControlIsr::Instance(), current_control::SlowUpdate::Instance()},
       commissioning_{startup_, identification_, engaged_, emergency_stop_, settings_registers_},
@@ -601,72 +596,18 @@ bool DriveNode::BusOwnsDrive(const uint64_t now_us) const noexcept {
 }
 
 void DriveNode::SpinLocalControl(const uint64_t now_us) noexcept {
-  // The accelerator is the local control of a drive without the e-bike whose board has the input.
-  accelerator_active_ = ebike_ == nullptr && accelerator_.Active() && board_.inputs.accelerator.has_value();
-  if (accelerator_active_) {
-    if (BusOwnsDrive(now_us)) {
-      // A Cyphal setpoint overrides the accelerator; it waits for a release once the bus is gone.
-      accelerator_.Inhibit();
-      accelerator_engage_ = false;
-      return;
-    }
-    SpinAccelerator(now_us);
+  // The accelerator is the local control of a drive whose board has the input.
+  accelerator_active_ = accelerator_.Active() && board_.inputs.accelerator.has_value();
+  if (!accelerator_active_) {
     return;
   }
-  if (ebike_ == nullptr) {
+  if (BusOwnsDrive(now_us)) {
+    // A Cyphal setpoint overrides the accelerator; it waits for a release once the bus is gone.
+    accelerator_.Inhibit();
+    accelerator_engage_ = false;
     return;
   }
-  const auto& isr = CurrentControlIsr::Instance();
-  const current_control::OuterStatus kOuter = OuterLoop::Instance().Status();
-  const unit::Torque kTorque = torque_constant_ * MeasuredCurrent(isr).q;
-  ebike::EbikeVehicle vehicle;
-  vehicle.motor_speed = kOuter.speed;
-  vehicle.torque_min = kOuter.torque_min;
-  vehicle.torque_max = kOuter.torque_max;
-  vehicle.dc_link = isr.state.dc_link;
-  // Battery current from the mechanical power and the copper losses, as in the drive status.
-  vehicle.battery_current = BatteryCurrent(isr, kOuter, kTorque).value_or(unit::Current{});
-  vehicle.motor_temperature = MotorTemperature(motor_->GetTemperatureMeasurements(), kOuter);
-  vehicle.engaged = engaged_;
-  vehicle.faulted = rearm_required_;
-
-  const ebike::EbikeOutput kOutput = ebike_->Update(now_us, vehicle);
-  ebike_engage_ = kOutput.engage;
-  ebike_torque_ = kOutput.torque;
-  if (kOutput.engage) {
-    // The e-bike's readiness: the readiness timeout stays fresh while the rider needs the drive.
-    last_readiness_us_ = now_us;
-    if (!engaged_ && !rearm_required_) {
-      engage_requested_ = true;
-    }
-  } else {
-    rearm_required_ = false;  // as a readiness other than ENGAGED: the next request may engage again
-    if (engaged_) {
-      Disengage("e-bike");
-    }
-  }
-  if (!engaged_) {
-    StoreTorqueOffset(now_us);
-  }
-}
-
-void DriveNode::StoreTorqueOffset(const uint64_t now_us) noexcept {
-  // Flash is written with the power stage off only (a startup aid run holds it on).
-  const std::optional<unit::Torque> kOffset = ebike_->OffsetToStore(now_us);
-  if (!kOffset.has_value() || kPowerStage.GetState() == PowerStageState::kEnabled) {
-    return;
-  }
-  ebike_->OffsetStored(*kOffset, now_us);  // also after a failure: the next try waits for the interval
-  auto operations = store_->GetOperations();
-  if (operations.Update([&](settings::NvmSettings& settings) { settings.ebike_torque_offset = *kOffset; }) !=
-      settings::SettingsStatus::kSuccess) {
-    return;
-  }
-  // Registers written but not saved stay unsaved: the offset then goes to flash with them, at the next
-  // STORE_PERSISTENT_STATES.
-  if (operations.UnsavedCount() == 1U && operations.SaveToFlash() != settings::SettingsStatus::kSuccess) {
-    (void)node_->Log(cyphal::Severity::kWarning, "e-bike torque offset not saved");
-  }
+  SpinAccelerator(now_us);
 }
 
 void DriveNode::SpinEngagement(const uint64_t now_us) noexcept {
@@ -689,11 +630,6 @@ void DriveNode::SpinEngagement(const uint64_t now_us) noexcept {
         (torque_constant_ > unit::MagneticFlux{}) ? kCart.torque / torque_constant_ : unit::Current{};
     SetCurrentSetpoint(unit::Current{}, kCurrent, now_us);
   }
-  if (engaged_ && ebike_ != nullptr && ebike_engage_) {
-    const unit::Current kCurrent =
-        (torque_constant_ > unit::MagneticFlux{}) ? ebike_torque_ / torque_constant_ : unit::Current{};
-    SetCurrentSetpoint(unit::Current{}, kCurrent, now_us);
-  }
   if (engaged_ && accelerator_active_ && accelerator_engage_ && !BusOwnsDrive(now_us)) {
     const unit::Current kCurrent =
         (torque_constant_ > unit::MagneticFlux{}) ? accelerator_torque_ / torque_constant_ : unit::Current{};
@@ -713,11 +649,6 @@ void DriveNode::LoadParameters(const settings::NvmSettings& settings) noexcept {
   cart_wheel_ = settings.cart_wheel;
   cart_.Configure(CartParameters::From(settings));
   identification_.Configure(settings);
-  // Not while engaged: it restarts the pedal observer and the assist ramp, so e-bike changes wait for the
-  // disengage.
-  if (ebike_ != nullptr && !engaged_) {
-    ebike_->Configure(ebike::EbikeParameters::From(settings));
-  }
   if (!engaged_) {
     accelerator_.Configure(AcceleratorParameters::From(settings));
   }
@@ -838,9 +769,6 @@ void DriveNode::OnReadiness(const cyphal::Transfer& transfer, const uint64_t now
   }
   last_readiness_us_ = now_us;
   if (readiness.value == reg_udral_service_common_Readiness_0_1_ENGAGED) {
-    if (ebike_ != nullptr) {
-      return;  // the e-bike engages the drive
-    }
     if (accelerator_active_) {
       // The bus overrides the accelerator: from now on the drive follows its setpoints.
       if (!BusOwnsDrive(now_us)) {
@@ -854,9 +782,6 @@ void DriveNode::OnReadiness(const cyphal::Transfer& transfer, const uint64_t now
     }
   } else {
     rearm_required_ = false;
-    if (ebike_ != nullptr) {
-      ebike_->Inhibit();  // the bus takes the drive off the e-bike until the pedals stood still
-    }
     accelerator_.Inhibit();  // and off the accelerator until both inputs are released
     if (engaged_) {
       Disengage("readiness");

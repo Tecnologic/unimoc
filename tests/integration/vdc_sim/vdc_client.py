@@ -3,7 +3,7 @@
 # Synchronous wrapper around a pycyphal node for the VDC integration tests:
 # one CAN interface (slcan, classic CAN), local node-ID 127, the VDC at
 # node-ID 1. The client plays the wheel drives: the VDC takes it as the drive
-# of every wheel (unimoc.vdc.drive_node_ids), so it receives their readiness
+# of every wheel (unimoc.vehicle.drive_node_ids), so it receives their readiness
 # on 1024 + 127 and publishes their drive status. The VDC runs in wall time
 # (the simulation follows the wall clock), so the waits here are wall time.
 
@@ -66,6 +66,8 @@ class VdcClient:
         self.pty = pty
         self.wheels_reporting = [False] * 4  # the drive status the client publishes, per wheel
         self.engaged = False  # the drives report ENGAGED with the power stage on
+        self.follow_readiness = False  # the drives engage on their readiness ENGAGED (sets engaged)
+        self.tripped = False  # the drives report an overcurrent trip
         self._status_task: asyncio.Task | None = None
         self._run(self._start())
 
@@ -85,12 +87,17 @@ class VdcClient:
         self.heartbeat = self.node.make_subscriber(uavcan.node.Heartbeat_1_0)
         self.wheel_command = self.node.make_subscriber(unimoc.cart.WheelCommand_0_1, PORT_WHEEL_COMMAND)
         self.readiness = self.node.make_subscriber(reg.udral.service.common.Readiness_0_1, PORT_READINESS)
+        self._readiness_of_drive = self.node.make_subscriber(reg.udral.service.common.Readiness_0_1,
+                                                             PORT_READINESS)
         self.drive_status = self.node.make_publisher(unimoc.cart.DriveStatus_0_3, PORT_DRIVE_STATUS)
         self._status_task = asyncio.ensure_future(self._publish_status())
 
     async def _publish_status(self) -> None:
         """The drive status of the wheels that report, at 50 Hz as the drives."""
         while True:
+            while (received := await self._readiness_of_drive.receive_for(0.0)) is not None:
+                if self.follow_readiness:
+                    self.engaged = received[0].value == ENGAGED and not self.tripped
             for wheel, reporting in enumerate(self.wheels_reporting):
                 if reporting:
                     await self.drive_status.publish(unimoc.cart.DriveStatus_0_3(
@@ -102,6 +109,7 @@ class VdcClient:
                         wheel=wheel,
                         power_stage=POWER_STAGE_ENABLED if self.engaged else POWER_STAGE_DISABLED,
                         engaged=self.engaged,
+                        overcurrent_tripped=self.tripped,
                     ))
             await asyncio.sleep(0.02)
 

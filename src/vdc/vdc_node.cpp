@@ -79,6 +79,7 @@ enum class Register : uint8_t {
   kGear3Acceleration,
   kCartSpeed,
   kRollingRadius,
+  kRole,
   kCount,
 };
 
@@ -96,36 +97,37 @@ constexpr std::array<std::string_view, static_cast<std::size_t>(Register::kCount
     cyphal::reg::kPubReadinessFrontRightType,
     cyphal::reg::kPubReadinessRearLeftType,
     cyphal::reg::kPubReadinessRearRightType,
-    cyphal::reg::kVdcDriveNodeIds,
-    cyphal::reg::kVdcEngage,
-    cyphal::reg::kVdcTorqueRequest,
-    cyphal::reg::kVdcFrontShare,
-    cyphal::reg::kVdcCycleRate,
-    cyphal::reg::kVdcReadinessRate,
-    cyphal::reg::kVdcStatusTimeout,
-    cyphal::reg::kVdcDriveAvailable,
-    cyphal::reg::kVdcWheelSpeed,
-    cyphal::reg::kVdcEstimatedTorque,
-    cyphal::reg::kVdcWheelTorque,
+    cyphal::reg::kVehicleDriveNodeIds,
+    cyphal::reg::kVehicleEngage,
+    cyphal::reg::kVehicleTorqueRequest,
+    cyphal::reg::kVehicleFrontShare,
+    cyphal::reg::kVehicleCycleRate,
+    cyphal::reg::kVehicleReadinessRate,
+    cyphal::reg::kVehicleStatusTimeout,
+    cyphal::reg::kVehicleDriveAvailable,
+    cyphal::reg::kVehicleWheelSpeed,
+    cyphal::reg::kVehicleEstimatedTorque,
+    cyphal::reg::kVehicleWheelTorque,
     cyphal::reg::kSubPedalStateId,
     cyphal::reg::kSubPedalStateType,
-    cyphal::reg::kVdcPedalControl,
-    cyphal::reg::kVdcPedalTimeout,
-    cyphal::reg::kVdcGear,
-    cyphal::reg::kVdcActiveGear,
-    cyphal::reg::kVdcGearRelease,
-    cyphal::reg::kVdcDriveTorque,
-    cyphal::reg::kVdcBrakeTorque,
-    cyphal::reg::kVdcReverseSpeedLimit,
-    cyphal::reg::kVdcReverseAcceleration,
-    cyphal::reg::kVdcGear1SpeedLimit,
-    cyphal::reg::kVdcGear1Acceleration,
-    cyphal::reg::kVdcGear2SpeedLimit,
-    cyphal::reg::kVdcGear2Acceleration,
-    cyphal::reg::kVdcGear3SpeedLimit,
-    cyphal::reg::kVdcGear3Acceleration,
-    cyphal::reg::kVdcCartSpeed,
-    cyphal::reg::kVdcRollingRadius,
+    cyphal::reg::kVehiclePedalControl,
+    cyphal::reg::kVehiclePedalTimeout,
+    cyphal::reg::kVehicleGear,
+    cyphal::reg::kVehicleActiveGear,
+    cyphal::reg::kVehicleGearRelease,
+    cyphal::reg::kVehicleDriveTorque,
+    cyphal::reg::kVehicleBrakeTorque,
+    cyphal::reg::kVehicleReverseSpeedLimit,
+    cyphal::reg::kVehicleReverseAcceleration,
+    cyphal::reg::kVehicleGear1SpeedLimit,
+    cyphal::reg::kVehicleGear1Acceleration,
+    cyphal::reg::kVehicleGear2SpeedLimit,
+    cyphal::reg::kVehicleGear2Acceleration,
+    cyphal::reg::kVehicleGear3SpeedLimit,
+    cyphal::reg::kVehicleGear3Acceleration,
+    cyphal::reg::kVehicleCartSpeed,
+    cyphal::reg::kVehicleRollingRadius,
+    cyphal::reg::kVehicleRole,
 };
 
 using cyphal::RegisterEffect;
@@ -182,6 +184,7 @@ constexpr std::array<cyphal::RegisterDescription, kNames.size()> kDescriptions{{
      2.0F,
      RegisterEffect::kImmediate,
      "Rolling radius of the wheels, ground travel per radian"},
+    {{}, -kInf, kInf, RegisterEffect::kImmediate, "Role of the build: cart or ebike"},
 }};
 
 constexpr std::string_view kReadinessType = "reg.udral.service.common.Readiness.0.1";
@@ -277,11 +280,32 @@ uint16_t VdcNode::ReadinessPort(const Wheel wheel) const noexcept {
                                : cyphal::EffectiveReadinessId(cyphal::kReadinessFollowsNodeId, kNodeId);
 }
 
+void VdcNode::AttachEbike(ebike::EbikeControl& control) noexcept {
+  ebike_ = &control;
+  ebike_registers_.emplace(control);
+  parameters_.engage = true;  // the e-bike engages the drives on demand
+}
+
+bool VdcNode::EngagesDrives() const noexcept {
+  return parameters_.engage && (ebike_ == nullptr || ebike_output_.engage);
+}
+
+vehicle::PerWheel<bool> VdcNode::Fitted() const noexcept {
+  vehicle::PerWheel<bool> fitted{};
+  for (const Wheel kWheel : kWheels) {
+    fitted[Index(kWheel)] = parameters_.drive_node_ids[Index(kWheel)] != kNoDrive;
+  }
+  return fitted;
+}
+
 bool VdcNode::Start(const uint8_t node_id, const uint64_t now_us) noexcept {
   now_us_ = now_us;
   // The wheel command has the highest priority of the cart, the readiness after it (system plan 6.2).
   wheel_command_ = cyphal::Publisher{cyphal::kSubWheelCommand, cyphal::Priority::kImmediate, 0U};
   bool started = node_->AddRegisterProvider(*this);
+  if (ebike_registers_.has_value()) {
+    started = node_->AddRegisterProvider(*ebike_registers_) && started;
+  }
   started =
       node_->Subscribe(cyphal::kPubDriveStatus, unimoc_cart_DriveStatus_0_3_EXTENT_BYTES_, *this) && started;
   started =
@@ -304,6 +328,7 @@ bool VdcNode::Start(const uint8_t node_id, const uint64_t now_us) noexcept {
 void VdcNode::Spin(const uint64_t now_us) noexcept {
   now_us_ = now_us;
   node_->Spin(now_us);  // dispatches the drive status and the register writes
+  SpinEbike(now_us);
   if (Due(readiness_period_us_, now_us, next_readiness_us_)) {
     PublishReadiness();
   }
@@ -344,10 +369,14 @@ void VdcNode::OnDriveStatus(const cyphal::Transfer& transfer, const uint64_t now
   report.estimated_torque = unit::Torque{status.estimated_torque};
   report.drive_torque_limit = unit::Torque{status.drive_torque_limit};
   report.brake_torque_limit = unit::Torque{status.brake_torque_limit};
+  report.dc_link_voltage = unit::Voltage{status.dc_link_voltage};
+  report.dc_link_current = unit::Current{status.dc_link_current};
+  report.motor_temperature = unit::Temperature{status.motor_temperature};
   report.engaged = status.engaged;
   report.power_stage_enabled = status.power_stage == unimoc_cart_DriveStatus_0_3_POWER_STAGE_ENABLED;
   report.limp_home = status.limp_home;
   report.tripped = status.overcurrent_tripped || status.overvoltage_tripped;
+  report.power_stage_fault = status.power_stage == unimoc_cart_DriveStatus_0_3_POWER_STAGE_FAULT;
   drives_.OnReport(kWheel, report, now_us);
 }
 
@@ -361,6 +390,46 @@ void VdcNode::OnPedalState(const cyphal::Transfer& transfer, const uint64_t now_
   pedals_.brake = PedalOf(state.brake_pedal[0], state.brake_pedal[1], state.brake_pedal_plausible);
   has_pedals_ = true;
   pedals_us_ = now_us;
+}
+
+void VdcNode::SpinEbike(const uint64_t now_us) noexcept {
+  if (ebike_ == nullptr) {
+    return;
+  }
+  const bool kWasEngaging = EngagesDrives();
+  ebike_output_ = ebike_->Update(now_us, EbikeState(now_us));
+  if (EngagesDrives() != kWasEngaging) {
+    next_readiness_us_ = now_us;  // the drives see the change at once
+  }
+}
+
+ebike::EbikeVehicle VdcNode::EbikeState(const uint64_t now_us) const noexcept {
+  ebike::EbikeVehicle state;
+  state.motor_speed = drives_.MeanWheelSpeed(now_us);
+  bool has_voltage = false;
+  bool has_temperature = false;
+  for (const Wheel kWheel : kWheels) {
+    if (parameters_.drive_node_ids[Index(kWheel)] == kNoDrive || !drives_.Fresh(kWheel, now_us)) {
+      continue;
+    }
+    const vehicle::DriveReport& report = drives_.Report(kWheel);
+    state.torque_limit = state.torque_limit + drives_.Window(kWheel, now_us).forward;
+    if (unit::IsFinite(report.dc_link_voltage) && (!has_voltage || report.dc_link_voltage > state.dc_link)) {
+      state.dc_link = report.dc_link_voltage;
+      has_voltage = true;
+    }
+    if (unit::IsFinite(report.dc_link_current)) {
+      state.battery_current = state.battery_current + report.dc_link_current;
+    }
+    if (unit::IsFinite(report.motor_temperature) &&
+        (!has_temperature || report.motor_temperature > state.motor_temperature)) {
+      state.motor_temperature = report.motor_temperature;
+      has_temperature = true;
+    }
+    state.engaged = state.engaged || drives_.Available(kWheel, now_us);
+    state.faulted = state.faulted || report.tripped || report.power_stage_fault;
+  }
+  return state;
 }
 
 unit::Velocity VdcNode::CartSpeed(const uint64_t now_us) const noexcept {
@@ -377,9 +446,12 @@ unit::Torque VdcNode::TorqueRequest(const uint64_t now_us) noexcept {
   has_request_cycle_ = true;
   request_cycle_us_ = now_us;
   // Torque only to drives the VDC engages; a drive engaged by someone else gets zero.
-  if (!parameters_.engage) {
+  if (!EngagesDrives()) {
     pedal_map_.Reset();
     return unit::Torque{};
+  }
+  if (ebike_ != nullptr) {
+    return ebike_output_.torque;
   }
   if (!parameters_.pedal_control) {
     return parameters_.torque_request;
@@ -390,7 +462,7 @@ unit::Torque VdcNode::TorqueRequest(const uint64_t now_us) noexcept {
 
 void VdcNode::PublishWheelCommand(const uint64_t now_us) noexcept {
   const unit::Torque kRequest = TorqueRequest(now_us);
-  wheel_torques_ = vehicle::SplitTorque(kRequest, parameters_.front_share, drives_.Windows(now_us));
+  wheel_torques_ = vehicle::SplitTorque(kRequest, parameters_.front_share, drives_.Windows(now_us), Fitted());
   unimoc_cart_WheelCommand_0_1 command{};
   for (const Wheel kWheel : kWheels) {
     command.wheel_torque[Index(kWheel)] = wheel_torques_[Index(kWheel)].Value();
@@ -405,8 +477,8 @@ void VdcNode::PublishWheelCommand(const uint64_t now_us) noexcept {
 
 void VdcNode::PublishReadiness() noexcept {
   reg_udral_service_common_Readiness_0_1 readiness{};
-  readiness.value = parameters_.engage ? reg_udral_service_common_Readiness_0_1_ENGAGED
-                                       : reg_udral_service_common_Readiness_0_1_STANDBY;
+  readiness.value = EngagesDrives() ? reg_udral_service_common_Readiness_0_1_ENGAGED
+                                    : reg_udral_service_common_Readiness_0_1_STANDBY;
   std::array<std::byte, reg_udral_service_common_Readiness_0_1_SERIALIZATION_BUFFER_SIZE_BYTES_> buffer{};
   std::size_t size = buffer.size();
   if (reg_udral_service_common_Readiness_0_1_serialize_(&readiness,
@@ -459,9 +531,10 @@ void VdcNode::UpdateHealth(const uint64_t now_us) noexcept {
       continue;
     }
     nominal =
-        nominal && (parameters_.engage ? drives_.Available(kWheel, now_us) : drives_.Fresh(kWheel, now_us));
+        nominal && (EngagesDrives() ? drives_.Available(kWheel, now_us) : drives_.Fresh(kWheel, now_us));
   }
-  if ((parameters_.engage && parameters_.pedal_control && !PedalsFresh(now_us)) || gear_buttons_.Stuck()) {
+  if ((EngagesDrives() && ebike_ == nullptr && parameters_.pedal_control && !PedalsFresh(now_us)) ||
+      gear_buttons_.Stuck()) {
     nominal = false;
   }
   node_->SetHealth(nominal ? cyphal::Health::kNominal : cyphal::Health::kAdvisory);
@@ -678,6 +751,9 @@ cyphal::RegisterFlags VdcNode::Read(const std::size_t index, cyphal::RegisterVal
     case Register::kRollingRadius:
       cyphal::SetReal32(value, parameters_.rolling_radius.Value());
       return kWritable;
+    case Register::kRole:
+      cyphal::SetString(value, (ebike_ != nullptr) ? "ebike" : "cart");
+      return kReadOnly;
     case Register::kCount:
       break;
   }

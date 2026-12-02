@@ -26,5 +26,29 @@ tests:
       pytest_args:
         - "-p"
         - "no:platformdirs"
+        - "-m"
+        - "not ebike"
+    timeout: 300
+    tags: [unimoc, app, vdc, cyphal]
+  # The e-bike build (CONFIG_UNIMOC_EBIKE): the simulated rider and display
+  # over the unimoc.sim.pedal_* and unimoc.sim.display_* registers, the client
+  # as the rear-wheel drive of a bicycle (test_ebike_vdc.py, marker `ebike`).
+  unimoc.app.vdc.cyphal_integration.ebike:
+    harness: pytest
+    platform_allow:
+      - native_sim/native/64
+    integration_platforms:
+      - native_sim/native/64
+    extra_configs:
+      - CONFIG_UNIMOC_EBIKE=y
+    harness_config:
+      pytest_root:
+        - "../../tests/integration/vdc_sim"
+      pytest_dut_scope: session
+      pytest_args:
+        - "-p"
+        - "no:platformdirs"
+        - "-m"
+        - "ebike"
     timeout: 300
     tags: [unimoc, app, vdc, cyphal]
