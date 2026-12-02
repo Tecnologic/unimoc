@@ -588,7 +588,7 @@ struct Bicycle {
     zassert_equal(Write(cyphal::reg::kVehicleEbikeRearmTime, 0.5F), cyphal::RegisterWriteResult::kAccepted);
   }
 
-  cyphal::RegisterWriteResult Write(const std::string_view name, const float number) {
+  cyphal::RegisterWriteResult Write(const std::string_view name, const float number) const {
     EbikeRegisters& registers = *rig->vdc.EbikeRegisterProvider();
     for (std::size_t i = 0U; i < registers.Count(); ++i) {
       if (registers.Name(i) == name) {
@@ -601,7 +601,7 @@ struct Bicycle {
   }
 
   /// The rear drive reports every 10 ms and follows its readiness, @p milliseconds long.
-  void Ride(const unsigned milliseconds, const bool tripped = false) {
+  void Ride(const unsigned milliseconds, const bool tripped = false) const {
     for (unsigned i = 0U; i < milliseconds / 10U; ++i) {
       const bool kEngaged = Engaged() && !tripped;
       rig->PublishStatus(Wheel::kRearLeft, kEngaged, 50.0F, 2.0F, tripped);
@@ -726,9 +726,9 @@ ZTEST(vdc_node, test_ebike_registers_are_checked) {
 
 ZTEST(vdc_node, test_a_cart_vdc_has_no_ebike_registers) {
   Rig& rig = MakeRig();
-  rig->Start();
-  zexpect_true(cyphal::GetString(rig->Read(cyphal::reg::kVehicleRole)).value_or("") == "cart");
-  zexpect_is_null(rig->vdc.EbikeRegisterProvider());
+  rig.Start();
+  zexpect_true(cyphal::GetString(rig.Read(cyphal::reg::kVehicleRole)).value_or("") == "cart");
+  zexpect_is_null(rig.vdc.EbikeRegisterProvider());
 }
 
 ZTEST_SUITE(vdc_node, nullptr, nullptr, nullptr, nullptr, nullptr);
