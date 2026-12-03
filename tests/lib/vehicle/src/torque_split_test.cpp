@@ -103,6 +103,27 @@ ZTEST(torque_split, test_no_available_drive_gives_zero) {
   UNIMOC_EXPECT_NEAR(Sum(kTorques), 0.0_Nm, kTolerance);
 }
 
+ZTEST(torque_split, test_a_single_track_axle_gives_its_torque_to_its_one_drive) {
+  // A bicycle: one drive on the rear axle, none on the front one.
+  PerWheel<TorqueWindow> windows{};
+  windows[Index(Wheel::kRearLeft)] = TorqueWindow{30.0_Nm, 20.0_Nm};
+  const PerWheel<bool> kFitted{false, false, true, false};
+  const PerWheel<Torque> kTorques = SplitTorque(40.0_Nm, 0.5_ratio, windows, kFitted);
+  UNIMOC_EXPECT_NEAR(kTorques[Index(Wheel::kRearLeft)], 30.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(Sum(kTorques), 30.0_Nm, kTolerance);
+
+  const PerWheel<Torque> kBraking = SplitTorque(-10.0_Nm, 0.5_ratio, windows, kFitted);
+  UNIMOC_EXPECT_NEAR(kBraking[Index(Wheel::kRearLeft)], -10.0_Nm, kTolerance);
+
+  // One drive per axle: each takes its axle's share.
+  windows[Index(Wheel::kFrontLeft)] = TorqueWindow{30.0_Nm, 20.0_Nm};
+  const PerWheel<Torque> kBoth = SplitTorque(20.0_Nm, 0.25_ratio, windows, {true, false, true, false});
+  UNIMOC_EXPECT_NEAR(kBoth[Index(Wheel::kFrontLeft)], 5.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(kBoth[Index(Wheel::kRearLeft)], 15.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(kBoth[Index(Wheel::kFrontRight)], 0.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(kBoth[Index(Wheel::kRearRight)], 0.0_Nm, kTolerance);
+}
+
 ZTEST(torque_split, test_non_finite_inputs) {
   const PerWheel<Torque> kNanRequest =
       SplitTorque(Torque{std::numeric_limits<float>::quiet_NaN()}, 0.5_ratio, AllWheels(50.0_Nm, 50.0_Nm));

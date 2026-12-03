@@ -131,7 +131,7 @@ electronics.
   undervoltage derating of the Jacobi drives (system plan 7.2.1) protects
   the pack against deep discharge, so it must be implemented before the
   first ride on the LiPo. Without a battery status the drives use their
-  `unimoc.battery.limits.*` registers: the charge limit of 5C (15 A for the
+  `unimoc.drive.battery.*` registers: the charge limit of 5C (15 A for the
   pack) is split over the braking drives in `charge_current` (7.5 A each
   with two drives); the mechanical brake does the rest. The same pack later
   serves as the buffer of the pedal generator (Volta `docs/design.md`).
@@ -146,8 +146,8 @@ electronics.
 
   | Register | 36 V factory | 24 V LFP proposal | 6S LiPo tests |
   |---|---|---|---|
-  | `unimoc.battery.limits.regen_derate_voltage` | 45 V (Jacobi) | about 31 V | about 26 V |
-  | `unimoc.battery.limits.trip_voltage` | 48 V (Jacobi) | about 34 V | about 28 V |
+  | `unimoc.drive.battery.regen_derate_voltage` | 45 V (Jacobi) | about 31 V | about 26 V |
+  | `unimoc.drive.battery.trip_voltage` | 48 V (Jacobi) | about 34 V | about 28 V |
   | undervoltage derate start (system plan 7.2.1, planned) | 33 V | about 24 V (3.0 V per cell) | about 21 V (3.5 V per cell) |
   | undervoltage cut-off (planned) | 30 V | about 22 V (2.75 V per cell) | about 19.8 V (3.3 V per cell) |
 
@@ -183,7 +183,7 @@ Side note: system plan section 7.2.3 gives "about 36 V line-to-line peak at
 
 | Node | Place | Note |
 |---|---|---|
-| Drives (Jacobi, RND 455-00370 enclosure) | on the frame next to each wheel | short phase and Hall cables; phase 1: the two rear wheels, `unimoc.vdc.drive_node_ids` without front drives, `unimoc.vdc.front_share` 0 |
+| Drives (Jacobi, RND 455-00370 enclosure) | on the frame next to each wheel | short phase and Hall cables; phase 1: the two rear wheels, `unimoc.vehicle.drive_node_ids` without front drives, `unimoc.vehicle.front_share` 0 |
 | VDC (Zuse) | at the bottom in the middle of the cart (2026-11-27, `docs/zuse_plan.md`; was: behind the steering column) | close to the centre of gravity for the IMU; the steering angle sensor (PWM) and the display (RS-485) on cables |
 | Pedal unit (Drais) | on the pedal module, between the pedals | **own node**, not a role of the VDC: the limp-home path (system plan section 7) needs the pedals without the VDC; 70 × 50 mm (`docs/zuse_plan.md`, section 6) |
 | Display | on the steering column | speed, state of charge, gear, faults |
@@ -195,7 +195,7 @@ for its travel.
 
 ## 10. Gears
 
-The VDC (`apps/vdc/`, `vehicle::PedalMap`) drives in gears: reverse,
+The VDC (`apps/vehicle/`, `vehicle::PedalMap`) drives in gears: reverse,
 neutral and three forward gears. Every gear has the full drive torque, so a
 child gets up a slope in the first gear; the gears differ in the speed
 limit and a speed ramp (factory: reverse 4 km/h, first 6 km/h, second

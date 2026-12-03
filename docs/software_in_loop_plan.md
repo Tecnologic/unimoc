@@ -17,7 +17,7 @@ board. The operator GUI is [cypilot](https://github.com/Tecnologic/cypilot)
   "Simulation over Cyphal".
 - **Several drives** as several processes on `vcan0`
   (`scripts/sim_cluster.sh`), in real time; the VDC simulation
-  (`apps/vdc/`) joins the same bus.
+  (`apps/vehicle/`) joins the same bus.
 - **Tests:** ztest scenarios in `tests/sim/` run the application core
   against the plant in virtual time; the pytest scenarios
   (`tests/integration/cyphal_sim/`, `tests/integration/vdc_sim/`) drive the

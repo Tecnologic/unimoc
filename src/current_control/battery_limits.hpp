@@ -23,7 +23,7 @@ namespace unimoc::current_control {
  * @brief Battery current limits that replace those of the settings.
  *
  * Written by the drive from the battery status of the BMS (Cyphal thread).
- * Without valid limits the outer loop uses `unimoc.battery.limits.*`.
+ * Without valid limits the outer loop uses `unimoc.drive.battery.*`.
  */
 struct BatteryLimits {
   /// The limits below apply; false: the limits of the settings apply.

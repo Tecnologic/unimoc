@@ -14,8 +14,9 @@ devicetree.
 
 In this order:
 
-1. **Pedal unit (Drais)** (`docs/zuse_plan.md` section 6): an application
-   on `unimoc_drais` (so twister builds the board), the pedal state from one
+1. **Pedal unit (Drais)**, the throttle node (`docs/zuse_plan.md` section
+   6): an application on `unimoc_drais` (so twister builds the board), its
+   registers under `unimoc.throttle.*`, the pedal state from one
    three-wire Hall sensor per pedal (range and supply check, both pressed
    counts as brake), the Cyphal update staged in RAM (a RAM `FirmwareBank`
    and the copy routine in RAM, first on `native_sim`), the jump to the ROM
@@ -62,18 +63,20 @@ In this order:
    drive nodes, the pedal unit and the VDC in one process on one virtual
    clock, a barriered step, shared loads, reset; twister scenarios for it.
 10. **VDC: battery status and power budget** (system plan sections 7.2.2 and
-    7.2.4): the battery and generator status into the speed limit and the
-    torque request, regen off without a battery, the drives' charge limit 0
-    on "no battery"; then the no-battery scenario on the coordinator.
-11. **Pedal generator Gramme, single node** (system plan section 7.2.3):
-    the build variant `CONFIG_UNIMOC_GENERATOR` of `apps/drive/` (role
-    `generator`, a twister scenario like the e-bike), local engage while the
-    cranks turn, braking torque = min of the rider law and
-    a DC-link voltage loop, a low-side short above the clamp voltage instead
-    of a trip, runs with the contactor open; `unimoc.cart.GeneratorStatus`
-    (pedal power, cadence, DC-link voltage, "no battery"). Sim: a DC-link
-    load (`unimoc.sim.dc_link_load`), the pedals as
-    `unimoc.sim.imposed_speed`.
+    7.2.4): the battery status and the generator's drive status into the
+    speed limit and the torque request, regen off without a battery, the
+    drives' charge limit 0 on "no battery"; then the no-battery scenario on
+    the coordinator.
+11. **Pedal generator Gramme, the rest** (system plan section 7.2.3; the
+    VDC commands it and adds the assist, `docs/vdc_reference.md`). In the
+    VDC: "no battery" and the battery status it publishes without a BMS, a
+    speed limit of the assist, a ramp of the generator torque at the
+    engage. In the drive: the low-side short above the clamp voltage
+    instead of a trip (a setting), charging with the contactor open; the
+    regenerative derating is the DC-link voltage loop. Sim: a DC-link load
+    (`unimoc.sim.dc_link_load`), the pedals as `unimoc.sim.imposed_speed`;
+    then the e-bike (one wheel drive, the generator, the VDC) on the
+    coordinator. On the bench: the pedal resistance and the assist ratio.
 
 ## On the board
 
@@ -141,7 +144,8 @@ In the order of the bench:
 - **Empty and no battery** (system plan section 7.2): the generator
   setpoint and clamp, the generator gearbox (at most 45 V at the highest
   cadence), the bulk capacitance and a clamp without the BMS.
-- **BMS controller (Volta)** as `apps/bms/` with `lib/battery/` (system plan
+- **BMS controller (Volta)**, the battery node (registers
+  `unimoc.battery.*`), as `apps/bms/` with `lib/battery/` (system plan
   section 5.5): board, cell monitoring front end, contactor and precharge,
   the battery status, the brake chopper.
 - **Excitation module** (system plan section 5.2.1): the board and its
@@ -186,7 +190,10 @@ In the order of the bench:
 - **pycyphal tests** for every new bus feature: the pedal unit and the VDC
   gear buttons once they are on the bus.
 - **cypilot** follows a UNIMOC release with the commissioning status, the
-  homing state, `DriveStatus.0.3` and the VDC gears (`DEFAULT_UNIMOC_REF`).
+  homing state, `DriveStatus.0.3`, the VDC gears, the vehicle registers
+  `unimoc.vehicle.*` with the pedal generator, the node name
+  `org.unimoc.vehicle`, the drive's battery limits `unimoc.drive.battery.*`;
+  no role registers (`DEFAULT_UNIMOC_REF`).
 - **The compressed register description** in the flash of the boards
   (`docs/gui_plan.md`, section 4).
 
@@ -207,4 +214,4 @@ In the order of the bench:
   planned moves, the undervoltage derating and `DriveStatus.0.3` wait since
   v0.5.0; it also tests the release key in CI.
 - Lower the unit escapes of `src/drive/drive_node.cpp` (41) and
-  `src/vdc/vdc_node.cpp` (35) with typed register and DSDL helpers.
+  `src/vdc/vdc_node.cpp` (42) with typed register and DSDL helpers.

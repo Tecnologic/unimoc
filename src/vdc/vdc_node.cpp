@@ -15,6 +15,7 @@
  */
 #include "vdc_node.hpp"
 #include <reg/udral/service/common/Readiness_0_1.h>
+#include <uavcan/si/unit/torque/Scalar_1_0.h>
 #include <unimoc/cart/DriveStatus_0_3.h>
 #include <unimoc/cart/PedalState_0_1.h>
 #include <unimoc/cart/WheelCommand_0_1.h>
@@ -79,6 +80,14 @@ enum class Register : uint8_t {
   kGear3Acceleration,
   kCartSpeed,
   kRollingRadius,
+  kGeneratorNodeId,
+  kGeneratorResistance,
+  kGeneratorAssistRatio,
+  kGeneratorPedalPower,
+  kGeneratorTorqueId,
+  kGeneratorTorqueType,
+  kReadinessGeneratorId,
+  kReadinessGeneratorType,
   kCount,
 };
 
@@ -96,36 +105,44 @@ constexpr std::array<std::string_view, static_cast<std::size_t>(Register::kCount
     cyphal::reg::kPubReadinessFrontRightType,
     cyphal::reg::kPubReadinessRearLeftType,
     cyphal::reg::kPubReadinessRearRightType,
-    cyphal::reg::kVdcDriveNodeIds,
-    cyphal::reg::kVdcEngage,
-    cyphal::reg::kVdcTorqueRequest,
-    cyphal::reg::kVdcFrontShare,
-    cyphal::reg::kVdcCycleRate,
-    cyphal::reg::kVdcReadinessRate,
-    cyphal::reg::kVdcStatusTimeout,
-    cyphal::reg::kVdcDriveAvailable,
-    cyphal::reg::kVdcWheelSpeed,
-    cyphal::reg::kVdcEstimatedTorque,
-    cyphal::reg::kVdcWheelTorque,
+    cyphal::reg::kVehicleDriveNodeIds,
+    cyphal::reg::kVehicleEngage,
+    cyphal::reg::kVehicleTorqueRequest,
+    cyphal::reg::kVehicleFrontShare,
+    cyphal::reg::kVehicleCycleRate,
+    cyphal::reg::kVehicleReadinessRate,
+    cyphal::reg::kVehicleStatusTimeout,
+    cyphal::reg::kVehicleDriveAvailable,
+    cyphal::reg::kVehicleWheelSpeed,
+    cyphal::reg::kVehicleEstimatedTorque,
+    cyphal::reg::kVehicleWheelTorque,
     cyphal::reg::kSubPedalStateId,
     cyphal::reg::kSubPedalStateType,
-    cyphal::reg::kVdcPedalControl,
-    cyphal::reg::kVdcPedalTimeout,
-    cyphal::reg::kVdcGear,
-    cyphal::reg::kVdcActiveGear,
-    cyphal::reg::kVdcGearRelease,
-    cyphal::reg::kVdcDriveTorque,
-    cyphal::reg::kVdcBrakeTorque,
-    cyphal::reg::kVdcReverseSpeedLimit,
-    cyphal::reg::kVdcReverseAcceleration,
-    cyphal::reg::kVdcGear1SpeedLimit,
-    cyphal::reg::kVdcGear1Acceleration,
-    cyphal::reg::kVdcGear2SpeedLimit,
-    cyphal::reg::kVdcGear2Acceleration,
-    cyphal::reg::kVdcGear3SpeedLimit,
-    cyphal::reg::kVdcGear3Acceleration,
-    cyphal::reg::kVdcCartSpeed,
-    cyphal::reg::kVdcRollingRadius,
+    cyphal::reg::kVehiclePedalControl,
+    cyphal::reg::kVehiclePedalTimeout,
+    cyphal::reg::kVehicleGear,
+    cyphal::reg::kVehicleActiveGear,
+    cyphal::reg::kVehicleGearRelease,
+    cyphal::reg::kVehicleDriveTorque,
+    cyphal::reg::kVehicleBrakeTorque,
+    cyphal::reg::kVehicleReverseSpeedLimit,
+    cyphal::reg::kVehicleReverseAcceleration,
+    cyphal::reg::kVehicleGear1SpeedLimit,
+    cyphal::reg::kVehicleGear1Acceleration,
+    cyphal::reg::kVehicleGear2SpeedLimit,
+    cyphal::reg::kVehicleGear2Acceleration,
+    cyphal::reg::kVehicleGear3SpeedLimit,
+    cyphal::reg::kVehicleGear3Acceleration,
+    cyphal::reg::kVehicleCartSpeed,
+    cyphal::reg::kVehicleRollingRadius,
+    cyphal::reg::kVehicleGeneratorNodeId,
+    cyphal::reg::kVehicleGeneratorResistance,
+    cyphal::reg::kVehicleGeneratorAssistRatio,
+    cyphal::reg::kVehicleGeneratorPedalPower,
+    cyphal::reg::kPubGeneratorTorqueId,
+    cyphal::reg::kPubGeneratorTorqueType,
+    cyphal::reg::kPubReadinessGeneratorId,
+    cyphal::reg::kPubReadinessGeneratorType,
 };
 
 using cyphal::RegisterEffect;
@@ -182,6 +199,14 @@ constexpr std::array<cyphal::RegisterDescription, kNames.size()> kDescriptions{{
      2.0F,
      RegisterEffect::kImmediate,
      "Rolling radius of the wheels, ground travel per radian"},
+    {{}, 0.0F, 255.0F, RegisterEffect::kImmediate, "Node-ID of the pedal generator; 255: none"},
+    {"N m s/rad", 0.0F, kInf, RegisterEffect::kImmediate, "Braking torque of the generator per shaft speed"},
+    {{}, 0.0F, 20.0F, RegisterEffect::kImmediate, "Wheel power per pedal power added to the torque request"},
+    {"W", -kInf, kInf, RegisterEffect::kImmediate, "Pedal power the generator takes"},
+    {{}, 0.0F, 8191.0F, RegisterEffect::kRestart, "Braking torque subject of the generator"},
+    {{}, -kInf, kInf, RegisterEffect::kImmediate, "Type of the generator torque"},
+    {{}, 0.0F, 65535.0F, RegisterEffect::kImmediate, "Readiness subject of the generator"},
+    {{}, -kInf, kInf, RegisterEffect::kImmediate, "Type of the readiness"},
 }};
 
 constexpr std::string_view kReadinessType = "reg.udral.service.common.Readiness.0.1";
@@ -277,10 +302,26 @@ uint16_t VdcNode::ReadinessPort(const Wheel wheel) const noexcept {
                                : cyphal::EffectiveReadinessId(cyphal::kReadinessFollowsNodeId, kNodeId);
 }
 
+vehicle::PerWheel<bool> VdcNode::Fitted() const noexcept {
+  vehicle::PerWheel<bool> fitted{};
+  for (const Wheel kWheel : kWheels) {
+    fitted[Index(kWheel)] = parameters_.drive_node_ids[Index(kWheel)] != kNoDrive;
+  }
+  return fitted;
+}
+
+uint16_t VdcNode::GeneratorReadinessPort() const noexcept {
+  return (parameters_.generator_node_id == kNoDrive)
+             ? cyphal::kUnsetPortId
+             : cyphal::EffectiveReadinessId(cyphal::kReadinessFollowsNodeId, parameters_.generator_node_id);
+}
+
 bool VdcNode::Start(const uint8_t node_id, const uint64_t now_us) noexcept {
   now_us_ = now_us;
   // The wheel command has the highest priority of the cart, the readiness after it (system plan 6.2).
   wheel_command_ = cyphal::Publisher{cyphal::kSubWheelCommand, cyphal::Priority::kImmediate, 0U};
+  generator_torque_publisher_ =
+      cyphal::Publisher{cyphal::kPubGeneratorTorque, cyphal::Priority::kImmediate, 0U};
   bool started = node_->AddRegisterProvider(*this);
   started =
       node_->Subscribe(cyphal::kPubDriveStatus, unimoc_cart_DriveStatus_0_3_EXTENT_BYTES_, *this) && started;
@@ -288,6 +329,7 @@ bool VdcNode::Start(const uint8_t node_id, const uint64_t now_us) noexcept {
       node_->Subscribe(cyphal::kSubPedalState, unimoc_cart_PedalState_0_1_EXTENT_BYTES_, *this) && started;
   pedal_map_.Configure(parameters_.pedal_map);
   started = node_->AddPublisher(wheel_command_) && started;
+  started = node_->AddPublisher(generator_torque_publisher_) && started;
   for (const Wheel kWheel : kWheels) {
     started =
         node_->AddPublisher(cyphal::Publisher{ReadinessPort(kWheel), cyphal::Priority::kHigh, 0U}) && started;
@@ -309,6 +351,7 @@ void VdcNode::Spin(const uint64_t now_us) noexcept {
   }
   if (Due(cycle_period_us_, now_us, next_cycle_us_)) {
     PublishWheelCommand(now_us);
+    PublishGeneratorTorque(now_us);
   }
   UpdateHealth(now_us);
 }
@@ -332,6 +375,14 @@ void VdcNode::OnDriveStatus(const cyphal::Transfer& transfer, const uint64_t now
   std::size_t size = transfer.payload.size();
   if (unimoc_cart_DriveStatus_0_3_deserialize_(&status, InputBytes(transfer.payload), &size) < 0 ||
       status.wheel >= kWheelCount) {
+    return;
+  }
+  if (transfer.source_node_id == parameters_.generator_node_id) {
+    generator_.wheel_speed = unit::AngularVelocity{status.wheel_speed};
+    generator_.estimated_torque = unit::Torque{status.estimated_torque};
+    generator_.engaged = status.engaged;
+    has_generator_ = true;
+    generator_us_ = now_us;
     return;
   }
   const Wheel kWheel = vehicle::WheelAt(status.wheel);
@@ -363,6 +414,38 @@ void VdcNode::OnPedalState(const cyphal::Transfer& transfer, const uint64_t now_
   pedals_us_ = now_us;
 }
 
+bool VdcNode::GeneratorFresh(const uint64_t now_us) const noexcept {
+  return parameters_.generator_node_id != kNoDrive && has_generator_ && now_us >= generator_us_ &&
+         Microseconds(now_us - generator_us_) <= parameters_.status_timeout;
+}
+
+unit::Power VdcNode::PedalPower(const uint64_t now_us) const noexcept {
+  if (!GeneratorFresh(now_us) || !generator_.engaged) {
+    return unit::Power{};
+  }
+  return vehicle::PedalPower(generator_.estimated_torque, generator_.wheel_speed);
+}
+
+void VdcNode::PublishGeneratorTorque(const uint64_t now_us) noexcept {
+  if (parameters_.generator_node_id == kNoDrive) {
+    generator_torque_ = unit::Torque{};
+    return;
+  }
+  // Brake only while the VDC engages the generator and knows its speed.
+  generator_torque_ = (parameters_.engage && GeneratorFresh(now_us))
+                          ? vehicle::GeneratorTorque(parameters_.generator_resistance, generator_.wheel_speed)
+                          : unit::Torque{};
+  uavcan_si_unit_torque_Scalar_1_0 command{};
+  command.newton_meter = generator_torque_.Value();
+  std::array<std::byte, uavcan_si_unit_torque_Scalar_1_0_SERIALIZATION_BUFFER_SIZE_BYTES_> buffer{};
+  std::size_t size = buffer.size();
+  if (uavcan_si_unit_torque_Scalar_1_0_serialize_(&command,
+                                                  reinterpret_cast<uint8_t*>(buffer.data()),
+                                                  &size) >= 0) {
+    (void)node_->Publish(generator_torque_publisher_, std::span<const std::byte>{buffer.data(), size});
+  }
+}
+
 unit::Velocity VdcNode::CartSpeed(const uint64_t now_us) const noexcept {
   return drives_.MeanWheelSpeed(now_us) * parameters_.rolling_radius;
 }
@@ -381,16 +464,21 @@ unit::Torque VdcNode::TorqueRequest(const uint64_t now_us) noexcept {
     pedal_map_.Reset();
     return unit::Torque{};
   }
+  const unit::Torque kAssist = vehicle::AssistTorque(parameters_.assist_ratio,
+                                                     PedalPower(now_us),
+                                                     drives_.MeanWheelSpeed(now_us),
+                                                     parameters_.pedal_map.drive_torque);
   if (!parameters_.pedal_control) {
-    return parameters_.torque_request;
+    return parameters_.torque_request + kAssist;
   }
   const unit::Velocity kSpeed = CartSpeed(now_us);
-  return PedalsFresh(now_us) ? pedal_map_.Update(pedals_, kSpeed, kDt) : pedal_map_.UpdateLost(kSpeed, kDt);
+  return kAssist +
+         (PedalsFresh(now_us) ? pedal_map_.Update(pedals_, kSpeed, kDt) : pedal_map_.UpdateLost(kSpeed, kDt));
 }
 
 void VdcNode::PublishWheelCommand(const uint64_t now_us) noexcept {
   const unit::Torque kRequest = TorqueRequest(now_us);
-  wheel_torques_ = vehicle::SplitTorque(kRequest, parameters_.front_share, drives_.Windows(now_us));
+  wheel_torques_ = vehicle::SplitTorque(kRequest, parameters_.front_share, drives_.Windows(now_us), Fitted());
   unimoc_cart_WheelCommand_0_1 command{};
   for (const Wheel kWheel : kWheels) {
     command.wheel_torque[Index(kWheel)] = wheel_torques_[Index(kWheel)].Value();
@@ -423,6 +511,13 @@ void VdcNode::PublishReadiness() noexcept {
     }
     (void)node_->Publish(publisher, std::span<const std::byte>{buffer.data(), size});
     readiness_transfer_ids_[Index(kWheel)] = publisher.next_transfer_id;
+  }
+  cyphal::Publisher generator{GeneratorReadinessPort(),
+                              cyphal::Priority::kHigh,
+                              generator_readiness_transfer_id_};
+  if (generator.port_id != cyphal::kUnsetPortId) {
+    (void)node_->Publish(generator, std::span<const std::byte>{buffer.data(), size});
+    generator_readiness_transfer_id_ = generator.next_transfer_id;
   }
 }
 
@@ -460,6 +555,9 @@ void VdcNode::UpdateHealth(const uint64_t now_us) noexcept {
     }
     nominal =
         nominal && (parameters_.engage ? drives_.Available(kWheel, now_us) : drives_.Fresh(kWheel, now_us));
+  }
+  if (parameters_.generator_node_id != kNoDrive && !GeneratorFresh(now_us)) {
+    nominal = false;
   }
   if ((parameters_.engage && parameters_.pedal_control && !PedalsFresh(now_us)) || gear_buttons_.Stuck()) {
     nominal = false;
@@ -678,11 +776,59 @@ cyphal::RegisterFlags VdcNode::Read(const std::size_t index, cyphal::RegisterVal
     case Register::kRollingRadius:
       cyphal::SetReal32(value, parameters_.rolling_radius.Value());
       return kWritable;
+    case Register::kGeneratorNodeId:
+      cyphal::SetNatural8(value, parameters_.generator_node_id);
+      return kWritable;
+    case Register::kGeneratorResistance:
+      cyphal::SetReal32(value, parameters_.generator_resistance.Value());
+      return kWritable;
+    case Register::kGeneratorAssistRatio:
+      cyphal::SetReal32(value, parameters_.assist_ratio.Value());
+      return kWritable;
+    case Register::kGeneratorPedalPower:
+      cyphal::SetReal32(value, PedalPower(now_us_).Value());
+      return kReadOnly;
+    case Register::kGeneratorTorqueId:
+      cyphal::SetNatural16(value, generator_torque_publisher_.port_id);
+      return kReadOnly;
+    case Register::kGeneratorTorqueType:
+      cyphal::SetString(value, "uavcan.si.unit.torque.Scalar.1.0");
+      return kReadOnly;
+    case Register::kReadinessGeneratorId:
+      cyphal::SetNatural16(value, GeneratorReadinessPort());
+      return kReadOnly;
+    case Register::kReadinessGeneratorType:
+      cyphal::SetString(value, kReadinessType);
+      return kReadOnly;
     case Register::kCount:
       break;
   }
   cyphal::SetEmpty(value);
   return kReadOnly;
+}
+
+cyphal::RegisterWriteResult VdcNode::WriteGenerator(const std::size_t index,
+                                                    const std::optional<float> number) noexcept {
+  if (!number.has_value()) {
+    return cyphal::RegisterWriteResult::kOutOfRange;
+  }
+  switch (static_cast<Register>(index)) {
+    case Register::kGeneratorNodeId:
+      if (std::nearbyint(*number) != *number ||
+          (*number > 127.0F && *number != static_cast<float>(kNoDrive))) {
+        return cyphal::RegisterWriteResult::kOutOfRange;
+      }
+      parameters_.generator_node_id = static_cast<uint8_t>(*number);
+      has_generator_ = false;  // the status of the old generator does not count for the new one
+      break;
+    case Register::kGeneratorResistance:
+      parameters_.generator_resistance = vehicle::PedalResistance{*number};
+      break;
+    default:
+      parameters_.assist_ratio = unit::Ratio{*number};
+      break;
+  }
+  return cyphal::RegisterWriteResult::kAccepted;
 }
 
 cyphal::RegisterWriteResult VdcNode::Write(const std::size_t index,
@@ -770,6 +916,10 @@ cyphal::RegisterWriteResult VdcNode::Write(const std::size_t index,
       }
       parameters_.rolling_radius = unit::LengthPerAngle{*kNumber};
       return cyphal::RegisterWriteResult::kAccepted;
+    case Register::kGeneratorNodeId:
+    case Register::kGeneratorResistance:
+    case Register::kGeneratorAssistRatio:
+      return WriteGenerator(index, kNumber);
     default:
       return cyphal::RegisterWriteResult::kReadOnly;
   }

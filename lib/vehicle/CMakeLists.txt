@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Portable vehicle logic of the vehicle dynamics controller (VDC, apps/vdc):
+# Portable vehicle logic of the vehicle dynamics controller (VDC, apps/vehicle):
 # the wheels of the cart, the drive monitor and the torque split
 # (docs/system_plan.md, section 5.3). Header only, free of Zephyr.
 

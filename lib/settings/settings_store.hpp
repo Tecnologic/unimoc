@@ -70,22 +70,12 @@ template <unit::UnitLike U>
   return U{};
 }
 
-/// The e-bike registers hold finite numbers.
-[[nodiscard]] inline bool IsFiniteEbike(const NvmSettings& settings) noexcept {
-  return std::isfinite(settings.ebike_wheel_circumference) && unit::IsFinite(settings.ebike_gear_ratio) &&
-         unit::IsFinite(settings.ebike_gain_1) && unit::IsFinite(settings.ebike_gain_2) &&
-         unit::IsFinite(settings.ebike_gain_3) && unit::IsFinite(settings.ebike_gain_4) &&
-         unit::IsFinite(settings.ebike_gain_5) && unit::IsFinite(settings.ebike_power_scale) &&
-         unit::IsFinite(settings.ebike_max_ratio) && unit::IsFinite(settings.ebike_torque_ratio) &&
-         unit::IsFinite(settings.ebike_torque_deadband) && unit::IsFinite(settings.ebike_min_cadence) &&
-         unit::IsFinite(settings.ebike_speed_taper) && unit::IsFinite(settings.ebike_rise_time) &&
-         unit::IsFinite(settings.ebike_fall_time) && unit::IsFinite(settings.ebike_engage_hold) &&
-         unit::IsFinite(settings.ebike_rearm_time) && unit::IsFinite(settings.ebike_display_timeout) &&
-         unit::IsFinite(settings.ebike_torque_offset) && unit::IsFinite(settings.accel_throttle_min) &&
-         unit::IsFinite(settings.accel_throttle_max) && unit::IsFinite(settings.accel_brake_min) &&
-         unit::IsFinite(settings.accel_brake_max) && unit::IsFinite(settings.accel_torque_max) &&
-         unit::IsFinite(settings.accel_brake_torque_max) && unit::IsFinite(settings.accel_engage_hold) &&
-         unit::IsFinite(settings.asm_flux_psi_r);
+/// The accelerator and ASM registers hold finite numbers.
+[[nodiscard]] inline bool IsFiniteAccelerator(const NvmSettings& settings) noexcept {
+  return unit::IsFinite(settings.accel_throttle_min) && unit::IsFinite(settings.accel_throttle_max) &&
+         unit::IsFinite(settings.accel_brake_min) && unit::IsFinite(settings.accel_brake_max) &&
+         unit::IsFinite(settings.accel_torque_max) && unit::IsFinite(settings.accel_brake_torque_max) &&
+         unit::IsFinite(settings.accel_engage_hold) && unit::IsFinite(settings.asm_flux_psi_r);
 }
 
 [[nodiscard]] inline bool IsFiniteThermal(const NvmSettings& settings) noexcept {
@@ -153,7 +143,7 @@ template <unit::UnitLike U>
          unit::IsFinite(settings.cart_status_rate) && unit::IsFinite(settings.cart_torque_ramp) &&
          unit::IsFinite(settings.cart_limp_home_torque) && unit::IsFinite(settings.cart_stop_torque) &&
          unit::IsFinite(settings.cart_standstill_speed) && unit::IsFinite(settings.cart_battery_share) &&
-         IsFiniteEbike(settings) && IsFiniteThermal(settings);
+         IsFiniteAccelerator(settings) && IsFiniteThermal(settings);
 }
 
 [[nodiscard]] inline bool IsValidEnumValues(const NvmSettings& settings) noexcept {
@@ -200,15 +190,6 @@ inline constexpr uint16_t kMaxSubjectId = 8191U;
 inline constexpr unit::Frequency kMaxTelemetryRate{1000.0F};
 /// Longest readiness and setpoint timeout.
 inline constexpr unit::Time kMaxCommandTimeout{10.0F};
-/// E-bike limits: ratios (assist, gear), pulses of the sensor ring, wheel circumference [m], series cells.
-inline constexpr unit::Ratio kMaxEbikeRatio{20.0F};
-inline constexpr uint8_t kMinEbikePulses = 2U;
-inline constexpr uint8_t kMaxEbikePulses = 64U;
-inline constexpr float kMinWheelCircumference = 0.5F;
-inline constexpr float kMaxWheelCircumference = 4.0F;
-inline constexpr uint8_t kMaxBatteryCells = 30U;
-/// Largest torque sensor offset (the sensor reads 0 at its rest voltage; the observer trims a few N m).
-inline constexpr unit::Torque kMaxEbikeTorqueOffset = 10.0_Nm;
 inline constexpr uint8_t kMaxAccelMode = 2U;
 /// The accelerator and brake sensors run from the ADC reference (3.3 V).
 inline constexpr unit::Voltage kMaxAccelSensorVoltage = 3.3_V;
@@ -224,33 +205,6 @@ template <std::size_t kCount>
     }
   }
   return false;
-}
-
-/// E-bike: sensor, wheel, battery and assist parameters.
-[[nodiscard]] inline bool IsValidEbike(const NvmSettings& settings) noexcept {
-  const auto kIsGain = [](const unit::Ratio value) {
-    return value >= ZeroOf(value) && value <= kMaxEbikeRatio;
-  };
-  return !((
-      settings.ebike_pulses_per_rev < kMinEbikePulses || settings.ebike_pulses_per_rev > kMaxEbikePulses ||
-      settings.ebike_wheel_circumference < kMinWheelCircumference ||
-      settings.ebike_wheel_circumference > kMaxWheelCircumference ||
-      settings.ebike_gear_ratio <= ZeroOf(settings.ebike_gear_ratio) ||
-      settings.ebike_gear_ratio > kMaxEbikeRatio * 5.0F || settings.ebike_battery_cells < 1U ||
-      settings.ebike_battery_cells > kMaxBatteryCells || settings.ebike_nominal_voltage == 0U ||
-      !kIsGain(settings.ebike_gain_1) || !kIsGain(settings.ebike_gain_2) || !kIsGain(settings.ebike_gain_3) ||
-      !kIsGain(settings.ebike_gain_4) || !kIsGain(settings.ebike_gain_5) ||
-      !kIsGain(settings.ebike_max_ratio) || !kIsGain(settings.ebike_torque_ratio) ||
-      settings.ebike_power_scale <= ZeroOf(settings.ebike_power_scale) ||
-      settings.ebike_torque_deadband < ZeroOf(settings.ebike_torque_deadband) ||
-      settings.ebike_min_cadence < ZeroOf(settings.ebike_min_cadence) ||
-      settings.ebike_speed_taper <= ZeroOf(settings.ebike_speed_taper) ||
-      settings.ebike_rise_time <= ZeroOf(settings.ebike_rise_time) ||
-      settings.ebike_fall_time <= ZeroOf(settings.ebike_fall_time) ||
-      settings.ebike_engage_hold < ZeroOf(settings.ebike_engage_hold) ||
-      settings.ebike_rearm_time < ZeroOf(settings.ebike_rearm_time) ||
-      settings.ebike_display_timeout <= ZeroOf(settings.ebike_display_timeout) ||
-      unit::Abs(settings.ebike_torque_offset) > kMaxEbikeTorqueOffset));
 }
 
 /// Accelerator and brake lever: a released voltage below the pressed one, both within the sensor range.
@@ -417,7 +371,7 @@ template <std::size_t kCount>
     return SettingsStatus::kOutOfRange;
   }
 
-  if (!IsValidEbike(settings) || !IsValidThermal(settings)) {
+  if (!IsValidThermal(settings)) {
     return SettingsStatus::kOutOfRange;
   }
 

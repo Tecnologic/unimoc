@@ -69,8 +69,7 @@ Decisions:
   standstill); any travel of the brake lever zeroes the accelerator.
 - **The accelerator is a local torque setpoint** (`unimoc.accel.mode`, off
   by factory default) with calibrated released/pressed voltages, engaged on
-  demand like the e-bike, and readable on the bus (`unimoc.board.*`).
-- **Separate from the e-bike:** the e-bike build ignores both inputs.
+  demand, and readable on the bus (`unimoc.board.*`).
 - **Cyphal before the board's ADC:** a readiness `ENGAGED` on the bus
   overrides the accelerator; while it is fresh the drive follows the bus
   setpoints, afterwards the accelerator takes over again once released.

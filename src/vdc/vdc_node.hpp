@@ -7,7 +7,8 @@
  *
  *    @file vdc_node.hpp
  *    @brief Cyphal application of the vehicle dynamics controller (VDC): readiness of the
- *           drives, wheel command from a torque request, the drive status collected.
+ *           drives and the pedal generator, wheel command from a torque request (registers,
+ *           pedals, generator assist), the drive status collected.
  *
  *    SPDX-License-Identifier: Apache-2.0
  *
@@ -25,12 +26,13 @@
 #include "cyphal/register_value.hpp"
 #include "drive_monitor.hpp"
 #include "gear_buttons.hpp"
+#include "pedal_generator.hpp"
 #include "pedal_map.hpp"
 #include "units.hpp"
 #include "wheel.hpp"
 
 /**
- * @namespace unimoc::vdc the VDC application (apps/vdc)
+ * @namespace unimoc::vdc the VDC, the application of the vehicle node (apps/vehicle)
  */
 namespace unimoc::vdc {
 
@@ -64,7 +66,7 @@ inline constexpr uint8_t kNoDrive = 0xFFU;
 }
 
 /**
- * @brief Parameters of the VDC, the registers `unimoc.vdc.*`.
+ * @brief Parameters of the VDC, the registers `unimoc.vehicle.*`.
  *
  * The defaults match the simulated cluster (`scripts/sim_cluster.sh`: drive
  * k with node-ID 10 + k on wheel k). Not stored: every start begins with them.
@@ -72,7 +74,7 @@ inline constexpr uint8_t kNoDrive = 0xFFU;
 struct VdcParameters {
   /// Node-ID of the drive of each wheel, kNoDrive for none.
   vehicle::PerWheel<uint8_t> drive_node_ids{10U, 11U, 12U, 13U};
-  /// The VDC arms its drives (readiness ENGAGED) instead of holding them in STANDBY.
+  /// The VDC arms its drives and the generator (readiness ENGAGED) instead of holding them in STANDBY.
   bool engage{false};
   /// Total wheel torque, positive forward.
   unit::Torque torque_request;
@@ -92,25 +94,40 @@ struct VdcParameters {
   unit::Time pedal_timeout{0.1_s};
   /// Pedal map: gears, drive and brake torque, speed limits and ramps.
   vehicle::PedalMapParameters pedal_map{FactoryPedalMap()};
+  /// Node-ID of the pedal generator, kNoDrive for none.
+  uint8_t generator_node_id{kNoDrive};
+  /// Braking torque of the generator per shaft speed (the pedal feel).
+  vehicle::PedalResistance generator_resistance{0.1F};
+  /// Wheel power per pedal power added to the torque request.
+  unit::Ratio assist_ratio{1.0_ratio};
 };
 
 /**
  * @brief The VDC skeleton on a Cyphal node.
  *
  * - Publishes the readiness of each configured drive on 1024 + its node-ID:
- *   ENGAGED while `unimoc.vdc.engage` is set, STANDBY otherwise.
+ *   ENGAGED while `unimoc.vehicle.engage` is set, STANDBY otherwise.
  * - Collects the unimoc.cart.DriveStatus of the four wheels (vehicle::DriveMonitor).
  * - Publishes the unimoc.cart.WheelCommand at the cycle rate: the torque
  *   request split onto the available wheels (vehicle::SplitTorque()), zero
  *   for every wheel while the VDC does not engage its drives. The request
- *   is `unimoc.vdc.torque_request`, or with `unimoc.vdc.pedal_control` the
+ *   is `unimoc.vehicle.torque_request`, or with `unimoc.vehicle.pedal_control` the
  *   pedal map of the unimoc.cart.PedalState and the gear (vehicle::PedalMap:
  *   brake first, reverse, speed limit and speed ramp per gear, higher gears
  *   only with the volatile release; a lost pedal state brakes gently).
+ * - The pedal generator (`unimoc.vehicle.generator_node_id`, docs/system_plan.md
+ *   section 7.2.3) is a drive run as a generator: its readiness follows the
+ *   wheel drives, its braking torque (pedal resistance times its speed) goes
+ *   out on kPubGeneratorTorque at the cycle rate, and the pedal power of its
+ *   drive status times the assist ratio is added to the torque request. A
+ *   vehicle with one wheel drive and a generator is a chainless e-bike.
+ * - The axles and their drives are the setting `unimoc.vehicle.drive_node_ids`:
+ *   the torque split counts only the wheels with a drive, so one drive on an
+ *   axle (a bicycle) takes the torque of its axle alone.
  * - Reports the collected state in read-only registers and the node health:
  *   ADVISORY while a configured drive is not available (not fresh, or not
- *   engaged while the VDC engages) or the pedal state is lost under pedal
- *   control.
+ *   engaged while the VDC engages them) or the pedal state is lost under
+ *   pedal control.
  *
  * Runs in the Cyphal thread of the VDC; free of Zephyr headers.
  */
@@ -136,7 +153,7 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
   /**
    * @brief Feeds the gear buttons R, N, 1, 2, 3 of one cycle (call before Spin()).
    *
-   * A press requests its gear like a write of `unimoc.vdc.gear`; a forward
+   * A press requests its gear like a write of `unimoc.vehicle.gear`; a forward
    * gear above the release is refused and its lamp blinks fast for a second.
    * @param raw Raw button states, true while pressed.
    * @param now_us Monotonic time [us].
@@ -158,6 +175,9 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
   /// The pedal map (gear, release, last request).
   [[nodiscard]] const vehicle::PedalMap& PedalControl() const noexcept { return pedal_map_; }
 
+  /// Braking torque of the last generator command.
+  [[nodiscard]] unit::Torque GeneratorTorqueCommand() const noexcept { return generator_torque_; }
+
   /// Wheel torques of the last wheel command.
   [[nodiscard]] const vehicle::PerWheel<unit::Torque>& WheelTorques() const noexcept {
     return wheel_torques_;
@@ -165,6 +185,12 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
 
   /// Readiness subject of the drive of @p wheel, kUnsetPortId without a drive.
   [[nodiscard]] uint16_t ReadinessPort(vehicle::Wheel wheel) const noexcept;
+
+  /// Readiness subject of the generator, kUnsetPortId without one.
+  [[nodiscard]] uint16_t GeneratorReadinessPort() const noexcept;
+
+  /// Pedal power of the generator; zero without a fresh, engaged generator.
+  [[nodiscard]] unit::Power PedalPower(uint64_t now_us) const noexcept;
 
   // cyphal::MessageListener
   void OnMessage(const cyphal::Transfer& transfer, uint64_t now_us) noexcept override;
@@ -181,6 +207,12 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
  private:
   void OnDriveStatus(const cyphal::Transfer& transfer, uint64_t now_us) noexcept;
   void OnPedalState(const cyphal::Transfer& transfer, uint64_t now_us) noexcept;
+  /// A fresh status of the generator arrived within the status timeout.
+  [[nodiscard]] bool GeneratorFresh(uint64_t now_us) const noexcept;
+  /// Publishes the braking torque of the generator.
+  void PublishGeneratorTorque(uint64_t now_us) noexcept;
+  /// The wheels with a configured drive.
+  [[nodiscard]] vehicle::PerWheel<bool> Fitted() const noexcept;
   /// The total torque request of this cycle.
   [[nodiscard]] unit::Torque TorqueRequest(uint64_t now_us) noexcept;
   /// A pedal state arrived and is not older than the pedal timeout.
@@ -197,11 +229,20 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
   /// Writes the gear or the gear release.
   [[nodiscard]] cyphal::RegisterWriteResult WriteGear(std::size_t index,
                                                       std::optional<float> number) noexcept;
+  /// Writes a register of the pedal generator.
+  [[nodiscard]] cyphal::RegisterWriteResult WriteGenerator(std::size_t index,
+                                                           std::optional<float> number) noexcept;
   /// Applies a changed rate or timeout to the schedule.
   void ApplyTiming() noexcept;
 
   cyphal::CyphalNode* node_;
   VdcParameters parameters_;
+  vehicle::DriveReport generator_{};
+  bool has_generator_{false};
+  uint64_t generator_us_{0U};
+  unit::Torque generator_torque_;
+  cyphal::Publisher generator_torque_publisher_;
+  uint8_t generator_readiness_transfer_id_{0U};
   vehicle::DriveMonitor drives_;
   vehicle::PerWheel<unit::Torque> wheel_torques_{};
   vehicle::PedalMap pedal_map_;

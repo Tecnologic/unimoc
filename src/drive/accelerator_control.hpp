@@ -86,7 +86,7 @@ struct AcceleratorOutput {
 };
 
 /**
- * @brief Torque setpoint of a drive without the e-bike from its accelerator and brake lever.
+ * @brief Torque setpoint of a drive from its accelerator and brake lever.
  *
  * The accelerator gives a drive torque up to `torque_max`, proportional to its
  * travel beyond the deadband. A pulled brake lever (mode 2) zeroes the

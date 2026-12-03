@@ -6,7 +6,7 @@
  *    \____/_/ |_/___/_/  /_/\____/\____/
  *
  *    @file main.cpp
- *    @brief Entry point of the vehicle dynamics controller (VDC, apps/vdc).
+ *    @brief Entry point of the vehicle dynamics controller (VDC, apps/vehicle).
  *
  *    SPDX-License-Identifier: Apache-2.0
  *
