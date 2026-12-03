@@ -25,7 +25,6 @@
 #include "commissioning.hpp"
 #include "cyphal/file_service.hpp"
 #include "cyphal/node.hpp"
-#include "ebike_control.hpp"
 #include "excitation_state.hpp"
 #include "hardware_interface.hpp"
 #include "hw_startup.hpp"
@@ -53,8 +52,6 @@ struct DriveHooks {
   const cyphal::FirmwareBank* firmware_bank{nullptr};
   /// Board name an update image must carry (CONFIG_BOARD); must outlive the drive.
   std::string_view board;
-  /// Role of the firmware build, reported by `unimoc.drive.role`; must outlive the drive.
-  std::string_view role{"drive"};
 };
 
 /// The board inputs as the drive last read them, with the verdict of its supervision.
@@ -66,7 +63,7 @@ struct BoardState {
 /**
  * @brief Read-only registers of the drive: the data type names of its ports,
  *        the hardware unique-ID, the pending settings, the bus-off count,
- *        the board inputs (`unimoc.board.*`) and the role of the build.
+ *        the board inputs (`unimoc.board.*`).
  */
 class DriveInfoRegisters final : public cyphal::RegisterProvider {
  public:
@@ -75,18 +72,15 @@ class DriveInfoRegisters final : public cyphal::RegisterProvider {
    * @param settings_pending Reported by `unimoc.settings.pending`; must outlive the provider.
    * @param bus_off_count Reported by `unimoc.can.bus_off_count`; must outlive the provider.
    * @param board Reported by `unimoc.board.*`; must outlive the provider.
-   * @param role Reported by `unimoc.drive.role`; must outlive the provider.
    */
   DriveInfoRegisters(std::span<const uint8_t> unique_id,
                      const bool& settings_pending,
                      const uint32_t& bus_off_count,
-                     const BoardState& board,
-                     std::string_view role) noexcept
+                     const BoardState& board) noexcept
       : unique_id_{unique_id},
         settings_pending_{&settings_pending},
         bus_off_count_{&bus_off_count},
-        board_{&board},
-        role_{role} {}
+        board_{&board} {}
 
   [[nodiscard]] std::size_t Count() const noexcept override;
   [[nodiscard]] std::string_view Name(std::size_t index) const noexcept override;
@@ -101,7 +95,6 @@ class DriveInfoRegisters final : public cyphal::RegisterProvider {
   const bool* settings_pending_;
   const uint32_t* bus_off_count_;
   const BoardState* board_;
-  std::string_view role_;
 };
 
 /**
@@ -152,9 +145,8 @@ class DriveInfoRegisters final : public cyphal::RegisterProvider {
  * engaged, the loss of the power board or the gate supply below its trip
  * limit trips the power stage (a latched fault, re-armed like a trip).
  *
- * Accelerator (AcceleratorControl, `unimoc.accel.mode`): in a drive without
- * the e-bike and with the inputs on the board, the accelerator and the brake
- * lever are the local control, as the e-bike is in the e-bike build. A
+ * Accelerator (AcceleratorControl, `unimoc.accel.mode`): with the inputs on
+ * the board, the accelerator and the brake lever are the local control. A
  * Cyphal readiness ENGAGED overrides it: while it is fresh the drive follows
  * the bus setpoints; afterwards the accelerator takes over again once both
  * inputs were released.
@@ -242,20 +234,9 @@ class DriveNode final : public cyphal::MessageListener,
   /// True while the power stage is released for the setpoint.
   [[nodiscard]] bool IsEngaged() const noexcept { return engaged_; }
 
-  /**
-   * @brief Makes the e-bike control the local source of the engagement and of the torque.
-   *
-   * With a local control the readiness ENGAGED of the bus no longer engages the drive (STANDBY and SLEEP
-   * still disengage it and acknowledge a latched fault); the control asks for the drive while the rider needs
-   * the assist, and its torque replaces the other setpoints while the drive is engaged. Call before Start().
-   *
-   * @param control E-bike control; must outlive the drive node. Null removes it.
-   */
-  void SetLocalControl(ebike::EbikeControl* control) noexcept { ebike_ = control; }
-
-  /// True while a local control (the e-bike, or the accelerator) engages the drive instead of the bus.
+  /// True while the local control (the accelerator) engages the drive instead of the bus.
   [[nodiscard]] bool HasLocalControl() const noexcept {
-    return ebike_ != nullptr || (accelerator_active_ && !BusOwnsDrive(drive_us_));
+    return accelerator_active_ && !BusOwnsDrive(drive_us_);
   }
 
   /// The board inputs of the last spin and their verdict.
@@ -304,9 +285,9 @@ class DriveNode final : public cyphal::MessageListener,
   void ClearSetpoint() noexcept;
   /// Runs the startup FSM and restarts the controller after it ends.
   void SpinStartup() noexcept;
-  /// The e-bike control: engagement on demand and its torque (only with a local control).
+  /// The local control: the accelerator while it is active and the bus does not own the drive.
   void SpinLocalControl(uint64_t now_us) noexcept;
-  /// The accelerator as the local control (no e-bike, `unimoc.accel.mode` set, inputs on the board).
+  /// The accelerator as the local control (`unimoc.accel.mode` set, inputs on the board).
   void SpinAccelerator(uint64_t now_us) noexcept;
   /// A fresh readiness ENGAGED of the bus: it overrides the accelerator (Cyphal before the board's ADC).
   [[nodiscard]] bool BusOwnsDrive(uint64_t now_us) const noexcept;
@@ -314,8 +295,6 @@ class DriveNode final : public cyphal::MessageListener,
   void SpinBoard(uint64_t now_us) noexcept;
   /// The power stage state for the bus: BLOCKED while the board inputs refuse the engage.
   [[nodiscard]] hardware::PowerStageState ReportedPowerStage() const noexcept;
-  /// Stores the torque offset the e-bike learned (unimoc.ebike.torque_offset), while disengaged.
-  void StoreTorqueOffset(uint64_t now_us) noexcept;
   /// Cart torque, readiness and fault checks, setpoint timeout, battery limits.
   void SpinEngagement(uint64_t now_us) noexcept;
   void Engage() noexcept;
@@ -404,9 +383,6 @@ class DriveNode final : public cyphal::MessageListener,
 
   CartControl cart_{};
   CartMode cart_mode_{CartMode::kOff};
-  ebike::EbikeControl* ebike_{nullptr};  ///< Local source of engagement and torque; null: the bus decides.
-  bool ebike_engage_{false};             ///< The e-bike control asks for the drive.
-  unit::Torque ebike_torque_;            ///< Its torque, rotor frame.
   AcceleratorControl accelerator_{};
   bool accelerator_active_{false};   ///< The accelerator is the local control (SpinAccelerator()).
   bool accelerator_engage_{false};   ///< The accelerator control asks for the drive.

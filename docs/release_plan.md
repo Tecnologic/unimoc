@@ -6,7 +6,7 @@ A release is made by merging the pull request from `develop` into `main`
 ## How a version comes about
 
 - **Version file:** `apps/drive/VERSION` (Zephyr's version file;
-  `apps/vdc/VERSION` is a copy, `scripts/release_version.py` writes every
+  `apps/vehicle/VERSION` is a copy, `scripts/release_version.py` writes every
   `apps/*/VERSION` and fails when they differ). GetInfo reports it over
   Cyphal with the git hash (`lib/cyphal/sw_version.hpp`).
 - **Conventional commits:** pull requests into `develop` are squash-merged;

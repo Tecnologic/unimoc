@@ -35,7 +35,7 @@ void VdcPlatformInit() noexcept;
 
 /**
  * @brief The node-ID of the VDC.
- * @param configured The node-ID of the build (CONFIG_UNIMOC_VDC_NODE_ID).
+ * @param configured The node-ID of the build (CONFIG_UNIMOC_VEHICLE_NODE_ID).
  * @return @p configured, or the one of the platform (native_sim: `--node-id`).
  */
 [[nodiscard]] uint8_t VdcPlatformNodeId(uint8_t configured) noexcept;

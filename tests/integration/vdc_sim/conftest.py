@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # pycyphal integration tests of the native_sim VDC (scenario
-# unimoc.app.vdc.cyphal_integration in apps/vdc/testcase.yaml). Twister builds
+# unimoc.app.vehicle.cyphal_integration in apps/vehicle/testcase.yaml). Twister builds
 # the VDC and starts it (fixture `dut`); a pycyphal node on the first slcan
 # pseudo terminal plays the four wheel drives. Skipped when pycyphal,
 # python-can or pyserial are not installed (scripts/requirements-cyphal-tools.txt).

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 tests:
-  unimoc.app.vdc.build:
+  unimoc.app.vehicle.build:
     build_only: true
     platform_allow:
       - native_sim/native/64
@@ -12,7 +12,7 @@ tests:
   # pseudo terminal (tests/integration/vdc_sim); the client plays the four
   # wheel drives. Needs pycyphal, python-can and pyserial
   # (scripts/requirements-cyphal-tools.txt); skipped without them.
-  unimoc.app.vdc.cyphal_integration:
+  unimoc.app.vehicle.cyphal_integration:
     harness: pytest
     platform_allow:
       - native_sim/native/64

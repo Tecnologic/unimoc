@@ -46,7 +46,7 @@ namespace unimoc::hardware {
 namespace {
 
 constexpr std::size_t kMaxInterfaces = cyphal::CanardTransport::kMaxInterfaces;
-constexpr std::string_view kNodeName = "org.unimoc.vdc";
+constexpr std::string_view kNodeName = "org.unimoc.vehicle";
 
 K_THREAD_STACK_DEFINE(g_cyphal_stack, CONFIG_UNIMOC_CYPHAL_THREAD_STACK_SIZE);
 struct k_thread g_cyphal_thread;
@@ -119,7 +119,7 @@ void CyphalThread(void* /*unused*/, void* /*unused*/, void* /*unused*/) {
   node.SetInfo(info);
 
   static vdc::VdcNode vdc{node};
-  if (!vdc.Start(VdcPlatformNodeId(CONFIG_UNIMOC_VDC_NODE_ID), NowUs())) {
+  if (!vdc.Start(VdcPlatformNodeId(CONFIG_UNIMOC_VEHICLE_NODE_ID), NowUs())) {
     LOG_WRN("not all Cyphal ports could be added");
   }
   if (!InitGearIo()) {

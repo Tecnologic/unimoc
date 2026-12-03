@@ -94,7 +94,7 @@ def test_heartbeat_and_get_info(sim: SimClient):
     assert info.protocol_version.major == 1
     assert info.name.tobytes().decode() == "unimoc"
     assert info.software_vcs_revision_id != 0  # git hash of the build
-    # Disabled, nothing latched, no local control (the pytest build has no e-bike).
+    # Disabled, nothing latched, no local control.
     assert heartbeat.vendor_specific_status_code == 0
     assert heartbeat.health.value == 0  # NOMINAL
 
@@ -129,8 +129,7 @@ def test_registers_list_read_write_and_validation(sim: SimClient):
     assert sim.write("unimoc.motor.pole_pairs", natural8(7)) == 7
     assert sim.write("unimoc.does_not_exist", real(1.0)) is None  # unknown register: empty value
     assert sim.write("uavcan.pub.telemetry.type", real(1.0)) == "unimoc.drive.Telemetry.0.1"
-    assert sim.read("unimoc.drive.role") == "drive"
-    assert sim.write("unimoc.drive.role", real(1.0)) == "drive"  # the build decides it
+    assert sim.read("unimoc.drive.role") is None  # a drive has no role: the vehicle decides what it drives
     # Two ports on one subject-ID are rejected; a free one is taken.
     assert sim.write("uavcan.sub.torque_setpoint.id", natural16(PORT_READINESS)) == 100  # readiness
     assert sim.write("uavcan.sub.torque_setpoint.id", natural16(READINESS_FOLLOWS_NODE_ID)) == 100
@@ -178,10 +177,10 @@ def test_registers_json_describes_every_register_on_the_bus(dut, sim: SimClient,
         if "min" in entry and "max" in entry:
             assert entry["min"] <= entry["max"], name
 
-    # The persistent settings, among them the e-bike registers past the 128th.
+    # The persistent settings, among them the accelerator registers past the 128th.
     settings = [entry for entry in entries if entry["persistent"] and entry["mutable"]]
-    assert len(settings) == 160
-    assert "unimoc.ebike.display_timeout" in by_name
+    assert len(settings) == 138
+    assert "unimoc.accel.engage_hold" in by_name
 
 
 def test_unknown_commands_are_rejected(sim: SimClient):

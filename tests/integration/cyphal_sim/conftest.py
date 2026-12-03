@@ -83,11 +83,6 @@ def configure_test_motor(client: SimClient) -> None:
     client.hold(0.2, STANDBY)
 
 
-def pytest_configure(config) -> None:
-    config.addinivalue_line(
-        "markers", "ebike: needs the e-bike build (CONFIG_UNIMOC_EBIKE, scenario unimoc.app.drive.cyphal_integration.ebike)")
-
-
 @pytest.fixture(scope="session")
 def loop():
     event_loop = asyncio.new_event_loop()

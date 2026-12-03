@@ -2,7 +2,9 @@
 
 What the drive application (`apps/drive/`) does beyond the bus interface:
 the motor types, the execution contexts, the cart wheel drive, the local
-inputs, the e-bike, positioning, the motor temperature and the settings.
+inputs, positioning, the motor temperature and the settings. As a wheel
+or as the pedal generator it is run by the vehicle
+([`vdc_reference.md`](vdc_reference.md)); it stays a plain drive.
 The bus interface is in [`cyphal_interface.md`](cyphal_interface.md), the
 commissioning in [`bring_up_guide.md`](bring_up_guide.md).
 
@@ -89,7 +91,7 @@ The cart messages (`dsdl/unimoc/cart/`, section 6.2 of
   is done and the torque is zero, then disengages.  A stop torque of 0 lets
   the cart coast: the torque ramps to zero and the drive disengages.
 - **Battery limits.** A fresh battery status replaces
-  `unimoc.battery.limits.drive_current` and `.charge_current` by the BMS
+  `unimoc.drive.battery.drive_current` and `.charge_current` by the BMS
   limits times `unimoc.cart.battery_share` (the drives of one battery share
   them); with the contactor open or precharging the drive takes no battery
   current.  Without the BMS the registers apply again.
@@ -125,8 +127,8 @@ gate on it:
 - Read-only registers: `unimoc.board.power_board`, `unimoc.board.gate_supply` [V],
   `unimoc.board.accelerator` [V], `unimoc.board.brake` [V] (NaN without the input) and `unimoc.board.ready`.
 - Accelerator and brake lever (Jacobi: J601, `AIN_ACC` on PC0 and `AIN_DCC` on PC4, sensors on 3.3 V):
-  with `unimoc.accel.mode` 1 (accelerator) or 2 (with the brake lever) a drive without the e-bike takes
-  its torque from them, as the e-bike does from the pedals. The accelerator gives up to
+  with `unimoc.accel.mode` 1 (accelerator) or 2 (with the brake lever) the drive takes its torque from
+  them. The accelerator gives up to
   `unimoc.accel.torque_max`, the brake lever wins and brakes regeneratively up to
   `unimoc.accel.brake_torque_max` against the motion, fading out below 10 rad/s; the travel is
   calibrated by `unimoc.accel.throttle_min`/`throttle_max` and `brake_min`/`brake_max` [V]. The control
@@ -136,40 +138,6 @@ gate on it:
 - `native_sim`: the board inputs are registers (volatile): `unimoc.sim.power_board`,
   `unimoc.sim.gate_supply` [V, 12 at the start], `unimoc.sim.accelerator` and `unimoc.sim.brake`
   [V, 0.8 at the start].
-
-## E-bike
-
-With `CONFIG_UNIMOC_EBIKE=y` (off by default) the drive becomes the motor of a
-pedal-assist e-bike ([`ebike_plan.md`](ebike_plan.md)). The crank torque and cadence sensor (E-Rider
-T9N) and the display (KT-LCD8, Kunteng protocol) feed the assist law (`lib/ebike/`, `src/ebike/`):
-
-- Low speed: the motor torque follows the pedal torque (`unimoc.ebike.torque_ratio`); above the crossover speed
-  the motor power follows the pedal power. The assist ratio is the base ratio of the display level
-  (`unimoc.ebike.gain_1` to `gain_5`) times `exp(pedal power / unimoc.ebike.power_scale)`, limited to
-  `unimoc.ebike.max_ratio`. It fades out below the speed limit of the display, stays within the torque limit of
-  the drive and ramps (`rise_time`, `fall_time`).
-- The e-bike control engages the drive on demand: while the crank turns at a display level above 0, and for
-  `unimoc.ebike.engage_hold` afterwards. The readiness `ENGAGED` of the bus no longer engages it; `SLEEP` and
-  `STANDBY` release it and keep it released until the pedals stood still for `unimoc.ebike.rearm_time`, as a trip
-  or a refused engage do. Without a display request for `unimoc.ebike.display_timeout` the level counts as 0.
-- Registers (all persistent): `unimoc.ebike.pulses_per_rev`, `wheel_circumference` [m], `gear_ratio`,
-  `battery_cells`, `nominal_voltage`, `gain_1` to `gain_5`, `power_scale`, `max_ratio`, `torque_ratio`,
-  `torque_deadband`, `min_cadence`, `speed_taper`, `rise_time`, `fall_time`, `engage_hold`, `rearm_time`,
-  `display_timeout`, `torque_offset` [N m]; the direction is `unimoc.cart.reversed`. A change while engaged
-  waits for the disengage. The defaults are untuned starting values: try them on the bench first.
-- Torque sensor offset: `unimoc.ebike.torque_offset` is the reading at zero load the pedal observer starts
-  with; it learns the offset while the crank stands still. While the drive is disengaged and not requested, the
-  drive saves the learned value once it moved 0.1 N m, at most once a minute. If other register changes are not
-  saved yet, the offset only changes in RAM and goes to flash with them at the next `STORE_PERSISTENT_STATES`.
-- Hardware: none at the moment; a drive with a crank sensor and a display port adds an `ebike_io.cpp` to its platform.
-- `native_sim`: a simulated rider and display (`hardware/zephyr_sim/sim_ebike.hpp`) drive the control in the
-  tests (`sim_cyphal_drive` attaches the control itself); the simulation app keeps the bus readiness for the
-  pytest integration tests, so `CONFIG_UNIMOC_EBIKE` is off there too. Built with it
-  (`-DCONFIG_UNIMOC_EBIKE=y`, the pytest scenario `unimoc.app.drive.cyphal_integration.ebike`), the simulated rider
-  and display are registers (volatile): `unimoc.sim.pedal_cadence` [rad/s, 0: standstill],
-  `unimoc.sim.pedal_torque` [N m, at standstill the sensor offset], `unimoc.sim.display_on` (bit: the display
-  polls), `unimoc.sim.display_level` (0 to 7), `unimoc.sim.display_max_speed` [km/h, 10 to 63],
-  `unimoc.sim.display_light` and the read-only `unimoc.sim.display_frames` (status frames the drive answered).
 
 ## Positioning
 

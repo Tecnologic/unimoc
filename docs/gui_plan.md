@@ -63,7 +63,7 @@ Vendor status code of the heartbeat (`DriveNode::UpdateStatus()`):
 | 4 | Trip latched (overcurrent or overvoltage), cleared by `STANDBY` |
 | 5 | Emergency stop latched, cleared by a restart |
 | 6 | Settings pending (`unimoc.settings.pending`) |
-| 7 | Local control: the node engages by itself (e-bike, accelerator) |
+| 7 | Local control: the node engages by itself (the accelerator of a drive) |
 
 With them the heartbeat alone gives the full status of any UNIMOC node, also
 without `DriveStatus` or `Telemetry` enabled. A non-drive application (VDC,
@@ -84,8 +84,8 @@ text. The firmware owns that knowledge, so the firmware owns the file:
   the register providers of the applications get a unit, the limits of the
   validation, when a write takes effect (`immediate`, i.e. live-tunable,
   `disengaged` or `restart`) and one line of help per register, next to the
-  register itself; the default is the value of a fresh simulated node. Each application (drive, VDC, BMS,
-  e-bike) describes its own registers in the same way.
+  register itself; the default is the value of a fresh simulated node. Each application (drive, vehicle,
+  battery, throttle) describes its own registers in the same way.
 - **Generator:** the simulation writes it (`--describe-registers=<file>`:
   schema version, firmware version and VCS revision, one entry per
   register). A twister pytest checks that every register on the bus has an

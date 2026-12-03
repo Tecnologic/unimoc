@@ -152,23 +152,23 @@ struct NvmSettings {
 
   /// Maximum battery discharge (drive) current [A].
   /// Hard upper bound: hardware profile's maximum drive current.
-  /// Register: `unimoc.battery.limits.drive_current`
+  /// Register: `unimoc.drive.battery.drive_current`
   unit::Current battery_drive_current_max{15.0_A};
 
   /// Maximum battery charge (regenerative braking) current [A].
   /// Hard upper bound: hardware profile's maximum charge current.
-  /// Register: `unimoc.battery.limits.charge_current`
+  /// Register: `unimoc.drive.battery.charge_current`
   unit::Current battery_charge_current_max{5.0_A};
 
   /// DC-link voltage above which regenerative braking is derated [V]; the
   /// charge limit falls linearly to zero at `dc_link_trip`. Above the voltage
   /// of a full battery (13s: 54.6 V).
-  /// Register: `unimoc.battery.limits.regen_derate_voltage`
+  /// Register: `unimoc.drive.battery.regen_derate_voltage`
   unit::Voltage dc_link_regen_derate_start{55.0_V};
 
   /// DC-link voltage at which the control cycle trips the power stage [V].
   /// Hard upper bound: hardware profile's maximum DC-link voltage.
-  /// Register: `unimoc.battery.limits.trip_voltage`
+  /// Register: `unimoc.drive.battery.trip_voltage`
   unit::Voltage dc_link_trip{58.0_V};
 
   /// DC-link voltage below which the drive (discharge) current is derated
@@ -177,14 +177,14 @@ struct NvmSettings {
   /// not to the board: the defaults are for the 24 V cart, 8S LiFePO4 at
   /// 3.0 V per cell (docs/cart_mechanics_plan.md, section 7). The DC link is
   /// low-pass filtered for this limit only. The charge current is not derated.
-  /// Register: `unimoc.battery.limits.drive_derate_voltage`
+  /// Register: `unimoc.drive.battery.drive_derate_voltage`
   unit::Voltage dc_link_undervoltage_derate_start{24.0_V};
 
   /// DC-link voltage at which no drive current is allowed [V] (8S LiFePO4:
   /// 2.75 V per cell). Keep it above the drop-out of the logic and gate
   /// supply (about 13 V on Jacobi) and the band above it wider than the
   /// battery resistance times the summed drive current of all drives.
-  /// Register: `unimoc.battery.limits.cutoff_voltage`
+  /// Register: `unimoc.drive.battery.cutoff_voltage`
   unit::Voltage dc_link_cutoff{22.0_V};
 
   // =========================================================================
@@ -771,105 +771,10 @@ struct NvmSettings {
   /// Register: `unimoc.cart.battery_share`
   unit::Ratio cart_battery_share{1.0_ratio};
 
-  // =========================================================================
-  // E-bike (docs/ebike_plan.md): the assist law, the sensor and the display.
-  // Used with CONFIG_UNIMOC_EBIKE; untuned starting values.
-  // =========================================================================
-
-  /// Cadence pulses per crank revolution (poles of the sensor ring), 2 to 64.
-  /// Register: `unimoc.ebike.pulses_per_rev`
-  uint8_t ebike_pulses_per_rev{36U};
-
-  /// Rolling circumference of the wheel [m]; the wheel size of the display has to match it.
-  /// Register: `unimoc.ebike.wheel_circumference`
-  float ebike_wheel_circumference{2.1F};
-
-  /// Motor shaft revolutions per wheel revolution (1: hub motor).
-  /// Register: `unimoc.ebike.gear_ratio`
-  unit::Ratio ebike_gear_ratio{1.0_ratio};
-
-  /// Series cells of the battery (battery bars of the display), 1 to 30.
-  /// Register: `unimoc.ebike.battery_cells`
-  uint8_t ebike_battery_cells{10U};
-
-  /// Nominal battery voltage [V] the display is set to (24, 36, 48).
-  /// Register: `unimoc.ebike.nominal_voltage`
-  uint8_t ebike_nominal_voltage{36U};
-
-  /// Assist ratio (motor power / pedal power) of display level 1.
-  /// Register: `unimoc.ebike.gain_1`
-  unit::Ratio ebike_gain_1{0.3_ratio};
-
-  /// Assist ratio of display level 2.
-  /// Register: `unimoc.ebike.gain_2`
-  unit::Ratio ebike_gain_2{0.6_ratio};
-
-  /// Assist ratio of display level 3.
-  /// Register: `unimoc.ebike.gain_3`
-  unit::Ratio ebike_gain_3{1.0_ratio};
-
-  /// Assist ratio of display level 4.
-  /// Register: `unimoc.ebike.gain_4`
-  unit::Ratio ebike_gain_4{1.5_ratio};
-
-  /// Assist ratio of display level 5; levels 6 and 7 use it too.
-  /// Register: `unimoc.ebike.gain_5`
-  unit::Ratio ebike_gain_5{2.0_ratio};
-
-  /// The assist ratio grows with exp(pedal power / power_scale).
-  /// Register: `unimoc.ebike.power_scale`
-  unit::Power ebike_power_scale{300.0_W};
-
-  /// Upper limit of the total assist ratio.
-  /// Register: `unimoc.ebike.max_ratio`
-  unit::Ratio ebike_max_ratio{4.0_ratio};
-
-  /// Motor torque per pedal torque at a standing motor (low-speed torque assist).
-  /// Register: `unimoc.ebike.torque_ratio`
-  unit::Ratio ebike_torque_ratio{0.5_ratio};
-
-  /// Pedal torque below this gives no assist.
-  /// Register: `unimoc.ebike.torque_deadband`
-  unit::Torque ebike_torque_deadband{2.0_Nm};
-
-  /// No assist below this crank speed.
-  /// Register: `unimoc.ebike.min_cadence`
-  unit::AngularVelocity ebike_min_cadence{2.0_rad_per_s};
-
-  /// The assist fades out over this motor speed range below the speed limit of the display.
-  /// Register: `unimoc.ebike.speed_taper`
-  unit::AngularVelocity ebike_speed_taper{20.0_rad_per_s};
-
-  /// Time to ramp the assist torque from zero to the torque limit.
-  /// Register: `unimoc.ebike.rise_time`
-  unit::Time ebike_rise_time{0.5_s};
-
-  /// Time to ramp the assist torque from the torque limit to zero.
-  /// Register: `unimoc.ebike.fall_time`
-  unit::Time ebike_fall_time{0.15_s};
-
-  /// The drive stays engaged this long after the assist ended.
-  /// Register: `unimoc.ebike.engage_hold`
-  unit::Time ebike_engage_hold{2.0_s};
-
-  /// After a fault the pedals must stand still this long before the drive engages again.
-  /// Register: `unimoc.ebike.rearm_time`
-  unit::Time ebike_rearm_time{1.0_s};
-
-  /// Without a display request for this long the display counts as lost: no assist.
-  /// Register: `unimoc.ebike.display_timeout`
-  unit::Time ebike_display_timeout{2.0_s};
-
-  /// Torque sensor reading at zero load, learned by the pedal observer while the crank stands still. The
-  /// drive stores the learned value by itself (EbikeControl::OffsetToStore()).
-  /// Register: `unimoc.ebike.torque_offset`
-  unit::Torque ebike_torque_offset;
-
   // Accelerator and brake lever of the board (docs/jacobi_plan.md, section 3): a local torque
-  // setpoint for drives without the e-bike.
+  // setpoint of the drive.
 
-  /// 0 off, 1 accelerator (throttle), 2 accelerator and brake lever. Ignored in the e-bike build and on a
-  /// board without the inputs.
+  /// 0 off, 1 accelerator (throttle), 2 accelerator and brake lever. Ignored on a board without the inputs.
   /// Register: `unimoc.accel.mode`
   uint8_t accel_mode{0U};
 

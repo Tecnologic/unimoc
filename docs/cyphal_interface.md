@@ -3,8 +3,8 @@
 How UNIMOC nodes are configured, commanded and traced over Cyphal/CAN FD:
 the stack, the registers, the ports of the drive, the commands, the traces
 and the simulation as a Cyphal node. The cart messages are in
-[`system_plan.md`](system_plan.md), section 6; the VDC in
-[`apps/vdc/README.md`](../apps/vdc/README.md).
+[`system_plan.md`](system_plan.md), section 6; the VDC and its registers
+(`unimoc.vehicle.*`) in [`vdc_reference.md`](vdc_reference.md).
 
 [Cyphal](https://opencyphal.org/) v1.0 on CAN FD. The same node code runs on
 the STM32H7 boards (FDCAN1) and on `native_sim`; only the CAN interfaces and
@@ -43,16 +43,32 @@ The simulation starts with node-ID 10 (`--node-id=<n>` overrides it per
 process, `--cart-wheel=<n>` the cart wheel).  GetInfo reports the name from `uavcan.node.description`, the
 hardware version of the platform, the software version from `apps/drive/VERSION`, the
 git hash as `software_vcs_revision_id` and the hwinfo device ID as unique-ID
-(also the register `uavcan.node.unique_id`).  The read-only string
-`unimoc.drive.role` names the role the firmware was built for: `drive`
-(wheel or servo drive), `ebike` (`CONFIG_UNIMOC_EBIKE`), later `generator`
-(the pedal generator Gramme); a tool tells the nodes of one cart apart by it.
+(also the register `uavcan.node.unique_id`).
 A changed node-ID or port-ID takes effect after a restart.
+
+## Nodes and register namespaces
+
+Each kind of node has its application registers under one namespace, so a
+tool tells the nodes of a vehicle apart by them:
+
+| Node | Hardware | Registers |
+|---|---|---|
+| drive | Jacobi (wheels, the pedal generator Gramme) | the settings of the motor and its control (`unimoc.motor.*`, `unimoc.control.*`, `unimoc.cart.*`, ...), `unimoc.drive.*` (with the battery limits `unimoc.drive.battery.*`) |
+| vehicle | Zuse (on the NUCLEO-H743ZI until it exists) | `unimoc.vehicle.*` ([`vdc_reference.md`](vdc_reference.md)) |
+| battery | Volta (planned) | `unimoc.battery.*` (planned) |
+| throttle | Drais, the pedal unit (planned) | `unimoc.throttle.*` (planned) |
+
+No node has a role register. A drive is a drive whatever it moves: the
+vehicle decides whether it runs a wheel or the pedal generator. What a
+vehicle is (a cart with four drives, an e-bike with one wheel drive and a
+generator) is its settings: the drives per axle
+(`unimoc.vehicle.drive_node_ids`) and the generator
+(`unimoc.vehicle.generator_node_id`).
 
 ## Settings via registers
 
 Every persistent setting (`ForEachRegister()` in
-`lib/settings/settings_registers.hpp`, 160 registers) is a Cyphal register
+`lib/settings/settings_registers.hpp`, 138 registers) is a Cyphal register
 under the same name; `yakut rl <node>` lists them.  Units and floats are
 `real32[1]`, counts and enums `natural8[1]`, `uavcan.node.id` and the port-IDs
 `natural16[1]`, the name a string; writes accept any numeric type.  A write is
@@ -106,7 +122,7 @@ validation decides, also on limits between registers or of the hardware
 | `uavcan.pub.telemetry.id` | 212 | `unimoc.drive.Telemetry.0.1` | Current controller trace at `unimoc.telemetry.rate` (20 Hz) |
 | `uavcan.sub.wheel_command.id` | 110 | `unimoc.cart.WheelCommand.0.1` | Cart: torque per wheel from the VDC; the drive takes `unimoc.cart.wheel` |
 | `uavcan.sub.pedal_state.id` | 111 | `unimoc.cart.PedalState.0.1` | Cart: pedals for limp-home mode |
-| `uavcan.sub.battery_status.id` | 112 | `unimoc.cart.BatteryStatus.0.1` | Cart: current limits of the BMS, replace `unimoc.battery.limits.*` while fresh |
+| `uavcan.sub.battery_status.id` | 112 | `unimoc.cart.BatteryStatus.0.1` | Cart: current limits of the BMS, replace `unimoc.drive.battery.*` while fresh |
 | `uavcan.pub.drive_status.id` | 214 | `unimoc.cart.DriveStatus.0.3` | Cart: wheel speed, torque, drive and brake torque limits, DC link, flags at `unimoc.cart.status_rate` (50 Hz) |
 | `uavcan.pub.commissioning.id` | 215 | `unimoc.drive.CommissioningStatus.0.1` | Commissioning (startup aid, motor identification): step, state, needs, progress, passed and failed steps; on every change, 2 Hz in a run, 0.5 Hz otherwise ([Commands and Status](bring_up_guide.md#commands-and-status)) |
 | `uavcan.pub.homing_state.id` | 204 | `uavcan.primitive.scalar.Natural8.1.0` | Homing: 0 IDLE, 1 SEARCHING, 3 DONE, 4 FAULT; on every change, 2 Hz while searching, 0.5 Hz otherwise ([Homing](drive_reference.md#homing)) |
@@ -136,14 +152,14 @@ The battery current is limited as well, in every mode: the drive estimates
 it from the mechanical power of the q current and the copper losses at the
 estimated winding temperature ((k_t i_q ω + 3/2 R_s(T) |i|²) / V_dc,
 inverter losses ignored) and limits i_q, every step of the control thread
-at the present speed, to `unimoc.battery.limits.drive_current` when
-motoring and to `unimoc.battery.limits.charge_current` when braking. With
+at the present speed, to `unimoc.drive.battery.drive_current` when
+motoring and to `unimoc.drive.battery.charge_current` when braking. With
 the copper losses the drive limit also holds at standstill; the charge
 limit takes the mechanical power alone, so the losses only lower the real
 charge current.  The
-charge limit falls linearly from `unimoc.battery.limits.regen_derate_voltage`
+charge limit falls linearly from `unimoc.drive.battery.regen_derate_voltage`
 (factory values from the board: 45 V on Jacobi, 55 V in
-the simulation) to zero at `unimoc.battery.limits.trip_voltage` (48 V on
+the simulation) to zero at `unimoc.drive.battery.trip_voltage` (48 V on
 Jacobi, at most 50 V; 58 V in the simulation), where the control cycle trips the power stage.  The trip
 switches all transistors off: above the line-to-line back-EMF peak the
 motor still feeds the DC link through the body diodes, so the trip level
@@ -153,8 +169,8 @@ chopper sits in the BMS controller, not in the drive.
 
 The drive limit falls the same way at low voltage (section 7.2.1 of
 [`system_plan.md`](system_plan.md)): linearly from
-`unimoc.battery.limits.drive_derate_voltage` to zero at
-`unimoc.battery.limits.cutoff_voltage` (factory 24 V and 22 V for the 24 V
+`unimoc.drive.battery.drive_derate_voltage` to zero at
+`unimoc.drive.battery.cutoff_voltage` (factory 24 V and 22 V for the 24 V
 cart, 8S LiFePO4), on a DC-link
 reading low-pass filtered with 5 ms, in every mode and without the BMS or
 the bus. It also caps a drive limit of the BMS. The charge limit is not
@@ -185,7 +201,7 @@ without any other subscription (`cyphal::vendor_status`,
 | 4 | Trip latched (overcurrent or overvoltage); `STANDBY` acknowledges it |
 | 5 | Emergency stop latched until a restart (health CAUTION as well) |
 | 6 | Settings wait for the disengage (`unimoc.settings.pending`) |
-| 7 | Local control: the e-bike or the accelerator engages the drive, the bus readiness does not |
+| 7 | Local control: the accelerator engages the drive, the bus readiness does not |
 
 ## Commands (uavcan.node.ExecuteCommand)
 

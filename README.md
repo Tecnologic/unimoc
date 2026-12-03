@@ -33,7 +33,7 @@ a motor simulation.
 | **Drais** | Pedal unit, STM32G473 | Schematic rev 0.1, layout next | [unimoc_drais](https://github.com/Tecnologic/unimoc_drais) |
 | NUCLEO-H743ZI | Bench board of the VDC until Zuse exists | Builds | — |
 
-The applications are `apps/drive/` (the wheel drive) and `apps/vdc/` (the
+The applications are `apps/drive/` (the wheel drive) and `apps/vehicle/` (the
 VDC); each has a README with its boards and build commands.
 
 ## Getting Started
@@ -46,7 +46,7 @@ workspace root, which contains `unimoc/` and `zephyr/`:
 ```sh
 west build -b native_sim/native/64 unimoc/apps/drive -d unimoc/apps/drive/build/sim   # drive simulation
 west build -b unimoc_jacobi unimoc/apps/drive -d unimoc/apps/drive/build/jacobi       # Jacobi
-west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim       # VDC simulation
+west build -b native_sim/native/64 unimoc/apps/vehicle -d unimoc/apps/vehicle/build/sim       # VDC simulation
 
 unimoc/scripts/check_format.sh     # clang-format and the unit-escape ratchet
 unimoc/scripts/twister_sca.sh      # all tests on all platforms, with clang-tidy (as CI)
@@ -63,15 +63,15 @@ documentation.
 | The cart: nodes, bus messages, fault reactions | [`docs/system_plan.md`](docs/system_plan.md) |
 | The VDC board Zuse, display, pedal unit, 12 V supply | [`docs/zuse_plan.md`](docs/zuse_plan.md) |
 | The mechanics of the cart | [`docs/cart_mechanics_plan.md`](docs/cart_mechanics_plan.md) |
-| The drive's functions (motor types, limits, positioning, e-bike, settings) | [`docs/drive_reference.md`](docs/drive_reference.md) |
+| The drive's functions (motor types, limits, positioning, settings) | [`docs/drive_reference.md`](docs/drive_reference.md) |
 | The bus interface, registers, commands, traces, the simulation over Cyphal | [`docs/cyphal_interface.md`](docs/cyphal_interface.md) |
-| The VDC on the bus | [`docs/vdc_reference.md`](docs/vdc_reference.md) |
+| The vehicle node (VDC) on the bus, the pedal generator, the e-bike | [`docs/vdc_reference.md`](docs/vdc_reference.md) |
 | Commissioning and motor identification | [`docs/bring_up_guide.md`](docs/bring_up_guide.md) |
 | Build, flash, bootloader, tests, interrupts | [`docs/zephyr_workflow.md`](docs/zephyr_workflow.md) |
 | The hot path | [`docs/hotpath_plan.md`](docs/hotpath_plan.md) |
 | Jacobi and the STM32H7 platform | [`docs/jacobi_plan.md`](docs/jacobi_plan.md) |
 | Settings and storage | [`docs/settings_plan.md`](docs/settings_plan.md) |
-| Motor identification, motor temperature, e-bike | [`docs/motor_identification_plan.md`](docs/motor_identification_plan.md), [`docs/motor_thermal_plan.md`](docs/motor_thermal_plan.md), [`docs/ebike_plan.md`](docs/ebike_plan.md) |
+| Motor identification, motor temperature | [`docs/motor_identification_plan.md`](docs/motor_identification_plan.md), [`docs/motor_thermal_plan.md`](docs/motor_thermal_plan.md) |
 | Traces, simulation, operator GUI | [`docs/cymon_integration_plan.md`](docs/cymon_integration_plan.md), [`docs/software_in_loop_plan.md`](docs/software_in_loop_plan.md), [`docs/gui_plan.md`](docs/gui_plan.md) |
 | Releases | [`docs/release_plan.md`](docs/release_plan.md) |
 | Vocabulary | [`CONTEXT.md`](CONTEXT.md) |

@@ -26,7 +26,7 @@
         {
             "label": "Zephyr: build vdc h743",
             "type": "shell",
-            "command": "west build -b nucleo_h743zi unimoc/apps/vdc -d unimoc/apps/vdc/build/h743",
+            "command": "west build -b nucleo_h743zi unimoc/apps/vehicle -d unimoc/apps/vehicle/build/h743",
             "problemMatcher": "$gcc",
             "group": "build"
         },
@@ -71,7 +71,7 @@
         {
             "label": "Zephyr: flash vdc h743",
             "type": "shell",
-            "command": "west flash -d unimoc/apps/vdc/build/h743 --runner openocd --config unimoc/apps/vdc/boards/nucleo_h743zi_openocd.cfg",
+            "command": "west flash -d unimoc/apps/vehicle/build/h743 --runner openocd --config unimoc/apps/vehicle/boards/nucleo_h743zi_openocd.cfg",
             "dependsOn": "Zephyr: build vdc h743",
             "problemMatcher": []
         },

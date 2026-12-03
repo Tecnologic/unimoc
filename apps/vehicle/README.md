@@ -1,12 +1,15 @@
-# VDC application
+# Vehicle application
 
-The vehicle dynamics controller: the central node of the cart. It arms the
-wheel drives, collects their status and sends the wheel command at 250 Hz.
+The vehicle dynamics controller (VDC), the vehicle node: the central node of
+a cart or an e-bike. It arms the wheel drives and the pedal generator,
+collects their status and sends the wheel command at 250 Hz.
 It has no hot path; the Cyphal node runs in a Zephyr thread
 (`hardware/zephyr_common/vdc_runtime.cpp`, `src/vdc/`, `lib/vehicle/`).
 
-The torque request comes from the pedal state and the gear; the registers
-live in RAM. What it does on the bus: [`docs/vdc_reference.md`](../../docs/vdc_reference.md).
+The torque request comes from the pedal state and the gear and from the
+pedal power of the generator; which wheels have a drive and whether there
+is a generator are settings, so an e-bike is the same application. The
+registers (`unimoc.vehicle.*`) live in RAM. What it does on the bus: [`docs/vdc_reference.md`](../../docs/vdc_reference.md).
 
 ## Boards
 
@@ -26,12 +29,12 @@ lights and the E-stop loop sense.
 From the west workspace root:
 
 ```sh
-west build -b native_sim/native/64 unimoc/apps/vdc -d unimoc/apps/vdc/build/sim   # node-ID 1
-west build -b nucleo_h743zi unimoc/apps/vdc -d unimoc/apps/vdc/build/h743
-west build -b unimoc_zuse unimoc/apps/vdc -d unimoc/apps/vdc/build/zuse
+west build -b native_sim/native/64 unimoc/apps/vehicle -d unimoc/apps/vehicle/build/sim   # node-ID 1
+west build -b nucleo_h743zi unimoc/apps/vehicle -d unimoc/apps/vehicle/build/h743
+west build -b unimoc_zuse unimoc/apps/vehicle -d unimoc/apps/vehicle/build/zuse
 ```
 
-The twister scenarios are in `testcase.yaml` (`unimoc.app.vdc.*`).
+The twister scenarios are in `testcase.yaml` (`unimoc.app.vehicle.*`).
 
 ## More
 

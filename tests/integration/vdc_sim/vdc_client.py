@@ -3,7 +3,7 @@
 # Synchronous wrapper around a pycyphal node for the VDC integration tests:
 # one CAN interface (slcan, classic CAN), local node-ID 127, the VDC at
 # node-ID 1. The client plays the wheel drives: the VDC takes it as the drive
-# of every wheel (unimoc.vdc.drive_node_ids), so it receives their readiness
+# of every wheel (unimoc.vehicle.drive_node_ids), so it receives their readiness
 # on 1024 + 127 and publishes their drive status. The VDC runs in wall time
 # (the simulation follows the wall clock), so the waits here are wall time.
 

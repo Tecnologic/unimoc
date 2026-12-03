@@ -6,7 +6,7 @@
  *    \____/_/ |_/___/_/  /_/\____/\____/
  *
  *    @file main.cpp
- *    @brief ztest coverage of the VDC node: readiness, wheel command, drive status and registers.
+ *    @brief ztest coverage of the VDC node: readiness, wheel command, drive status, registers, generator.
  *
  *    SPDX-License-Identifier: Apache-2.0
  *
@@ -14,6 +14,7 @@
  *    See the repository LICENSE file for details.
  */
 #include <reg/udral/service/common/Readiness_0_1.h>
+#include <uavcan/si/unit/torque/Scalar_1_0.h>
 #include <unimoc/cart/DriveStatus_0_3.h>
 #include <unimoc/cart/PedalState_0_1.h>
 #include <unimoc/cart/WheelCommand_0_1.h>
@@ -231,7 +232,7 @@ struct Rig {
       value.natural8.value.elements[i] = ids[i];
     }
     value.natural8.value.count = ids.size();
-    return vdc.Write(Find(cyphal::reg::kVdcDriveNodeIds).value(), value);
+    return vdc.Write(Find(cyphal::reg::kVehicleDriveNodeIds).value(), value);
   }
 
   [[nodiscard]] cyphal::RegisterValue Read(const std::string_view name) const {
@@ -297,7 +298,8 @@ ZTEST(vdc_node, test_defaults_and_port_registers) {
 ZTEST(vdc_node, test_standby_and_zero_torque_until_engaged) {
   Rig& rig = MakeRig();
   rig.Start();
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcTorqueRequest, 40.0F), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleTorqueRequest, 40.0F),
+                cyphal::RegisterWriteResult::kAccepted);
   rig.ReportAll(200U, false);
   zexpect_true(rig.side.readiness_count > 0U);
   zexpect_equal(rig.side.readiness_port, 1024U + kDrivesId);
@@ -314,8 +316,9 @@ ZTEST(vdc_node, test_standby_and_zero_torque_until_engaged) {
 ZTEST(vdc_node, test_engaged_drives_get_the_split_torque) {
   Rig& rig = MakeRig();
   rig.Start();
-  zexpect_equal(rig.WriteBit(cyphal::reg::kVdcEngage, true), cyphal::RegisterWriteResult::kAccepted);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcTorqueRequest, 40.0F), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, true), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleTorqueRequest, 40.0F),
+                cyphal::RegisterWriteResult::kAccepted);
   rig.Run(5U);
   zexpect_equal(rig.side.readiness_value, reg_udral_service_common_Readiness_0_1_ENGAGED);
   // Engaged, but no drive status yet: no wheel is available.
@@ -332,21 +335,22 @@ ZTEST(vdc_node, test_engaged_drives_get_the_split_torque) {
     zexpect_true(rig.vdc.Drives().Available(kWheel, rig.now));
     UNIMOC_EXPECT_NEAR(rig.vdc.WheelTorques()[Index(kWheel)], 10.0_Nm, kTolerance);
   }
-  const cyphal::RegisterValue kAvailable = rig.Read(cyphal::reg::kVdcDriveAvailable);
+  const cyphal::RegisterValue kAvailable = rig.Read(cyphal::reg::kVehicleDriveAvailable);
   zexpect_equal(kAvailable.natural8.value.count, 4U);
   zexpect_equal(kAvailable.natural8.value.elements[3], 1U);
-  const cyphal::RegisterValue kSpeed = rig.Read(cyphal::reg::kVdcWheelSpeed);
+  const cyphal::RegisterValue kSpeed = rig.Read(cyphal::reg::kVehicleWheelSpeed);
   zexpect_equal(kSpeed.real32.value.count, 4U);
   UNIMOC_EXPECT_NEAR(kSpeed.real32.value.elements[2], 2.0F, 1e-3F);
 
   // A front share of 0.75 moves torque to the front axle.
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcFrontShare, 0.75F), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleFrontShare, 0.75F),
+                cyphal::RegisterWriteResult::kAccepted);
   rig.ReportAll(10U);
   UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kFrontLeft)], 15.0_Nm, kTolerance);
   UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kRearRight)], 5.0_Nm, kTolerance);
 
   // Disengaging zeroes the command and sends STANDBY.
-  zexpect_equal(rig.WriteBit(cyphal::reg::kVdcEngage, false), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, false), cyphal::RegisterWriteResult::kAccepted);
   rig.ReportAll(10U);
   zexpect_equal(rig.side.readiness_value, reg_udral_service_common_Readiness_0_1_STANDBY);
   for (const Torque kTorque : rig.side.torques) {
@@ -357,8 +361,8 @@ ZTEST(vdc_node, test_engaged_drives_get_the_split_torque) {
 ZTEST(vdc_node, test_a_lost_drive_moves_the_torque_to_the_other_axle) {
   Rig& rig = MakeRig();
   rig.Start();
-  (void)rig.WriteBit(cyphal::reg::kVdcEngage, true);
-  (void)rig.WriteReal(cyphal::reg::kVdcTorqueRequest, 40.0F);
+  (void)rig.WriteBit(cyphal::reg::kVehicleEngage, true);
+  (void)rig.WriteReal(cyphal::reg::kVehicleTorqueRequest, 40.0F);
   rig.ReportAll(10U);
   // The rear right drive stops reporting; after the status timeout (0.1 s) its axle is out.
   for (unsigned i = 0U; i < 20U; ++i) {
@@ -389,12 +393,16 @@ ZTEST(vdc_node, test_status_of_an_unconfigured_node_is_ignored) {
 ZTEST(vdc_node, test_register_writes_are_checked) {
   Rig& rig = MakeRig();
   rig.Start();
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcFrontShare, 1.5F), cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcCycleRate, 0.0F), cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcStatusTimeout, 0.5F), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleFrontShare, 1.5F),
+                cyphal::RegisterWriteResult::kOutOfRange);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleCycleRate, 0.0F),
+                cyphal::RegisterWriteResult::kOutOfRange);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleStatusTimeout, 0.5F),
+                cyphal::RegisterWriteResult::kAccepted);
   UNIMOC_EXPECT_NEAR(rig.vdc.Parameters().status_timeout, 0.5_s, 1e-6_s);
   zexpect_equal(rig.WriteNodeIds({200U, 11U, 12U, 13U}), cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcWheelTorque, 1.0F), cyphal::RegisterWriteResult::kReadOnly);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleWheelTorque, 1.0F),
+                cyphal::RegisterWriteResult::kReadOnly);
   zexpect_equal(rig.WriteReal(cyphal::reg::kPubWheelCommandId, 300.0F),
                 cyphal::RegisterWriteResult::kReadOnly);
 }
@@ -403,11 +411,13 @@ ZTEST(vdc_node, test_pedal_control_drives_brakes_and_brakes_gently_without_pedal
   Rig& rig = MakeRig();
   rig.Start();
   zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kSubPedalStateId)).value_or(-1), 111);
-  zexpect_equal(rig.WriteBit(cyphal::reg::kVdcEngage, true), cyphal::RegisterWriteResult::kAccepted);
-  zexpect_equal(rig.WriteBit(cyphal::reg::kVdcPedalControl, true), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, true), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteBit(cyphal::reg::kVehiclePedalControl, true),
+                cyphal::RegisterWriteResult::kAccepted);
   // The torque request register no longer counts.
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcTorqueRequest, 40.0F), cyphal::RegisterWriteResult::kAccepted);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGear, 1.0F), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleTorqueRequest, 40.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGear, 1.0F), cyphal::RegisterWriteResult::kAccepted);
 
   // First gear: the speed ramp (0.5 m/s^2) starts gently ...
   rig.DriveWithPedals(1.0F, 0.0F, 10U);
@@ -419,7 +429,9 @@ ZTEST(vdc_node, test_pedal_control_drives_brakes_and_brakes_gently_without_pedal
     UNIMOC_EXPECT_NEAR(kTorque, 7.5_Nm, kTolerance);
   }
   // 2 rad/s on the factory rolling radius of 0.165 m/rad.
-  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVdcCartSpeed)).value_or(0.0F), 0.33F, 1e-4F);
+  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVehicleCartSpeed)).value_or(0.0F),
+                     0.33F,
+                     1e-4F);
 
   // Brake first: 30 N m against the motion, whatever the drive pedal says.
   rig.DriveWithPedals(1.0F, 1.0F, 2U);
@@ -440,100 +452,251 @@ ZTEST(vdc_node, test_pedal_control_drives_brakes_and_brakes_gently_without_pedal
 ZTEST(vdc_node, test_higher_gears_need_the_release_and_reverse_waits_for_standstill) {
   Rig& rig = MakeRig();
   rig.Start();
-  (void)rig.WriteBit(cyphal::reg::kVdcEngage, true);
-  (void)rig.WriteBit(cyphal::reg::kVdcPedalControl, true);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcGear)).value_or(-9), 0);  // neutral after start
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcGearRelease)).value_or(-9), 1);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGear, 2.0F), cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGear, 1.5F), cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGearRelease, 0.0F), cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGearRelease, 2.0F), cyphal::RegisterWriteResult::kAccepted);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGear, 2.0F), cyphal::RegisterWriteResult::kAccepted);
+  (void)rig.WriteBit(cyphal::reg::kVehicleEngage, true);
+  (void)rig.WriteBit(cyphal::reg::kVehiclePedalControl, true);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleGear)).value_or(-9),
+                0);  // neutral after start
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleGearRelease)).value_or(-9), 1);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGear, 2.0F), cyphal::RegisterWriteResult::kOutOfRange);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGear, 1.5F), cyphal::RegisterWriteResult::kOutOfRange);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGearRelease, 0.0F),
+                cyphal::RegisterWriteResult::kOutOfRange);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGearRelease, 2.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGear, 2.0F), cyphal::RegisterWriteResult::kAccepted);
   rig.DriveWithPedals(1.0F, 0.0F, 5U);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcActiveGear)).value_or(-9), 2);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleActiveGear)).value_or(-9), 2);
 
   // Withdrawing the release lowers the gear at once.
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGearRelease, 1.0F), cyphal::RegisterWriteResult::kAccepted);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcActiveGear)).value_or(-9), 1);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGearRelease, 1.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleActiveGear)).value_or(-9), 1);
 
   // Reverse while moving forward: neutral until the cart stands.
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGear, -1.0F), cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGear, -1.0F), cyphal::RegisterWriteResult::kAccepted);
   rig.DriveWithPedals(1.0F, 0.0F, 5U);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcActiveGear)).value_or(-9), 0);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleActiveGear)).value_or(-9), 0);
   rig.DriveWithPedals(1.0F, 0.0F, 5U, 0.0F);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcActiveGear)).value_or(-9), -1);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleActiveGear)).value_or(-9), -1);
   zexpect_true(rig.vdc.PedalControl().Request() < 0.0_Nm);
 }
 
 ZTEST(vdc_node, test_pedal_map_registers) {
   Rig& rig = MakeRig();
   rig.Start();
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcGear3SpeedLimit, 5.0F),
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGear3SpeedLimit, 5.0F),
                 cyphal::RegisterWriteResult::kAccepted);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcReverseAcceleration, 0.25F),
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleReverseAcceleration, 0.25F),
                 cyphal::RegisterWriteResult::kAccepted);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcBrakeTorque, -1.0F), cyphal::RegisterWriteResult::kOutOfRange);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleBrakeTorque, -1.0F),
+                cyphal::RegisterWriteResult::kOutOfRange);
   const vehicle::PedalMapParameters& map = rig.vdc.PedalControl().Parameters();
   UNIMOC_EXPECT_NEAR(map.gears[vehicle::GearIndex(3)].speed_limit, 5.0_m_per_s, 1e-6_m_per_s);
   UNIMOC_EXPECT_NEAR(map.gears[vehicle::GearIndex(vehicle::kReverse)].acceleration,
                      0.25_m_per_s2,
                      1e-6_m_per_s2);
-  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVdcGear1Acceleration)).value_or(0.0F),
+  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVehicleGear1Acceleration)).value_or(0.0F),
                      0.5F,
                      1e-6F);
-  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVdcDriveTorque)).value_or(0.0F), 30.0F, 1e-6F);
+  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVehicleDriveTorque)).value_or(0.0F),
+                     30.0F,
+                     1e-6F);
   // Factory: 6 km/h in the first gear.
-  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVdcGear1SpeedLimit)).value_or(0.0F),
+  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVehicleGear1SpeedLimit)).value_or(0.0F),
                      6.0F / 3.6F,
                      1e-5F);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcActiveGear, 1.0F), cyphal::RegisterWriteResult::kReadOnly);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleActiveGear, 1.0F), cyphal::RegisterWriteResult::kReadOnly);
 }
 
 ZTEST(vdc_node, test_rolling_radius_scales_the_cart_speed_into_the_speed_limit) {
   Rig& rig = MakeRig();
   rig.Start();
-  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVdcRollingRadius)).value_or(0.0F),
+  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVehicleRollingRadius)).value_or(0.0F),
                      0.165F,
                      1e-6F);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcRollingRadius, 0.0F),
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleRollingRadius, 0.0F),
                 cyphal::RegisterWriteResult::kOutOfRange);
-  zexpect_equal(rig.WriteReal(cyphal::reg::kVdcRollingRadius, 1.0F), cyphal::RegisterWriteResult::kAccepted);
-  (void)rig.WriteBit(cyphal::reg::kVdcEngage, true);
-  (void)rig.WriteBit(cyphal::reg::kVdcPedalControl, true);
-  (void)rig.WriteReal(cyphal::reg::kVdcGear, 1.0F);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleRollingRadius, 1.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  (void)rig.WriteBit(cyphal::reg::kVehicleEngage, true);
+  (void)rig.WriteBit(cyphal::reg::kVehiclePedalControl, true);
+  (void)rig.WriteReal(cyphal::reg::kVehicleGear, 1.0F);
   // 2 rad/s on 1 m/rad: 2 m/s, above the 6 km/h (1.67 m/s) of the first gear plus its band (0.17 m/s):
   // full regenerative braking with the drive torque, the drive pedal pressed or not.
   rig.DriveWithPedals(1.0F, 0.0F, 5U);
-  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVdcCartSpeed)).value_or(0.0F), 2.0F, 1e-5F);
+  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVehicleCartSpeed)).value_or(0.0F), 2.0F, 1e-5F);
   UNIMOC_EXPECT_NEAR(rig.vdc.PedalControl().Request(), -30.0_Nm, kTolerance);
 }
 
 ZTEST(vdc_node, test_gear_buttons_request_gears_and_light_their_lamps) {
   Rig& rig = MakeRig();
   rig.Start();
-  (void)rig.WriteBit(cyphal::reg::kVdcEngage, true);
-  (void)rig.WriteBit(cyphal::reg::kVdcPedalControl, true);
+  (void)rig.WriteBit(cyphal::reg::kVehicleEngage, true);
+  (void)rig.WriteBit(cyphal::reg::kVehiclePedalControl, true);
   zexpect_true(rig.vdc.GearLamps(rig.now)[vehicle::GearButton(vehicle::kNeutral)]);
 
   // Second gear without the release: refused, its lamp blinks, the gear stays.
   rig.PressGear(2);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcGear)).value_or(-9), 0);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleGear)).value_or(-9), 0);
   zexpect_true(rig.LampBlinks(2));
 
   // First gear: requested and, driving, in effect with its lamp lit.
   rig.PressGear(1);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcGear)).value_or(-9), 1);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleGear)).value_or(-9), 1);
   rig.DriveWithPedals(0.5F, 0.0F, 5U);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcActiveGear)).value_or(-9), 1);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleActiveGear)).value_or(-9), 1);
   zexpect_true(rig.vdc.GearLamps(rig.now)[vehicle::GearButton(1)]);
   zexpect_false(rig.vdc.GearLamps(rig.now)[vehicle::GearButton(vehicle::kNeutral)]);
 
   // Reverse while rolling forward: neutral lit, reverse blinks until the cart stands.
   rig.PressGear(vehicle::kReverse);
   rig.DriveWithPedals(0.0F, 0.0F, 2U);
-  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVdcActiveGear)).value_or(-9), 0);
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleActiveGear)).value_or(-9), 0);
   zexpect_true(rig.vdc.GearLamps(rig.now)[vehicle::GearButton(vehicle::kNeutral)]);
   zexpect_true(rig.LampBlinks(vehicle::kReverse));
+}
+
+// ----- Pedal generator ----------------------------------------------------------------------------
+
+namespace {
+
+constexpr uint8_t kGeneratorId = 30U;
+
+/// A pedal generator on the bus of a rig: its own node, its drive status, the torque command it receives.
+struct Generator final : public cyphal::MessageListener {
+  explicit Generator(Rig& rig)
+      : media{rig.bus, cyphal::kCanFdMtu},
+        interfaces{&media},
+        transport{arena.bytes, interfaces},
+        node{transport} {
+    zassert_true(
+        node.Subscribe(cyphal::kPubGeneratorTorque, uavcan_si_unit_torque_Scalar_1_0_EXTENT_BYTES_, *this));
+    zassert_true(node.Subscribe(cyphal::EffectiveReadinessId(cyphal::kReadinessFollowsNodeId, kGeneratorId),
+                                reg_udral_service_common_Readiness_0_1_EXTENT_BYTES_,
+                                *this));
+    zassert_true(node.Start(kGeneratorId, rig.now));
+  }
+
+  void OnMessage(const cyphal::Transfer& transfer, uint64_t /*now_us*/) noexcept override {
+    const auto* const kBytes = reinterpret_cast<const uint8_t*>(transfer.payload.data());
+    std::size_t size = transfer.payload.size();
+    if (transfer.port_id == cyphal::kPubGeneratorTorque) {
+      uavcan_si_unit_torque_Scalar_1_0 command{};
+      if (uavcan_si_unit_torque_Scalar_1_0_deserialize_(&command, kBytes, &size) >= 0) {
+        torque = Torque{command.newton_meter};
+        ++commands;
+      }
+    } else {
+      reg_udral_service_common_Readiness_0_1 readiness{};
+      if (reg_udral_service_common_Readiness_0_1_deserialize_(&readiness, kBytes, &size) >= 0) {
+        engaged = readiness.value == reg_udral_service_common_Readiness_0_1_ENGAGED;
+      }
+    }
+  }
+
+  /// Publishes the drive status of the generator: its speed and torque estimate.
+  void Report(const float speed, const float torque_estimate) {
+    unimoc_cart_DriveStatus_0_3 status{};
+    status.wheel_speed = speed;
+    status.estimated_torque = torque_estimate;
+    status.engaged = engaged;
+    status.power_stage = engaged ? unimoc_cart_DriveStatus_0_3_POWER_STAGE_ENABLED
+                                 : unimoc_cart_DriveStatus_0_3_POWER_STAGE_DISABLED;
+    std::array<std::byte, unimoc_cart_DriveStatus_0_3_SERIALIZATION_BUFFER_SIZE_BYTES_> buffer{};
+    std::size_t size = buffer.size();
+    zassert_true(unimoc_cart_DriveStatus_0_3_serialize_(&status,
+                                                        reinterpret_cast<uint8_t*>(buffer.data()),
+                                                        &size) >= 0);
+    zassert_true(node.Publish(status_publisher, std::span<const std::byte>{buffer.data(), size}));
+  }
+
+  void Spin(const uint64_t now_us) { node.Spin(now_us); }
+
+  Torque torque;
+  std::size_t commands{0U};
+  bool engaged{false};
+  cyphal::CanardArena<32768> arena;
+  CanTestMedia media;
+  std::array<cyphal::CanMedia*, 1> interfaces;
+  cyphal::CanardTransport transport;
+  cyphal::CyphalNode node;
+  cyphal::Publisher status_publisher{cyphal::kPubDriveStatus, cyphal::Priority::kFast, 0U};
+};
+
+/// The rear drive and the generator report every 10 ms for @p milliseconds; the generator turns at
+/// @p speed with the torque it was commanded.
+void Pedal(Rig& rig, Generator& generator, const float speed, const unsigned milliseconds) {
+  for (unsigned i = 0U; i < milliseconds / 10U; ++i) {
+    rig.PublishStatus(Wheel::kRearLeft);
+    generator.Report(speed, generator.torque.Value());
+    for (unsigned step = 0U; step < 10U; ++step) {
+      rig.Run(1U);
+      generator.Spin(rig.now);
+    }
+  }
+}
+
+}  // namespace
+
+ZTEST(vdc_node, test_a_bicycle_with_a_pedal_generator_assists_with_the_pedal_power) {
+  Rig& rig = MakeRig();
+  rig.Start();
+  // A chainless bicycle: one drive on the rear wheel, the generator at the cranks.
+  zassert_equal(rig.WriteNodeIds({kNoDrive, kNoDrive, kDrivesId, kNoDrive}),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorNodeId, kGeneratorId),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorResistance, 0.1F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorAssistRatio, 1.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, true), cyphal::RegisterWriteResult::kAccepted);
+  Generator generator{rig};
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kPubReadinessGeneratorId)).value_or(-1),
+                1024 + kGeneratorId);
+
+  // The cranks turn the generator at 40 rad/s: it brakes with 0.1 * 40 = 4 N m, 160 W of pedal power.
+  Pedal(rig, generator, 40.0F, 500U);
+  zexpect_true(generator.engaged);
+  zexpect_true(generator.commands > 0U);
+  UNIMOC_EXPECT_NEAR(generator.torque, -4.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(cyphal::GetNumber(rig.Read(cyphal::reg::kVehicleGeneratorPedalPower)).value_or(0.0F) *
+                         1.0_W,
+                     160.0_W,
+                     1.0_W);
+  // The rear wheel at 2 rad/s gets the pedal power: 160 W / 2 rad/s = 80 N m, limited to the drive torque.
+  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kRearLeft)], 30.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kFrontLeft)], 0.0_Nm, kTolerance);
+  // Half the ratio: 80 W at 2 rad/s, 40 N m, still above the limit; a tenth: 8 N m.
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorAssistRatio, 0.1F),
+                cyphal::RegisterWriteResult::kAccepted);
+  Pedal(rig, generator, 40.0F, 100U);
+  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kRearLeft)], 8.0_Nm, 0.05_Nm);
+
+  // The cranks stand still: no braking torque, no pedal power, no assist.
+  Pedal(rig, generator, 0.0F, 100U);
+  UNIMOC_EXPECT_NEAR(generator.torque, 0.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(rig.side.torques[Index(Wheel::kRearLeft)], 0.0_Nm, kTolerance);
+
+  // Disengaged: the generator gets STANDBY and no braking torque.
+  zassert_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, false), cyphal::RegisterWriteResult::kAccepted);
+  Pedal(rig, generator, 40.0F, 300U);
+  zexpect_false(generator.engaged);
+  UNIMOC_EXPECT_NEAR(generator.torque, 0.0_Nm, kTolerance);
+}
+
+ZTEST(vdc_node, test_a_silent_generator_gets_no_braking_torque_and_gives_no_assist) {
+  Rig& rig = MakeRig();
+  rig.Start();
+  zexpect_equal(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleGeneratorNodeId)).value_or(-1), kNoDrive);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorNodeId, 128.0F),
+                cyphal::RegisterWriteResult::kOutOfRange);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorNodeId, kGeneratorId),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, true), cyphal::RegisterWriteResult::kAccepted);
+  rig.ReportAll(200U);
+  UNIMOC_EXPECT_NEAR(rig.vdc.PedalPower(rig.now), 0.0_W, 1e-3_W);
+  UNIMOC_EXPECT_NEAR(rig.vdc.GeneratorTorqueCommand(), 0.0_Nm, kTolerance);
 }
 
 ZTEST_SUITE(vdc_node, nullptr, nullptr, nullptr, nullptr, nullptr);

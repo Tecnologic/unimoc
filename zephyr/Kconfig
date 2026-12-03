@@ -52,20 +52,6 @@ config UNIMOC_SETTINGS_ZMS
 	  zephyr_settings_storage.cpp). Needs the 'storage_partition' of the
 	  board devicetree; native_sim uses its flash simulator.
 
-config UNIMOC_EBIKE
-	bool "E-bike pedal assist and display (docs/ebike_plan.md)"
-	depends on UNIMOC_PLATFORM_SIM
-	help
-	  Turns the drive into an e-bike: the crank torque and cadence sensor
-	  and the display (Kunteng protocol) feed the assist law, and the
-	  control engages the power stage on demand while the rider pedals
-	  (src/ebike). The readiness ENGAGED of the Cyphal bus then no longer
-	  engages the drive. The assist parameters are untuned defaults:
-	  enable it on the bench first. Only the simulation has the e-bike
-	  inputs (simulated rider). Off by default, also in native_sim:
-	  the pytest integration tests engage the simulated drive over the
-	  bus.
-
 config UNIMOC_SIM_LOW_SIDE_CURRENT_SENSE
 	bool "Simulate low-side shunts"
 	depends on UNIMOC_PLATFORM_SIM
