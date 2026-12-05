@@ -214,6 +214,39 @@ class PedalMap {
   }
 
   /**
+   * @brief The torque request of one cycle with an additional brake, e.g. the coaster brake.
+   * @param pedals The fresh pedal state.
+   * @param extra_brake Brake travel of another source, 0 to 1; the larger brake counts.
+   * @param speed Speed of the cart (cart frame, positive forward).
+   * @param dt Time since the last cycle.
+   * @return Total wheel torque, cart frame.
+   */
+  [[nodiscard]] unit::Torque Update(const Pedals& pedals,
+                                    const unit::Ratio extra_brake,
+                                    const unit::Velocity speed,
+                                    const unit::Time dt) noexcept {
+    const unit::Ratio kPedalBrake = PastDeadBand(BrakeTravel(pedals.brake), parameters_.dead_band);
+    return Apply(PastDeadBand(DriveTravel(pedals.drive), parameters_.dead_band),
+                 unit::Max(kPedalBrake, ValidBrake(extra_brake)),
+                 speed,
+                 dt);
+  }
+
+  /**
+   * @brief The torque request of one cycle without pedals, from a brake travel alone (the coaster brake
+   *        of the pedal generator); the drive comes from elsewhere (the assist).
+   * @param brake Brake travel, 0 to 1.
+   * @param speed Speed of the cart (cart frame, positive forward).
+   * @param dt Time since the last cycle.
+   * @return Total wheel torque, cart frame.
+   */
+  [[nodiscard]] unit::Torque UpdateBrake(const unit::Ratio brake,
+                                         const unit::Velocity speed,
+                                         const unit::Time dt) noexcept {
+    return Apply(unit::Ratio{}, ValidBrake(brake), speed, dt);
+  }
+
+  /**
    * @brief The torque request of one cycle without a pedal state: brake gently.
    * @param speed Speed of the cart (cart frame, positive forward).
    * @param dt Time since the last cycle.
@@ -224,6 +257,11 @@ class PedalMap {
   }
 
  private:
+  /// @p brake clamped to 0 to 1; not finite: no brake.
+  [[nodiscard]] static constexpr unit::Ratio ValidBrake(const unit::Ratio brake) noexcept {
+    return unit::IsFinite(brake) ? brake.Clamp(0.0_ratio, 1.0_ratio) : unit::Ratio{};
+  }
+
   [[nodiscard]] unit::Torque Apply(const unit::Ratio drive,
                                    const unit::Ratio brake,
                                    const unit::Velocity speed,

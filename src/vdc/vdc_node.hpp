@@ -100,6 +100,18 @@ struct VdcParameters {
   vehicle::PedalResistance generator_resistance{0.1F};
   /// Wheel power per pedal power added to the torque request.
   unit::Ratio assist_ratio{1.0_ratio};
+  /// The simulated coaster brake of the generator.
+  vehicle::CoasterParameters coaster{};
+};
+
+/// The rider input of pedal control: the pedal unit or the pedal generator (exchangeable inserts).
+enum class RiderInput : uint8_t {
+  /// Neither is fresh: brake gently (lost pedal brake).
+  kNone = 0U,
+  /// The pedal unit: drive and brake pedal, plus the assist and the coaster brake of a generator.
+  kPedals = 1U,
+  /// The pedal generator alone: the assist drives, the coaster brake brakes.
+  kGenerator = 2U,
 };
 
 /**
@@ -192,6 +204,12 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
   /// Pedal power of the generator; zero without a fresh, engaged generator.
   [[nodiscard]] unit::Power PedalPower(uint64_t now_us) const noexcept;
 
+  /// The latched rider input of pedal control (system plan section 7.2.3).
+  [[nodiscard]] RiderInput Input() const noexcept { return rider_input_; }
+
+  /// The coaster brake of the generator.
+  [[nodiscard]] const vehicle::CoasterBrake& Coaster() const noexcept { return coaster_; }
+
   // cyphal::MessageListener
   void OnMessage(const cyphal::Transfer& transfer, uint64_t now_us) noexcept override;
 
@@ -211,6 +229,18 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
   [[nodiscard]] bool GeneratorFresh(uint64_t now_us) const noexcept;
   /// Publishes the braking torque of the generator.
   void PublishGeneratorTorque(uint64_t now_us) noexcept;
+
+  /// Updates the coaster brake from the generator speed (once per cycle, before the commands).
+  void UpdateCoaster(uint64_t now_us) noexcept;
+
+  /// The pedal power that counts for the assist: forward pedaling of an engaged generator only.
+  [[nodiscard]] unit::Power AssistPower(uint64_t now_us) const noexcept;
+
+  /// Latches the rider input whose node is fresh; a change only at standstill.
+  void SelectInput(uint64_t now_us, unit::Velocity speed) noexcept;
+
+  /// The latched rider input while its node is fresh, else RiderInput::kNone.
+  [[nodiscard]] RiderInput FreshInput(uint64_t now_us) const noexcept;
   /// The wheels with a configured drive.
   [[nodiscard]] vehicle::PerWheel<bool> Fitted() const noexcept;
   /// The total torque request of this cycle.
@@ -241,6 +271,8 @@ class VdcNode final : public cyphal::MessageListener, public cyphal::RegisterPro
   bool has_generator_{false};
   uint64_t generator_us_{0U};
   unit::Torque generator_torque_;
+  vehicle::CoasterBrake coaster_;
+  RiderInput rider_input_{RiderInput::kNone};
   cyphal::Publisher generator_torque_publisher_;
   uint8_t generator_readiness_transfer_id_{0U};
   vehicle::DriveMonitor drives_;

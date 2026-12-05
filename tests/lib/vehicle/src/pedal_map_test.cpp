@@ -27,6 +27,7 @@ namespace {
 
 constexpr Torque kTolerance = 1.0e-3_Nm;
 constexpr float kNaN = std::numeric_limits<float>::quiet_NaN();
+constexpr Ratio kNaNRatio{kNaN};
 constexpr Time kStep = 0.1_s;
 constexpr Velocity kCruise = 5.0_m_per_s;
 
@@ -195,6 +196,25 @@ ZTEST(pedal_map, test_lost_pedals_brake_gently) {
   PedalMap map = MakeMap(2);
   UNIMOC_EXPECT_NEAR(map.UpdateLost(kCruise, kStep), -10.0_Nm, kTolerance);  // 0.2 of 50 N m
   UNIMOC_EXPECT_NEAR(map.UpdateLost(0.0_m_per_s, kStep), 0.0_Nm, kTolerance);
+}
+
+ZTEST(pedal_map, test_an_extra_brake_counts_like_the_brake_pedal) {
+  PedalMap map = MakeMap(2);
+  // The larger brake counts: the coaster brake over a lighter brake pedal, and over the drive pedal.
+  UNIMOC_EXPECT_NEAR(map.Update(Brake(0.2_ratio), 0.5_ratio, kCruise, kStep), -25.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(map.Update(Brake(0.8_ratio), 0.5_ratio, kCruise, kStep), -40.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(map.Update(Drive(1.0_ratio), 0.5_ratio, kCruise, kStep), -25.0_Nm, kTolerance);
+  // Without an extra brake it is the plain update; an invalid one is no brake.
+  UNIMOC_EXPECT_NEAR(map.Update(Drive(0.5_ratio), 0.0_ratio, kCruise, kStep), 20.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(map.Update(Drive(0.5_ratio), kNaNRatio, kCruise, kStep), 20.0_Nm, kTolerance);
+}
+
+ZTEST(pedal_map, test_a_brake_alone_brakes_against_the_motion_and_never_drives) {
+  PedalMap map = MakeMap(2);
+  UNIMOC_EXPECT_NEAR(map.UpdateBrake(1.0_ratio, kCruise, kStep), -50.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(map.UpdateBrake(2.0_ratio, kCruise, kStep), -50.0_Nm, kTolerance);  // clamped to 1
+  UNIMOC_EXPECT_NEAR(map.UpdateBrake(0.0_ratio, kCruise, kStep), 0.0_Nm, kTolerance);
+  UNIMOC_EXPECT_NEAR(map.UpdateBrake(1.0_ratio, 0.0_m_per_s, kStep), 0.0_Nm, kTolerance);
 }
 
 ZTEST(pedal_map, test_gear_numbers) {

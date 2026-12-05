@@ -936,6 +936,11 @@ inline constexpr const char* kVehiclePedalControl = "unimoc.vehicle.pedal_contro
 /// Type: real32[1] (read/write)
 inline constexpr const char* kVehiclePedalTimeout = "unimoc.vehicle.pedal_timeout";
 
+/// Rider input in effect with pedal control: 0 none (brake gently), 1 the pedals, 2 the pedal
+/// generator (assist and coaster brake). It changes only at standstill.
+/// Type: natural8[1] (read-only)
+inline constexpr const char* kVehicleRiderInput = "unimoc.vehicle.rider_input";
+
 /// Requested gear: -1 reverse, 0 neutral, 1 to 3 forward. A forward gear above
 /// kVehicleGearRelease is refused; a gear of the other direction applies at standstill.
 /// Type: integer8[1] (read/write)
@@ -1017,6 +1022,20 @@ inline constexpr const char* kVehicleGeneratorResistance = "unimoc.vehicle.gener
 /// Wheel power per pedal power: the VDC adds this share of the pedal power to the torque request.
 /// Type: real32[1] (read/write)
 inline constexpr const char* kVehicleGeneratorAssistRatio = "unimoc.vehicle.generator.assist_ratio";
+
+/// Coaster brake: backward shaft speed of the generator from which the cranks count as pedaled
+/// backward [rad/s]; 0: no coaster brake.
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleGeneratorCoasterSpeed = "unimoc.vehicle.generator.coaster_speed";
+
+/// Coaster brake: pedal resistance that holds the cranks while pedaled backward [N m s/rad].
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleGeneratorCoasterResistance =
+    "unimoc.vehicle.generator.coaster_resistance";
+
+/// Coaster brake: holding torque of the generator at the full brake [N m].
+/// Type: real32[1] (read/write)
+inline constexpr const char* kVehicleGeneratorCoasterTorque = "unimoc.vehicle.generator.coaster_torque";
 
 /// Pedal power the generator takes [W]: its braking torque times its speed.
 /// Type: real32[1] (read-only)

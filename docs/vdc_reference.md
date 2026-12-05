@@ -55,8 +55,18 @@ planned in [`zuse_plan.md`](zuse_plan.md).
   - speed limit: the drive torque fades out over the top 10 % below the
     limit and turns into regenerative braking above it; rolling against the
     gear or in neutral is held to the limit of that direction by braking;
-  - without a pedal state for `unimoc.vehicle.pedal_timeout` (0.1 s) the VDC
-    brakes gently (0.2 of the brake torque) and reports ADVISORY.
+  - rider input: the pedal unit and the pedal generator are exchangeable
+    inserts. The VDC takes the one that reports (the pedal unit first) as
+    the rider input, read-only `unimoc.vehicle.rider_input` (0 none, 1 the
+    pedals, 2 the pedal generator). With the generator alone its assist
+    drives and its coaster brake brakes (below), without drive pedal and
+    reverse; with the pedal unit a generator still adds its assist and its
+    coaster brake (the larger brake counts). The input changes only at
+    standstill; the first one is taken at once;
+  - without a fresh rider input for `unimoc.vehicle.pedal_timeout` (0.1 s,
+    the status timeout for the generator) the VDC brakes gently (0.2 of the
+    brake torque, no assist) and reports ADVISORY; a lost input is not
+    handed to the other one while the cart rolls.
 
   **Gear buttons.** One illuminated button per gear (R, N, 1, 2, 3) on
   GPIOs of the VDC (devicetree `zephyr,user`: `gear-button-gpios`,
@@ -88,7 +98,8 @@ and `unimoc.vehicle.generator_node_id`.
   `uavcan.si.unit.torque.Scalar.1.0`): `unimoc.vehicle.generator.resistance`
   [N m s/rad, 0.1] times its speed, against the motion, so the pedal power
   rises with the square of the cadence. Zero while not engaged or without a
-  fresh drive status of the generator (ADVISORY then).
+  fresh drive status of the generator (ADVISORY then, unless pedal control
+  runs on the pedal unit: the generator insert is out).
 - **Generator drive setup:** `uavcan.sub.torque_setpoint.id` 114,
   `uavcan.sub.wheel_command.id` 65535 (it is no wheel),
   `unimoc.cart.reversed` 0 (the VDC commands in its rotor frame). Its
@@ -99,7 +110,21 @@ and `unimoc.vehicle.generator_node_id`.
 - **Assist.** `unimoc.vehicle.generator.assist_ratio` (1.0, 0 to 20) times
   the pedal power at the mean wheel speed (at least 1 rad/s) is added to the
   torque request, forward only, at most `unimoc.vehicle.drive_torque`. With
-  ratio 1 the wheels get the pedal power, as a chain would give it.
+  ratio 1 the wheels get the pedal power, as a chain would give it. Only
+  forward pedaling counts: pedaled backward the generator takes power too,
+  but that asks for the coaster brake.
+- **Coaster brake** (`vehicle::CoasterBrake`, with pedal control). Pedaled
+  backward faster than `unimoc.vehicle.generator.coaster_speed` [rad/s of
+  the generator shaft, 2; 0: off] the generator holds the cranks with
+  `unimoc.vehicle.generator.coaster_resistance` [N m s/rad, 2] instead of
+  the pedal resistance: they barely turn while the rider pushes back. The
+  holding torque per `unimoc.vehicle.generator.coaster_torque` [N m, 5] is
+  the brake travel (0 to 1), braked like the brake pedal: against the
+  motion with up to `unimoc.vehicle.brake_torque`, fading out at
+  standstill. Pushing harder turns the cranks a little faster and brakes
+  harder; letting go releases the brake; the first forward turn ends it.
+  It needs a fresh generator: without one (or without a battery,
+  system plan section 7.2.4) only a mechanical brake is left.
 
 ## Storage and node-ID
 

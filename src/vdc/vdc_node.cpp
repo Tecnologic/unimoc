@@ -65,6 +65,7 @@ enum class Register : uint8_t {
   kPedalStateType,
   kPedalControl,
   kPedalTimeout,
+  kRiderInput,
   kGear,
   kActiveGear,
   kGearRelease,
@@ -83,6 +84,9 @@ enum class Register : uint8_t {
   kGeneratorNodeId,
   kGeneratorResistance,
   kGeneratorAssistRatio,
+  kGeneratorCoasterSpeed,
+  kGeneratorCoasterResistance,
+  kGeneratorCoasterTorque,
   kGeneratorPedalPower,
   kGeneratorTorqueId,
   kGeneratorTorqueType,
@@ -120,6 +124,7 @@ constexpr std::array<std::string_view, static_cast<std::size_t>(Register::kCount
     cyphal::reg::kSubPedalStateType,
     cyphal::reg::kVehiclePedalControl,
     cyphal::reg::kVehiclePedalTimeout,
+    cyphal::reg::kVehicleRiderInput,
     cyphal::reg::kVehicleGear,
     cyphal::reg::kVehicleActiveGear,
     cyphal::reg::kVehicleGearRelease,
@@ -138,6 +143,9 @@ constexpr std::array<std::string_view, static_cast<std::size_t>(Register::kCount
     cyphal::reg::kVehicleGeneratorNodeId,
     cyphal::reg::kVehicleGeneratorResistance,
     cyphal::reg::kVehicleGeneratorAssistRatio,
+    cyphal::reg::kVehicleGeneratorCoasterSpeed,
+    cyphal::reg::kVehicleGeneratorCoasterResistance,
+    cyphal::reg::kVehicleGeneratorCoasterTorque,
     cyphal::reg::kVehicleGeneratorPedalPower,
     cyphal::reg::kPubGeneratorTorqueId,
     cyphal::reg::kPubGeneratorTorqueType,
@@ -176,6 +184,7 @@ constexpr std::array<cyphal::RegisterDescription, kNames.size()> kDescriptions{{
     {{}, -kInf, kInf, RegisterEffect::kImmediate, "Type of the pedal state"},
     {{}, 0.0F, 1.0F, RegisterEffect::kImmediate, "1: torque from the pedals, 0: from the torque request"},
     {"s", 0.001F, 10.0F, RegisterEffect::kImmediate, "Age after which the pedal state counts as lost"},
+    {{}, 0.0F, 2.0F, RegisterEffect::kImmediate, "Rider input: 0 none, 1 pedals, 2 pedal generator"},
     {{}, -1.0F, 3.0F, RegisterEffect::kImmediate, "Requested gear: -1 reverse, 0 neutral, 1 to 3"},
     {{}, -1.0F, 3.0F, RegisterEffect::kImmediate, "Gear in effect"},
     {{}, 1.0F, 3.0F, RegisterEffect::kImmediate, "Highest released forward gear, volatile"},
@@ -202,6 +211,21 @@ constexpr std::array<cyphal::RegisterDescription, kNames.size()> kDescriptions{{
     {{}, 0.0F, 255.0F, RegisterEffect::kImmediate, "Node-ID of the pedal generator; 255: none"},
     {"N m s/rad", 0.0F, kInf, RegisterEffect::kImmediate, "Braking torque of the generator per shaft speed"},
     {{}, 0.0F, 20.0F, RegisterEffect::kImmediate, "Wheel power per pedal power added to the torque request"},
+    {"rad/s",
+     0.0F,
+     kInf,
+     RegisterEffect::kImmediate,
+     "Backward generator speed of the coaster brake, 0: none"},
+    {"N m s/rad",
+     0.0F,
+     kInf,
+     RegisterEffect::kImmediate,
+     "Pedal resistance holding the cranks for the coaster brake"},
+    {"N m",
+     0.0F,
+     kInf,
+     RegisterEffect::kImmediate,
+     "Holding torque of the generator at the full coaster brake"},
     {"W", -kInf, kInf, RegisterEffect::kImmediate, "Pedal power the generator takes"},
     {{}, 0.0F, 8191.0F, RegisterEffect::kRestart, "Braking torque subject of the generator"},
     {{}, -kInf, kInf, RegisterEffect::kImmediate, "Type of the generator torque"},
@@ -350,6 +374,7 @@ void VdcNode::Spin(const uint64_t now_us) noexcept {
     PublishReadiness();
   }
   if (Due(cycle_period_us_, now_us, next_cycle_us_)) {
+    UpdateCoaster(now_us);
     PublishWheelCommand(now_us);
     PublishGeneratorTorque(now_us);
   }
@@ -426,15 +451,61 @@ unit::Power VdcNode::PedalPower(const uint64_t now_us) const noexcept {
   return vehicle::PedalPower(generator_.estimated_torque, generator_.wheel_speed);
 }
 
+unit::Power VdcNode::AssistPower(const uint64_t now_us) const noexcept {
+  if (!GeneratorFresh(now_us) || !generator_.engaged || coaster_.Active()) {
+    return unit::Power{};
+  }
+  return vehicle::ForwardPedalPower(generator_.estimated_torque, generator_.wheel_speed);
+}
+
+void VdcNode::UpdateCoaster(const uint64_t now_us) noexcept {
+  if (parameters_.engage && GeneratorFresh(now_us)) {
+    coaster_.Update(parameters_.coaster, generator_.wheel_speed);
+  } else {
+    coaster_.Reset();
+  }
+}
+
+RiderInput VdcNode::FreshInput(const uint64_t now_us) const noexcept {
+  switch (rider_input_) {
+    case RiderInput::kPedals:
+      return PedalsFresh(now_us) ? RiderInput::kPedals : RiderInput::kNone;
+    case RiderInput::kGenerator:
+      return GeneratorFresh(now_us) ? RiderInput::kGenerator : RiderInput::kNone;
+    case RiderInput::kNone:
+      break;
+  }
+  return RiderInput::kNone;
+}
+
+void VdcNode::SelectInput(const uint64_t now_us, const unit::Velocity speed) noexcept {
+  if (FreshInput(now_us) != RiderInput::kNone) {
+    return;
+  }
+  const RiderInput kFound = PedalsFresh(now_us)      ? RiderInput::kPedals
+                            : GeneratorFresh(now_us) ? RiderInput::kGenerator
+                                                     : RiderInput::kNone;
+  // The inserts are exchanged at standstill: while driving, a lost input keeps its place (the cart
+  // brakes gently) instead of handing the cart to the other one; the first input is taken at once.
+  const bool kStanding =
+      !unit::IsFinite(speed) || unit::Abs(speed) <= unit::Abs(parameters_.pedal_map.standstill_speed);
+  if (rider_input_ == RiderInput::kNone || kStanding) {
+    rider_input_ = kFound;
+  }
+}
+
 void VdcNode::PublishGeneratorTorque(const uint64_t now_us) noexcept {
   if (parameters_.generator_node_id == kNoDrive) {
     generator_torque_ = unit::Torque{};
     return;
   }
   // Brake only while the VDC engages the generator and knows its speed.
-  generator_torque_ = (parameters_.engage && GeneratorFresh(now_us))
-                          ? vehicle::GeneratorTorque(parameters_.generator_resistance, generator_.wheel_speed)
-                          : unit::Torque{};
+  generator_torque_ =
+      (parameters_.engage && GeneratorFresh(now_us))
+          ? vehicle::GeneratorTorque(coaster_.ResistanceInEffect(parameters_.coaster,
+                                                                 parameters_.generator_resistance),
+                                     generator_.wheel_speed)
+          : unit::Torque{};
   uavcan_si_unit_torque_Scalar_1_0 command{};
   command.newton_meter = generator_torque_.Value();
   std::array<std::byte, uavcan_si_unit_torque_Scalar_1_0_SERIALIZATION_BUFFER_SIZE_BYTES_> buffer{};
@@ -465,15 +536,33 @@ unit::Torque VdcNode::TorqueRequest(const uint64_t now_us) noexcept {
     return unit::Torque{};
   }
   const unit::Torque kAssist = vehicle::AssistTorque(parameters_.assist_ratio,
-                                                     PedalPower(now_us),
+                                                     AssistPower(now_us),
                                                      drives_.MeanWheelSpeed(now_us),
                                                      parameters_.pedal_map.drive_torque);
   if (!parameters_.pedal_control) {
     return parameters_.torque_request + kAssist;
   }
   const unit::Velocity kSpeed = CartSpeed(now_us);
-  return kAssist +
-         (PedalsFresh(now_us) ? pedal_map_.Update(pedals_, kSpeed, kDt) : pedal_map_.UpdateLost(kSpeed, kDt));
+  SelectInput(now_us, kSpeed);
+  // The holding torque of the generator this cycle: its resistance in effect times its speed.
+  const unit::Ratio kCoaster =
+      GeneratorFresh(now_us)
+          ? coaster_
+                .BrakeTravel(parameters_.coaster,
+                             vehicle::GeneratorTorque(coaster_.ResistanceInEffect(parameters_.coaster,
+                                                                                  parameters_
+                                                                                      .generator_resistance),
+                                                      generator_.wheel_speed))
+          : unit::Ratio{};
+  switch (FreshInput(now_us)) {
+    case RiderInput::kPedals:
+      return kAssist + pedal_map_.Update(pedals_, kCoaster, kSpeed, kDt);
+    case RiderInput::kGenerator:
+      return kAssist + pedal_map_.UpdateBrake(kCoaster, kSpeed, kDt);
+    case RiderInput::kNone:
+      break;
+  }
+  return pedal_map_.UpdateLost(kSpeed, kDt);
 }
 
 void VdcNode::PublishWheelCommand(const uint64_t now_us) noexcept {
@@ -556,10 +645,15 @@ void VdcNode::UpdateHealth(const uint64_t now_us) noexcept {
     nominal =
         nominal && (parameters_.engage ? drives_.Available(kWheel, now_us) : drives_.Fresh(kWheel, now_us));
   }
-  if (parameters_.generator_node_id != kNoDrive && !GeneratorFresh(now_us)) {
+  if (parameters_.pedal_control) {
+    // The inserts are exchangeable: one fresh rider input is enough.
+    if (parameters_.engage && FreshInput(now_us) == RiderInput::kNone) {
+      nominal = false;
+    }
+  } else if (parameters_.generator_node_id != kNoDrive && !GeneratorFresh(now_us)) {
     nominal = false;
   }
-  if ((parameters_.engage && parameters_.pedal_control && !PedalsFresh(now_us)) || gear_buttons_.Stuck()) {
+  if (gear_buttons_.Stuck()) {
     nominal = false;
   }
   node_->SetHealth(nominal ? cyphal::Health::kNominal : cyphal::Health::kAdvisory);
@@ -743,6 +837,9 @@ cyphal::RegisterFlags VdcNode::Read(const std::size_t index, cyphal::RegisterVal
     case Register::kPedalTimeout:
       cyphal::SetReal32(value, parameters_.pedal_timeout.Value());
       return kWritable;
+    case Register::kRiderInput:
+      cyphal::SetNatural8(value, static_cast<uint8_t>(rider_input_));
+      return kReadOnly;
     case Register::kGear:
       cyphal::SetInteger8(value, pedal_map_.RequestedGear());
       return kWritable;
@@ -785,6 +882,15 @@ cyphal::RegisterFlags VdcNode::Read(const std::size_t index, cyphal::RegisterVal
     case Register::kGeneratorAssistRatio:
       cyphal::SetReal32(value, parameters_.assist_ratio.Value());
       return kWritable;
+    case Register::kGeneratorCoasterSpeed:
+      cyphal::SetReal32(value, parameters_.coaster.speed.Value());
+      return kWritable;
+    case Register::kGeneratorCoasterResistance:
+      cyphal::SetReal32(value, parameters_.coaster.resistance.Value());
+      return kWritable;
+    case Register::kGeneratorCoasterTorque:
+      cyphal::SetReal32(value, parameters_.coaster.full_torque.Value());
+      return kWritable;
     case Register::kGeneratorPedalPower:
       cyphal::SetReal32(value, PedalPower(now_us_).Value());
       return kReadOnly;
@@ -823,6 +929,15 @@ cyphal::RegisterWriteResult VdcNode::WriteGenerator(const std::size_t index,
       break;
     case Register::kGeneratorResistance:
       parameters_.generator_resistance = vehicle::PedalResistance{*number};
+      break;
+    case Register::kGeneratorCoasterSpeed:
+      parameters_.coaster.speed = unit::AngularVelocity{*number};
+      break;
+    case Register::kGeneratorCoasterResistance:
+      parameters_.coaster.resistance = vehicle::PedalResistance{*number};
+      break;
+    case Register::kGeneratorCoasterTorque:
+      parameters_.coaster.full_torque = unit::Torque{*number};
       break;
     default:
       parameters_.assist_ratio = unit::Ratio{*number};
@@ -919,6 +1034,9 @@ cyphal::RegisterWriteResult VdcNode::Write(const std::size_t index,
     case Register::kGeneratorNodeId:
     case Register::kGeneratorResistance:
     case Register::kGeneratorAssistRatio:
+    case Register::kGeneratorCoasterSpeed:
+    case Register::kGeneratorCoasterResistance:
+    case Register::kGeneratorCoasterTorque:
       return WriteGenerator(index, kNumber);
     default:
       return cyphal::RegisterWriteResult::kReadOnly;
