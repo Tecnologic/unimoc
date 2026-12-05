@@ -482,15 +482,18 @@ void VdcNode::SelectInput(const uint64_t now_us, const unit::Velocity speed) noe
   if (FreshInput(now_us) != RiderInput::kNone) {
     return;
   }
-  const RiderInput kFound = PedalsFresh(now_us)      ? RiderInput::kPedals
-                            : GeneratorFresh(now_us) ? RiderInput::kGenerator
-                                                     : RiderInput::kNone;
+  RiderInput found = RiderInput::kNone;
+  if (PedalsFresh(now_us)) {
+    found = RiderInput::kPedals;
+  } else if (GeneratorFresh(now_us)) {
+    found = RiderInput::kGenerator;
+  }
   // The inserts are exchanged at standstill: while driving, a lost input keeps its place (the cart
   // brakes gently) instead of handing the cart to the other one; the first input is taken at once.
   const bool kStanding =
       !unit::IsFinite(speed) || unit::Abs(speed) <= unit::Abs(parameters_.pedal_map.standstill_speed);
   if (rider_input_ == RiderInput::kNone || kStanding) {
-    rider_input_ = kFound;
+    rider_input_ = found;
   }
 }
 
