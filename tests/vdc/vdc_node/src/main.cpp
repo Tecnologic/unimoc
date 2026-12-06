@@ -636,7 +636,122 @@ void Pedal(Rig& rig, Generator& generator, const float speed, const unsigned mil
   }
 }
 
+/// All four drives report at @p wheel_speed and the generator at @p speed every 10 ms for
+/// @p milliseconds; with @p pedals the pedal unit reports released pedals as well.
+void Ride(Rig& rig,
+          Generator& generator,
+          const float speed,
+          const unsigned milliseconds,
+          const float wheel_speed = 2.0F,
+          const bool pedals = false) {
+  for (unsigned i = 0U; i < milliseconds / 10U; ++i) {
+    for (const Wheel kWheel : kWheels) {
+      rig.PublishStatus(kWheel, true, 50.0F, wheel_speed);
+    }
+    if (pedals) {
+      rig.PublishPedals(0.0F, 0.0F);
+    }
+    generator.Report(speed, generator.torque.Value());
+    for (unsigned step = 0U; step < 10U; ++step) {
+      rig.Run(1U);
+      generator.Spin(rig.now);
+    }
+  }
+}
+
+/// The rider input register as a number.
+int RiderInputOf(const Rig& rig) {
+  return static_cast<int>(cyphal::GetInteger(rig.Read(cyphal::reg::kVehicleRiderInput)).value_or(-1));
+}
+
+/// A cart with four drives and the generator insert, pedal control, engaged, first gear.
+void StartGeneratorCart(Rig& rig) {
+  rig.Start();
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorNodeId, kGeneratorId),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteBit(cyphal::reg::kVehiclePedalControl, true),
+                cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteReal(cyphal::reg::kVehicleGear, 1.0F), cyphal::RegisterWriteResult::kAccepted);
+  zassert_equal(rig.WriteBit(cyphal::reg::kVehicleEngage, true), cyphal::RegisterWriteResult::kAccepted);
+}
+
 }  // namespace
+
+ZTEST(vdc_node, test_the_generator_insert_drives_with_the_pedal_power_and_brakes_pedaled_backward) {
+  Rig& rig = MakeRig();
+  StartGeneratorCart(rig);
+  Generator generator{rig};
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorCoasterSpeed, 2.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorCoasterResistance, 2.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleGeneratorCoasterTorque, 5.0F),
+                cyphal::RegisterWriteResult::kAccepted);
+  zexpect_equal(rig.WriteReal(cyphal::reg::kVehicleRiderInput, 1.0F), cyphal::RegisterWriteResult::kReadOnly);
+
+  // Pedaled forward without a pedal unit: the generator is the rider input, the wheels get the pedal
+  // power (160 W at 2 rad/s), limited to the drive torque of 30 N m.
+  Ride(rig, generator, 40.0F, 300U);
+  zexpect_equal(RiderInputOf(rig), static_cast<int>(RiderInput::kGenerator));
+  zexpect_equal(rig.vdc.Input(), RiderInput::kGenerator);
+  UNIMOC_EXPECT_NEAR(generator.torque, -4.0_Nm, kTolerance);
+  for (const Torque kTorque : rig.side.torques) {
+    UNIMOC_EXPECT_NEAR(kTorque, 7.5_Nm, kTolerance);
+  }
+
+  // Slowly backward: no coaster brake yet, and backward pedaling never drives.
+  Ride(rig, generator, -1.0F, 100U);
+  zexpect_false(rig.vdc.Coaster().Active());
+  UNIMOC_EXPECT_NEAR(generator.torque, 0.1_Nm, kTolerance);
+  for (const Torque kTorque : rig.side.torques) {
+    UNIMOC_EXPECT_NEAR(kTorque, 0.0_Nm, kTolerance);
+  }
+
+  // Backward past 2 rad/s: the generator holds the cranks (2 N m s/rad), 8 N m is above the full
+  // coaster torque: the full brake of 30 N m against the motion.
+  Ride(rig, generator, -4.0F, 100U);
+  zexpect_true(rig.vdc.Coaster().Active());
+  UNIMOC_EXPECT_NEAR(generator.torque, 8.0_Nm, kTolerance);
+  for (const Torque kTorque : rig.side.torques) {
+    UNIMOC_EXPECT_NEAR(kTorque, -7.5_Nm, kTolerance);
+  }
+  // Held at 1 rad/s backward: 2 N m holding torque, 0.4 of the brake.
+  Ride(rig, generator, -1.0F, 100U);
+  zexpect_true(rig.vdc.Coaster().Active());
+  for (const Torque kTorque : rig.side.torques) {
+    UNIMOC_EXPECT_NEAR(kTorque, -3.0_Nm, kTolerance);
+  }
+  // The first forward turn ends the coaster brake: the pedal resistance and the assist again.
+  Ride(rig, generator, 10.0F, 100U);
+  zexpect_false(rig.vdc.Coaster().Active());
+  UNIMOC_EXPECT_NEAR(generator.torque, -1.0_Nm, kTolerance);
+  for (const Torque kTorque : rig.side.torques) {
+    UNIMOC_EXPECT_NEAR(kTorque, 1.25_Nm, kTolerance);  // 10 W at 2 rad/s, a quarter per wheel
+  }
+}
+
+ZTEST(vdc_node, test_the_rider_input_changes_only_at_standstill) {
+  Rig& rig = MakeRig();
+  StartGeneratorCart(rig);
+  Generator generator{rig};
+  // Both inserts report: the pedal unit comes first, the generator still assists and brakes backward.
+  Ride(rig, generator, 0.0F, 100U, 2.0F, true);
+  zexpect_equal(rig.vdc.Input(), RiderInput::kPedals);
+  Ride(rig, generator, -4.0F, 100U, 2.0F, true);
+  for (const Torque kTorque : rig.side.torques) {
+    UNIMOC_EXPECT_NEAR(kTorque, -7.5_Nm, kTolerance);  // the coaster brake works with the pedal unit too
+  }
+  // The pedal unit drops out while driving: the cart brakes gently, the generator does not take over.
+  Ride(rig, generator, 0.0F, 300U);
+  zexpect_equal(rig.vdc.Input(), RiderInput::kPedals);
+  zexpect_equal(RiderInputOf(rig), static_cast<int>(RiderInput::kPedals));
+  for (const Torque kTorque : rig.side.torques) {
+    UNIMOC_EXPECT_NEAR(kTorque, -1.5_Nm, kTolerance);  // 0.2 of the brake torque
+  }
+  // At standstill the generator becomes the rider input.
+  Ride(rig, generator, 0.0F, 100U, 0.0F);
+  zexpect_equal(rig.vdc.Input(), RiderInput::kGenerator);
+}
 
 ZTEST(vdc_node, test_a_bicycle_with_a_pedal_generator_assists_with_the_pedal_power) {
   Rig& rig = MakeRig();

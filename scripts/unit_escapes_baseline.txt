@@ -27,7 +27,7 @@
 2 src/identification/motor_identification.cpp
 8 src/startup/hw_startup.cpp
 16 src/trace/trace_signals.cpp
-42 src/vdc/vdc_node.cpp
+47 src/vdc/vdc_node.cpp
 5 tests/common/unimoc_test.hpp
 4 tests/drive/cart_control/src/main.cpp
 1 tests/lib/motor_control/src/dc_link_limit_test.cpp
@@ -52,4 +52,4 @@
 4 tests/sim/motor_thermal/src/main.cpp
 1 tests/sim/overcurrent/src/main.cpp
 19 tests/sim/speed_control/src/main.cpp
-3 tests/vdc/vdc_node/src/main.cpp
+4 tests/vdc/vdc_node/src/main.cpp

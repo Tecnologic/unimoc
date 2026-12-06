@@ -76,7 +76,8 @@ In this order:
     regenerative derating is the DC-link voltage loop. Sim: a DC-link load
     (`unimoc.sim.dc_link_load`), the pedals as `unimoc.sim.imposed_speed`;
     then the e-bike (one wheel drive, the generator, the VDC) on the
-    coordinator. On the bench: the pedal resistance and the assist ratio.
+    coordinator. On the bench: the pedal resistance, the assist ratio and the
+    coaster brake (speed, resistance, full torque).
 
 ## On the board
 

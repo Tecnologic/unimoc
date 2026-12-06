@@ -571,6 +571,17 @@ no role and no build variant ([`vdc_reference.md`](vdc_reference.md),
   torque request of the wheels (the assist); it is to set "no battery"
   while the generator is derated by its DC-link limit or the BMS reports
   the contactor open.
+- **Coaster brake:** pedaled backward, the VDC holds the cranks with a high
+  pedal resistance and brakes the wheels with the holding torque, like the
+  brake pedal (`docs/vdc_reference.md`, "Coaster brake"). Backward
+  pedaling never adds assist.
+- **Exchangeable inserts:** in the cart the pedal unit (Drais) and the
+  generator sit on the same pedal slides and replace each other. With
+  pedal control the VDC takes the one that reports as the rider input and
+  changes it only at standstill; with the generator alone the assist is
+  the throttle and the coaster brake the brake. The generator insert
+  carries a mechanical brake as well (no electric brake without a
+  battery, 7.2.4).
 
 #### 7.2.4 No battery
 
