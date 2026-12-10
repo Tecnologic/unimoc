@@ -74,6 +74,8 @@ jobs:
         with:
           app-path: unimoc
           toolchains: arm-zephyr-eabi
+          # Own ccache key: the firmware jobs compile two builds only.
+          ccache-cache-key: twister
 
       # After the Zephyr setup: its requirements pull an unpinned clang-format
       # from pip, which would otherwise come first on PATH.
@@ -90,8 +92,35 @@ jobs:
       - name: clang-format
         run: unimoc/scripts/check_format.sh
 
+      # Incremental clang-tidy (scripts/sca_compile_db.py --cache): the
+      # fingerprints of the compile commands of the last run without findings,
+      # of this branch or else of the target branch or develop.
+      - name: Restore the clang-tidy cache
+        uses: actions/cache/restore@v6
+        with:
+          path: sca-cache
+          key: sca-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            sca-${{ github.head_ref || github.ref_name }}-
+            sca-${{ github.base_ref || 'develop' }}-
+            sca-develop-
+
       - name: Twister with clang-tidy (native_sim, unimoc_jacobi, unimoc_zuse, nucleo_h743zi)
+        env:
+          UNIMOC_SCA_CACHE: ${{ github.workspace }}/sca-cache/clean.txt
         run: unimoc/scripts/twister_sca.sh
+
+      # After findings the file is unchanged; saving it again is harmless.
+      - name: Save the clang-tidy cache
+        if: always() && hashFiles('sca-cache/clean.txt') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: sca-cache
+          key: sca-${{ github.head_ref || github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: ccache statistics
+        if: always()
+        run: ccache -s
 
       # A failing pytest scenario only prints its command line in the twister
       # output: show the failure summary of each one as an annotation.

@@ -47,6 +47,8 @@ jobs:
         with:
           app-path: unimoc
           toolchains: arm-zephyr-eabi
+          # One ccache per target; the twister job keeps its own.
+          ccache-cache-key: firmware-${{ matrix.target }}
 
       - name: Install Nunavut
         run: pip install -r unimoc/scripts/requirements-cyphal.txt
@@ -93,6 +95,10 @@ jobs:
           fi
           unimoc/scripts/package_firmware.sh "${{ matrix.target }}" "build/${{ matrix.target }}" \
               "$version" firmware
+
+      - name: ccache statistics
+        if: always()
+        run: ccache -s
 
       - uses: actions/upload-artifact@v7
         with:

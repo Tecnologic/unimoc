@@ -169,6 +169,21 @@ Kconfig variants select with `IS_ENABLED()`, which compiles both branches, so
 one analysis per platform covers them. A twister failure or a finding in
 UNIMOC code fails the run; the report is in `twister-out/sca/codechecker/`.
 
+With `UNIMOC_SCA_CACHE=<file>` the analysis is incremental: after a run
+without findings the file holds a fingerprint of each analysed compile
+command (the command, the source and every header from the Ninja dependency
+log of its build, the clang-tidy and CodeChecker versions, the `.clang-tidy`
+files, the skip file and the two scripts), and the next run analyses only the
+commands whose fingerprint is not in it. A changed header thus analyses every
+source that includes it again. Left out of the fingerprint are only values
+that change with every run and not the analysis: the git describe line of the
+generated version headers, the time stamp comment of the Nunavut headers and
+the ztest run ID. After findings the file stays as it was. CI keeps it in the
+Actions cache (`sca-<branch>-…`; a pull request starts from the cache of its
+target branch), so a pull request analyses only what it changes and a merge
+of an analysed change hardly analyses anything. Without the variable every
+command is analysed.
+
 ## API documentation
 
 Doxygen and Graphviz (`dot`): `mkdir -p build && doxygen docs/Doxyfile`

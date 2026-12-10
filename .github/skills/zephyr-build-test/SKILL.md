@@ -41,7 +41,9 @@ Zephyr's SCA does, checked the shared sources up to 37 times. A twister
 failure or a clang-tidy finding in UNIMOC code fails the run; the findings
 are in the console and in `twister-out/sca/codechecker/`. Extra arguments
 go to twister, for example `-p native_sim/native/64` or
-`-T unimoc/tests/lib/units`.
+`-T unimoc/tests/lib/units`. With `UNIMOC_SCA_CACHE=<file>` (as in CI) only
+compile commands that changed since a run without findings are analysed,
+headers included (`docs/zephyr_workflow.md`).
 
 ## Focused loops
 

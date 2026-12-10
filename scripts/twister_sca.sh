@@ -16,6 +16,12 @@
 # merges the compile databases of the twister output to one command per
 # source file and platform, and CodeChecker analyses that once, in parallel.
 # The report is in <twister output>/sca/codechecker/.
+#
+# With UNIMOC_SCA_CACHE set to a file, the analysis is incremental: a
+# compile command whose source, headers, flags and tool versions are unchanged
+# since a run without findings is not analysed again (sca_compile_db.py
+# --cache). After a run without findings the file holds the fingerprints of
+# this run; after findings it stays as it was. CI keeps it in the Actions cache.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
 # Without the analyzers CodeChecker finds nothing and the run passes silently.
@@ -48,18 +54,30 @@ west twister "${roots[@]}" "${platforms[@]}" --inline-logs "$@" || twister_statu
 report="$outdir/sca/codechecker"
 rm -rf "$report"
 mkdir -p "$report"
-python3 "$repo/scripts/sca_compile_db.py" "$repo" "$outdir" "$report/compile_commands.json"
+db="$report/compile_commands.json"
+cache="${UNIMOC_SCA_CACHE:-}"
+python3 "$repo/scripts/sca_compile_db.py" "$repo" "$outdir" "$db" ${cache:+--cache "$cache"}
 analyze_status=0
-CodeChecker analyze "$report/compile_commands.json" \
-  --analyzers clang-tidy \
-  --analyzer-config clang-tidy:take-config-from-directory=true \
-  --skip "$repo/scripts/codechecker_skip.txt" \
-  --keep-gcc-include-fixed --keep-gcc-intrin \
-  --no-missing-checker-error \
-  --jobs "$(nproc)" \
-  --output "$report/codechecker.plist" || analyze_status=$?
 parse_status=0
-CodeChecker parse "$report/codechecker.plist" --trim-path-prefix "$topdir" || parse_status=$?
+if [[ "$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))))' "$db")" == 0 ]]; then
+  echo "clang-tidy: every compile command is unchanged since an analysis without findings"
+else
+  CodeChecker analyze "$db" \
+    --analyzers clang-tidy \
+    --analyzer-config clang-tidy:take-config-from-directory=true \
+    --skip "$repo/scripts/codechecker_skip.txt" \
+    --keep-gcc-include-fixed --keep-gcc-intrin \
+    --no-missing-checker-error \
+    --jobs "$(nproc)" \
+    --output "$report/codechecker.plist" || analyze_status=$?
+  CodeChecker parse "$report/codechecker.plist" --trim-path-prefix "$topdir" || parse_status=$?
+fi
+
+# Only a run without findings and without analysis errors marks its commands clean.
+if [[ -n "$cache" ]] && ((analyze_status == 0 && parse_status == 0)); then
+  mkdir -p "$(dirname "$cache")"
+  sort -u "$db.clean" "$db.analysed" >"$cache"
+fi
 
 if ((twister_status != 0)); then
   echo "error: twister failed (exit $twister_status)" >&2
